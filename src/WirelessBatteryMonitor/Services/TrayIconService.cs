@@ -16,6 +16,7 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _taskbarStripItem;
+    private readonly ToolStripMenuItem _audioWidgetItem;
     private readonly ToolStripMenuItem _networkSpeedItem;
     private readonly ToolStripMenuItem _profilesMenuItem;
     private Icon? _currentDynamicIcon;
@@ -23,9 +24,11 @@ public sealed class TrayIconService : IDisposable
 
     public event EventHandler? LeftClick;
     public event EventHandler? OpenMainWindowRequested;
+    public event EventHandler? OpenAudioCenterRequested;
     public event EventHandler? OpenSettingsRequested;
     public event EventHandler? RefreshRequested;
     public event EventHandler<bool>? ToggleTaskbarWidgetRequested;
+    public event EventHandler<bool>? ToggleAudioWidgetRequested;
     public event EventHandler<bool>? ToggleNetworkSpeedRequested;
     public event EventHandler<string>? ProfileSelected;
     public event EventHandler? ExitRequested;
@@ -34,7 +37,7 @@ public sealed class TrayIconService : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
-    public TrayIconService(bool taskbarWidgetEnabled, bool networkSpeedEnabled = false)
+    public TrayIconService(bool taskbarWidgetEnabled, bool networkSpeedEnabled = false, bool audioWidgetEnabled = true)
     {
         var menu = new ContextMenuStrip
         {
@@ -45,12 +48,22 @@ public sealed class TrayIconService : IDisposable
         openItem.Font = new Font(openItem.Font, FontStyle.Bold);
         openItem.Click += (_, _) => OpenMainWindowRequested?.Invoke(this, EventArgs.Empty);
 
+        var openAudioItem = new ToolStripMenuItem("Открыть аудиоцентр");
+        openAudioItem.Click += (_, _) => OpenAudioCenterRequested?.Invoke(this, EventArgs.Empty);
+
         _taskbarStripItem = new ToolStripMenuItem("Панель заряда в Taskbar")
         {
             CheckOnClick = true,
             Checked = taskbarWidgetEnabled
         };
         _taskbarStripItem.Click += (_, _) => ToggleTaskbarWidgetRequested?.Invoke(this, _taskbarStripItem.Checked);
+
+        _audioWidgetItem = new ToolStripMenuItem("Кнопка аудиоцентра в Taskbar")
+        {
+            CheckOnClick = true,
+            Checked = audioWidgetEnabled
+        };
+        _audioWidgetItem.Click += (_, _) => ToggleAudioWidgetRequested?.Invoke(this, _audioWidgetItem.Checked);
 
         _networkSpeedItem = new ToolStripMenuItem("Скорость интернета в Taskbar")
         {
@@ -71,9 +84,11 @@ public sealed class TrayIconService : IDisposable
         exitItem.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
 
         menu.Items.Add(openItem);
+        menu.Items.Add(openAudioItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_profilesMenuItem);
         menu.Items.Add(_taskbarStripItem);
+        menu.Items.Add(_audioWidgetItem);
         menu.Items.Add(_networkSpeedItem);
         menu.Items.Add(refreshItem);
         menu.Items.Add(settingsItem);
@@ -98,13 +113,15 @@ public sealed class TrayIconService : IDisposable
         UpdateState(Array.Empty<WirelessDevice>(), isTaskbarDark: true, taskbarWidgetEnabled);
     }
 
-    public void UpdateState(IReadOnlyList<WirelessDevice> devices, bool isTaskbarDark, bool taskbarWidgetEnabled, bool? networkSpeedEnabled = null)
+    public void UpdateState(IReadOnlyList<WirelessDevice> devices, bool isTaskbarDark, bool taskbarWidgetEnabled, bool? networkSpeedEnabled = null, bool? audioWidgetEnabled = null)
     {
         if (_disposed) return;
 
         _taskbarStripItem.Checked = taskbarWidgetEnabled;
         if (networkSpeedEnabled.HasValue)
             _networkSpeedItem.Checked = networkSpeedEnabled.Value;
+        if (audioWidgetEnabled.HasValue)
+            _audioWidgetItem.Checked = audioWidgetEnabled.Value;
 
         var connected = devices.Where(d => d.IsConnected).ToList();
         var withBattery = connected.Where(d => d.BatteryPercent.HasValue).ToList();

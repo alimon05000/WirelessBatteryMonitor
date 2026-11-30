@@ -32,6 +32,11 @@ public partial class MainWindow : Window
             RootGrid.Margin = WindowState == WindowState.Maximized
                 ? new Thickness(7)
                 : new Thickness(0);
+            _viewModel.SetMainWindowVisible(IsVisible && WindowState != WindowState.Minimized);
+        };
+        IsVisibleChanged += (_, _) =>
+        {
+            _viewModel.SetMainWindowVisible(IsVisible && WindowState != WindowState.Minimized);
         };
     }
 
@@ -72,8 +77,22 @@ public partial class MainWindow : Window
 
     public void ShowAndActivate(bool openSettings = false)
     {
-        _viewModel.IsSettingsView = openSettings;
+        if (openSettings)
+            _viewModel.IsSettingsView = true;
+        else
+            _viewModel.IsDevicesView = true;
 
+        BringToFront();
+    }
+
+    public void ShowAndActivateAudio()
+    {
+        _viewModel.IsAudioView = true;
+        BringToFront();
+    }
+
+    private void BringToFront()
+    {
         if (!IsVisible)
             Show();
 
@@ -84,6 +103,7 @@ public partial class MainWindow : Window
         Topmost = true;
         Topmost = false;
         Focus();
+        _viewModel.SetMainWindowVisible(true);
     }
 
     public void ForceCloseForExit()

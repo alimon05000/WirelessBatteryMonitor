@@ -29,6 +29,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private bool _isSettingsView;
     private bool _isControlView;
+    private bool _isAudioView;
+    private bool _isFlyoutAudioTab;
+    private bool _isMainWindowVisible;
+    private bool _isFlyoutVisible;
     private bool _isRefreshing;
     private bool _isBluetoothEnabled = true;
     private bool _isTaskbarDark = true;
@@ -96,9 +100,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     ];
 
     public DeviceControlViewModel? DeviceControl { get; set; }
+    public AudioCenterViewModel? AudioCenter { get; set; }
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand ShowDevicesViewCommand { get; }
+    public RelayCommand ShowAudioViewCommand { get; }
     public RelayCommand ShowControlViewCommand { get; }
     public RelayCommand ShowSettingsViewCommand { get; }
     public RelayCommand ConfigureDeviceCommand { get; }
@@ -112,16 +118,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public bool IsDevicesView
     {
-        get => !_isSettingsView && !_isControlView;
+        get => !_isSettingsView && !_isControlView && !_isAudioView;
         set
         {
             if (value)
             {
                 _isSettingsView = false;
                 _isControlView = false;
+                _isAudioView = false;
+                OnPropertyChanged(nameof(IsDevicesView));
+                OnPropertyChanged(nameof(IsAudioView));
+                OnPropertyChanged(nameof(IsControlView));
+                OnPropertyChanged(nameof(IsSettingsView));
+                UpdateAudioFastMeterState();
+            }
+        }
+    }
+
+    public bool IsAudioView
+    {
+        get => _isAudioView;
+        set
+        {
+            if (SetProperty(ref _isAudioView, value))
+            {
+                if (value)
+                {
+                    _isSettingsView = false;
+                    _isControlView = false;
+                }
                 OnPropertyChanged(nameof(IsDevicesView));
                 OnPropertyChanged(nameof(IsControlView));
                 OnPropertyChanged(nameof(IsSettingsView));
+                UpdateAudioFastMeterState();
             }
         }
     }
@@ -133,9 +162,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _isControlView, value))
             {
-                if (value) _isSettingsView = false;
+                if (value)
+                {
+                    _isSettingsView = false;
+                    _isAudioView = false;
+                }
                 OnPropertyChanged(nameof(IsDevicesView));
+                OnPropertyChanged(nameof(IsAudioView));
                 OnPropertyChanged(nameof(IsSettingsView));
+                UpdateAudioFastMeterState();
             }
         }
     }
@@ -147,11 +182,63 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _isSettingsView, value))
             {
-                if (value) _isControlView = false;
+                if (value)
+                {
+                    _isControlView = false;
+                    _isAudioView = false;
+                }
                 OnPropertyChanged(nameof(IsDevicesView));
+                OnPropertyChanged(nameof(IsAudioView));
                 OnPropertyChanged(nameof(IsControlView));
+                UpdateAudioFastMeterState();
             }
         }
+    }
+
+    public bool IsFlyoutDevicesTab
+    {
+        get => !_isFlyoutAudioTab;
+        set
+        {
+            if (value && _isFlyoutAudioTab)
+            {
+                _isFlyoutAudioTab = false;
+                OnPropertyChanged(nameof(IsFlyoutDevicesTab));
+                OnPropertyChanged(nameof(IsFlyoutAudioTab));
+                UpdateAudioFastMeterState();
+            }
+        }
+    }
+
+    public bool IsFlyoutAudioTab
+    {
+        get => _isFlyoutAudioTab;
+        set
+        {
+            if (SetProperty(ref _isFlyoutAudioTab, value))
+            {
+                OnPropertyChanged(nameof(IsFlyoutDevicesTab));
+                UpdateAudioFastMeterState();
+            }
+        }
+    }
+
+    public void SetMainWindowVisible(bool visible)
+    {
+        _isMainWindowVisible = visible;
+        UpdateAudioFastMeterState();
+    }
+
+    public void SetFlyoutVisible(bool visible)
+    {
+        _isFlyoutVisible = visible;
+        UpdateAudioFastMeterState();
+    }
+
+    private void UpdateAudioFastMeterState()
+    {
+        bool needFast = (_isMainWindowVisible && _isAudioView) || (_isFlyoutVisible && _isFlyoutAudioTab);
+        AudioCenter?.SetFastMeterMode(needFast);
     }
 
     public bool IsRefreshing
@@ -203,8 +290,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool HasFlyoutDevices => FlyoutDevices.Count > 0;
     public bool HasNoFlyoutDevices => FlyoutDevices.Count == 0;
     public bool HasTaskbarDevices => TaskbarDevices.Count > 0;
-    public bool HasAnyTaskbarContent => HasTaskbarDevices || ShowNetworkSpeedInTaskbar;
+    public bool HasAnyTaskbarContent => HasTaskbarDevices || ShowNetworkSpeedInTaskbar || ShowAudioWidgetInTaskbar;
     public bool ShowTaskbarSpeedSeparator => HasTaskbarDevices && ShowNetworkSpeedInTaskbar;
+    public bool ShowTaskbarAudioSeparator => ShowAudioWidgetInTaskbar && (HasTaskbarDevices || ShowNetworkSpeedInTaskbar);
 
     public string DownloadSpeedText
     {
@@ -430,6 +518,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasAnyTaskbarContent));
             OnPropertyChanged(nameof(ShowTaskbarSpeedSeparator));
+            OnPropertyChanged(nameof(ShowTaskbarAudioSeparator));
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool ShowAudioWidgetInTaskbar
+    {
+        get => _settingsService.Current.ShowAudioWidgetInTaskbar;
+        set
+        {
+            if (_settingsService.Current.ShowAudioWidgetInTaskbar == value) return;
+            _settingsService.Update(s => s.ShowAudioWidgetInTaskbar = value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAnyTaskbarContent));
+            OnPropertyChanged(nameof(ShowTaskbarAudioSeparator));
             TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -559,6 +662,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         RefreshCommand = new RelayCommand(async () => await ExecuteRefreshAsync());
         ShowDevicesViewCommand = new RelayCommand(() => IsDevicesView = true);
+        ShowAudioViewCommand = new RelayCommand(() => IsAudioView = true);
         ShowControlViewCommand = new RelayCommand(() => IsControlView = true);
         ShowSettingsViewCommand = new RelayCommand(() => IsSettingsView = true);
         ConfigureDeviceCommand = new RelayCommand(param =>
@@ -715,6 +819,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasTaskbarDevices));
         OnPropertyChanged(nameof(HasAnyTaskbarContent));
         OnPropertyChanged(nameof(ShowTaskbarSpeedSeparator));
+        OnPropertyChanged(nameof(ShowTaskbarAudioSeparator));
     }
 
     private void RebuildDevicePreferenceList()

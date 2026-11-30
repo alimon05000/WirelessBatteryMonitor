@@ -35,6 +35,11 @@ public static class DeviceMerger
         foreach (var bucket in groups)
         {
             var dev = bucket.Build(now);
+
+            // Strictly exclude purely wired devices (no wireless link and wired-only power) from battery monitoring!
+            if (dev.ConnectionType == ConnectionType.WiredUsb || dev.BatteryStatus == BatteryStatus.WiredNoBattery)
+                continue;
+
             if (previousDevices is not null && previousDevices.TryGetValue(dev.Id, out var prev))
             {
                 // Preserve LastBatteryUpdated when battery percentage hasn't changed
@@ -200,7 +205,7 @@ public static class DeviceMerger
             ConnectionType connType = Readings
                 .OrderByDescending(r => r.IsConnected)
                 .ThenByDescending(r => r.ConnectionType != ConnectionType.Unknown)
-                .ThenByDescending(r => r.ConnectionType is ConnectionType.BluetoothLE or ConnectionType.BluetoothClassic or ConnectionType.UsbDongle)
+                .ThenByDescending(r => r.ConnectionType is ConnectionType.BluetoothLE or ConnectionType.BluetoothClassic or ConnectionType.Radio24Ghz or ConnectionType.UsbDongle)
                 .Select(r => r.ConnectionType)
                 .FirstOrDefault();
 

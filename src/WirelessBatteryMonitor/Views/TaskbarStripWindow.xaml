@@ -22,8 +22,10 @@
     <Window.ContextMenu>
         <ContextMenu>
             <MenuItem Header="Открыть главное окно" FontWeight="SemiBold" Click="OnMenuOpenMain"/>
+            <MenuItem Header="Открыть аудиоцентр" Click="OnMenuOpenAudio"/>
             <MenuItem Header="Обновить устройства" Click="OnMenuRefresh"/>
             <Separator/>
+            <MenuItem Header="Кнопка аудиоцентра в Taskbar" IsCheckable="True" IsChecked="{Binding ShowAudioWidgetInTaskbar, Mode=TwoWay}"/>
             <MenuItem Header="Скорость интернета в Taskbar" IsCheckable="True" IsChecked="{Binding ShowNetworkSpeedInTaskbar, Mode=TwoWay}"/>
             <MenuItem Header="Скрыть панель в Taskbar" Click="OnMenuHideStrip"/>
             <MenuItem Header="Настройки..." Click="OnMenuOpenSettings"/>
@@ -237,6 +239,99 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <!-- Subtle divider before Audio Center pill -->
+            <Border Width="1" Height="16" Margin="5,0"
+                    Visibility="{Binding ShowTaskbarAudioSeparator, Converter={StaticResource BoolToVis}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="#28FFFFFF"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
+                                <Setter Property="Background" Value="#22000000"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+            </Border>
+
+            <!-- Interactive Audio Center Pill (Click: Audio Flyout, Wheel: Master Vol ±4%, Middle-Click: Mute) -->
+            <Border CornerRadius="6" Padding="7,2" Margin="2,0"
+                    Visibility="{Binding ShowAudioWidgetInTaskbar, Converter={StaticResource BoolToVis}}"
+                    ToolTip="Аудиоцентр • Клик: микшер и устройства • Колёсико: громкость ±4% • Средняя кнопка: звук вкл/выкл"
+                    MouseLeftButtonUp="OnAudioPillLeftClick"
+                    PreviewMouseWheel="OnAudioPillMouseWheel"
+                    MouseDown="OnAudioPillMouseDown">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="#14FFFFFF"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
+                                <Setter Property="Background" Value="#10000000"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#2AFFFFFF"/>
+                            </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsTaskbarDark}" Value="False"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Background" Value="#20000000"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding AudioCenter.MasterVolumeIconGlyph}"
+                               FontFamily="{StaticResource FluentIconFont}"
+                               FontSize="12.5"
+                               VerticalAlignment="Center"
+                               Margin="0,0,5,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#60CDFF"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
+                                        <Setter Property="Foreground" Value="#0067C0"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding AudioCenter.IsMasterMuted}" Value="True">
+                                        <Setter Property="Foreground" Value="#F87171"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding AudioCenter.MasterVolumeText}"
+                               FontFamily="{StaticResource PrimaryFont}"
+                               Typography.NumeralAlignment="Tabular"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#EEF2F8"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
+                                        <Setter Property="Foreground" Value="#1C222B"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding AudioCenter.IsMasterMuted}" Value="True">
+                                        <Setter Property="Foreground" Value="#F87171"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <!-- Muted Mic Indicator Badge (visible only while mic is muted) -->
+                    <TextBlock Text="&#xEC54;"
+                               FontFamily="{StaticResource FluentIconFont}"
+                               FontSize="11"
+                               Foreground="#F87171"
+                               VerticalAlignment="Center"
+                               Margin="5,0,0,0"
+                               Visibility="{Binding AudioCenter.IsMicMuted, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

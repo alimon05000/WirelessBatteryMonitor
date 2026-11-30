@@ -21,7 +21,9 @@ public partial class TaskbarStripWindow : Window
     private bool _isClosing;
 
     public event EventHandler? StripClicked;
+    public event EventHandler? AudioPillClicked;
     public event EventHandler? OpenMainWindowRequested;
+    public event EventHandler? OpenAudioCenterRequested;
     public event EventHandler? OpenSettingsRequested;
     public event EventHandler? ExitRequested;
 
@@ -177,7 +179,29 @@ public partial class TaskbarStripWindow : Window
         StripClicked?.Invoke(this, EventArgs.Empty);
     }
 
+    private void OnAudioPillLeftClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        AudioPillClicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnAudioPillMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        _viewModel.AudioCenter?.AdjustMasterVolumeByWheel(e.Delta > 0 ? 4 : -4);
+    }
+
+    private void OnAudioPillMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Middle)
+        {
+            e.Handled = true;
+            _viewModel.AudioCenter?.ToggleMasterMuteCommand.Execute(null);
+        }
+    }
+
     private void OnMenuOpenMain(object sender, RoutedEventArgs e) => OpenMainWindowRequested?.Invoke(this, EventArgs.Empty);
+    private void OnMenuOpenAudio(object sender, RoutedEventArgs e) => OpenAudioCenterRequested?.Invoke(this, EventArgs.Empty);
     private void OnMenuRefresh(object sender, RoutedEventArgs e) => _viewModel.RefreshCommand.Execute(null);
     private void OnMenuHideStrip(object sender, RoutedEventArgs e) => _viewModel.ShowTaskbarWidget = false;
     private void OnMenuOpenSettings(object sender, RoutedEventArgs e) => OpenSettingsRequested?.Invoke(this, EventArgs.Empty);

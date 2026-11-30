@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using WirelessBatteryMonitor.Services;
+using WirelessBatteryMonitor.Services.Audio;
 using WirelessBatteryMonitor.Services.DeviceControl;
 using WirelessBatteryMonitor.ViewModels;
 using WirelessBatteryMonitor.Views;
@@ -24,10 +25,12 @@ public partial class App : System.Windows.Application
     private InputRemapService? _remapService;
     private DeviceControlService? _deviceControlService;
     private NetworkSpeedService? _networkSpeedService;
+    private AudioCenterService? _audioCenterService;
     private UpdateService? _updateService;
     private NotificationService? _notificationService;
     private TrayIconService? _trayIconService;
     private DeviceControlViewModel? _deviceControlViewModel;
+    private AudioCenterViewModel? _audioCenterViewModel;
     private MainViewModel? _mainViewModel;
     private MainWindow? _mainWindow;
     private TrayFlyoutWindow? _flyoutWindow;
@@ -93,15 +96,18 @@ public partial class App : System.Windows.Application
         _remapService = new InputRemapService(Dispatcher);
         _deviceControlService = new DeviceControlService(_settingsService, _monitorService, _remapService);
         _networkSpeedService = new NetworkSpeedService(_settingsService);
+        _audioCenterService = new AudioCenterService();
         _updateService = new UpdateService();
         _trayIconService = new TrayIconService(
             _settingsService.Current.ShowTaskbarWidget,
-            _settingsService.Current.ShowNetworkSpeedInTaskbar);
+            _settingsService.Current.ShowNetworkSpeedInTaskbar,
+            _settingsService.Current.ShowAudioWidgetInTaskbar);
         _notificationService = new NotificationService(
             _settingsService,
             fallbackBalloon: (title, msg, warn) => Dispatcher.BeginInvoke(() => _trayIconService?.ShowBalloonFallback(title, msg, warn)));
 
         _deviceControlViewModel = new DeviceControlViewModel(_settingsService, _deviceControlService, Dispatcher);
+        _audioCenterViewModel = new AudioCenterViewModel(_audioCenterService, Dispatcher);
         _mainViewModel = new MainViewModel(
             _settingsService,
             _monitorService,
@@ -112,7 +118,8 @@ public partial class App : System.Windows.Application
             _updateService,
             _notificationService)
         {
-            DeviceControl = _deviceControlViewModel
+            DeviceControl = _deviceControlViewModel,
+            AudioCenter = _audioCenterViewModel
         };
 
         _mainViewModel.UpdateInstallLaunched += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
@@ -133,19 +140,24 @@ public partial class App : System.Windows.Application
         _taskbarStripWindow = new TaskbarStripWindow(_mainViewModel);
 
         // Wire UI & tray interactions
-        _trayIconService.LeftClick += (_, _) => Dispatcher.BeginInvoke(() => _flyoutWindow.Toggle());
+        _trayIconService.LeftClick += (_, _) => Dispatcher.BeginInvoke(() => _flyoutWindow.Toggle(openAudioTab: false));
         _trayIconService.OpenMainWindowRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivate(openSettings: false));
+        _trayIconService.OpenAudioCenterRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivateAudio());
         _trayIconService.OpenSettingsRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivate(openSettings: true));
         _trayIconService.RefreshRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainViewModel.RefreshCommand.Execute(null));
         _trayIconService.ToggleTaskbarWidgetRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowTaskbarWidget = enabled);
+        _trayIconService.ToggleAudioWidgetRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowAudioWidgetInTaskbar = enabled);
         _trayIconService.ToggleNetworkSpeedRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowNetworkSpeedInTaskbar = enabled);
         _trayIconService.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
 
         _flyoutWindow.OpenMainWindowRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: false);
+        _flyoutWindow.OpenAudioCenterRequested += (_, _) => _mainWindow.ShowAndActivateAudio();
         _flyoutWindow.OpenSettingsRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: true);
 
-        _taskbarStripWindow.StripClicked += (_, _) => _flyoutWindow.Toggle();
+        _taskbarStripWindow.StripClicked += (_, _) => _flyoutWindow.Toggle(openAudioTab: false);
+        _taskbarStripWindow.AudioPillClicked += (_, _) => _flyoutWindow.Toggle(openAudioTab: true);
         _taskbarStripWindow.OpenMainWindowRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: false);
+        _taskbarStripWindow.OpenAudioCenterRequested += (_, _) => _mainWindow.ShowAndActivateAudio();
         _taskbarStripWindow.OpenSettingsRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: true);
         _taskbarStripWindow.ExitRequested += (_, _) => ShutdownApplication();
 
@@ -186,7 +198,8 @@ public partial class App : System.Windows.Application
                     _monitorService.CurrentDevices,
                     _themeService.IsTaskbarDark,
                     settings.ShowTaskbarWidget,
-                    settings.ShowNetworkSpeedInTaskbar);
+                    settings.ShowNetworkSpeedInTaskbar,
+                    settings.ShowAudioWidgetInTaskbar);
             });
         };
 
@@ -286,6 +299,7 @@ public partial class App : System.Windows.Application
         try { _notificationService?.Dispose(); } catch { }
         try { _networkSpeedService?.Dispose(); } catch { }
         try { _updateService?.Dispose(); } catch { }
+        try { _audioCenterViewModel?.Dispose(); } catch { }
         try { _deviceControlViewModel?.Dispose(); } catch { }
         try { _deviceControlService?.Dispose(); } catch { }
         try { _remapService?.Dispose(); } catch { }

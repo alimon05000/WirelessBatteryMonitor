@@ -81,6 +81,11 @@
                                  Style="{StaticResource NavPillButtonStyle}"
                                  IsChecked="{Binding IsDevicesView, Mode=TwoWay}"
                                  Margin="0,0,6,0"/>
+                    <RadioButton Content="Аудио"
+                                 GroupName="MainNav"
+                                 Style="{StaticResource NavPillButtonStyle}"
+                                 IsChecked="{Binding IsAudioView, Mode=TwoWay}"
+                                 Margin="0,0,6,0"/>
                     <RadioButton Content="Управление"
                                  GroupName="MainNav"
                                  Style="{StaticResource NavPillButtonStyle}"
@@ -280,7 +285,7 @@
                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                    HorizontalAlignment="Center"
                                    Margin="0,16,0,6"/>
-                        <TextBlock Text="Подключите Bluetooth-устройство, геймпад или беспроводную периферию с USB-приёмником."
+                        <TextBlock Text="Подключите Bluetooth-устройство, геймпад или беспроводную периферию по радиоканалу 2.4 ГГц."
                                    FontSize="13"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    HorizontalAlignment="Center"
@@ -459,10 +464,15 @@
             </ScrollViewer>
         </Grid>
 
+        <!-- ==================== AUDIO CENTER VIEW ==================== -->
+        <views:AudioCenterView Grid.Row="2"
+                               DataContext="{Binding AudioCenter}"
+                               Visibility="{Binding DataContext.IsAudioView, ElementName=RootGrid, Converter={StaticResource BoolToVis}}"/>
+
         <!-- ==================== DEVICE CONTROL & PROFILES VIEW ==================== -->
         <views:DeviceControlView Grid.Row="2"
                                  DataContext="{Binding DeviceControl}"
-                                 Visibility="{Binding DataContext.IsControlView, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
+                                 Visibility="{Binding DataContext.IsControlView, ElementName=RootGrid, Converter={StaticResource BoolToVis}}"/>
 
         <!-- ==================== SETTINGS VIEW ==================== -->
         <ScrollViewer Grid.Row="2"
@@ -659,6 +669,20 @@
                                 <TextBlock Text="Автоматически убирать полосу заряда во время игр и просмотра видео" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
                             </StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding TaskbarAutoHideOnFullscreen, Mode=TwoWay}"/>
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                        <Grid Margin="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Показывать кнопку аудиоцентра в Taskbar" FontSize="13.5" FontWeight="Medium"/>
+                                <TextBlock Text="Громкость, переключение наушников/колонок, микрофон и микшер приложений (колёсико — ±4%, средняя кнопка — звук вкл/выкл)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding ShowAudioWidgetInTaskbar, Mode=TwoWay}"/>
                         </Grid>
 
                         <Border Height="1" Background="{DynamicResource DividerBrush}"/>
@@ -910,7 +934,10 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Wireless Device Battery Monitor v1.2.0" FontSize="13" FontWeight="SemiBold"/>
+                                <TextBlock FontSize="13" FontWeight="SemiBold">
+                                    <Run Text="Wireless Device Battery Monitor "/>
+                                    <Run Text="{Binding CurrentAppVersion, Mode=OneWay}"/>
+                                </TextBlock>
                                 <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
                                 <TextBlock Text="Настройки и профили: %APPDATA%\WirelessBatteryMonitor\settings.json"
                                            FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,2,0,0"/>

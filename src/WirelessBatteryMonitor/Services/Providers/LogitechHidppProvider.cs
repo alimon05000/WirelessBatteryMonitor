@@ -29,10 +29,10 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
         var results = new List<DeviceReading>();
         var hidDevices = await Task.Run(HidNative.EnumerateHidDevices, cancellationToken);
 
-        // Pick the 20-byte Long HID++ 2.0 interface (UsagePage 0xFF00/0xFF43, In/Out == 20) per physical receiver/device
+        // Pick the 20-byte Long HID++ 2.0 interface (UsagePage 0xFF00 / 0xFF43 / 0xFFA0) per physical receiver/headset/device
         var candidates = hidDevices
             .Where(d => d.VendorId == LogitechHidppParser.LogitechVendorId &&
-                        (d.UsagePage == 0xFF00 || d.UsagePage == 0xFF43) &&
+                        (d.UsagePage == 0xFF00 || d.UsagePage == 0xFF43 || d.UsagePage == 0xFFA0) &&
                         d.InputReportLength == LongReportLength &&
                         d.OutputReportLength == LongReportLength)
             .GroupBy(d => d.ContainerId?.ToString("N") ?? $"{d.ProductId:x4}:{d.SerialNumber}")
@@ -92,7 +92,20 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
 
         string receiverKey = iface.ContainerId?.ToString("N") ?? $"{iface.ProductId:x4}";
         bool isReceiver = IsKnownReceiverPid(iface.ProductId) ||
-                          (iface.ProductName?.Contains("Receiver", StringComparison.OrdinalIgnoreCase) ?? false);
+                          (iface.ProductName?.Contains("Receiver", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                          (iface.ProductName?.Contains("Lightspeed", StringComparison.OrdinalIgnoreCase) ?? false);
+
+        // Skip purely wired Logitech mice/keyboards (no wireless dongle and not a wireless headset)
+        bool isWirelessHeadset = (iface.ProductName?.Contains("Wireless", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                 (iface.ProductName?.Contains("G733", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                 (iface.ProductName?.Contains("G533", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                 (iface.ProductName?.Contains("G535", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                 (iface.ProductName?.Contains("G935", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                 (iface.ProductName?.Contains("G435", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                 (iface.ProductName?.Contains("PRO X", StringComparison.OrdinalIgnoreCase) ?? false);
+
+        if (!isReceiver && !isWirelessHeadset)
+            return;
 
         // For 1-to-1 LIGHTSPEED or multi-device Unifying/Bolt receivers, probe slots 1..6; direct devices use 0xFF.
         byte[] indicesToProbe = isReceiver ? [1, 2, 3, 4, 5, 6] : [0xFF, 1];
@@ -129,7 +142,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
                         Name = cached.Name,
                         NamePriority = 90,
                         DeviceType = cached.Type,
-                        ConnectionType = isReceiver ? ConnectionType.UsbDongle : ConnectionType.WiredUsb,
+                        ConnectionType = ConnectionType.Radio24Ghz,
                         BatteryPercent = briefIdleSleep ? cached.LastBatteryPercent : null,
                         BatteryStatus = briefIdleSleep ? cached.LastBatteryStatus : BatteryStatus.Unknown,
                         BatteryConfidence = briefIdleSleep && cached.LastBatteryPercent.HasValue ? 90 : 0,
@@ -162,7 +175,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
                 Name = devName,
                 NamePriority = 95,
                 DeviceType = devType,
-                ConnectionType = isReceiver ? ConnectionType.UsbDongle : ConnectionType.WiredUsb,
+                ConnectionType = ConnectionType.Radio24Ghz,
                 BatteryPercent = battery.IsValid ? battery.Percent : null,
                 BatteryStatus = battery.IsValid ? battery.Status : BatteryStatus.Unknown,
                 BatteryConfidence = battery.IsValid ? 95 : 0,

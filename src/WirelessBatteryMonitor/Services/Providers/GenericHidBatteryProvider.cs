@@ -70,7 +70,7 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
                 Name = name,
                 NamePriority = 55,
                 DeviceType = DeviceClassifier.Classify(name, hidUsagePage: dev.UsagePage, hidUsage: dev.Usage, vendorId: dev.VendorId, productId: dev.ProductId),
-                ConnectionType = isBt ? ConnectionType.BluetoothLE : ConnectionType.UsbDongle,
+                ConnectionType = isBt ? ConnectionType.BluetoothLE : ConnectionType.Radio24Ghz,
                 BatteryPercent = pct.Value,
                 BatteryStatus = BatteryStatus.Discharging,
                 BatteryConfidence = 90,

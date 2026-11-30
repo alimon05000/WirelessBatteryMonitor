@@ -49,6 +49,7 @@ public sealed class DeviceMonitorService : IDisposable
             new GattBatteryProvider(),
             new HidControllerProvider(),
             new LogitechHidppProvider(),
+            new RadioDongleBatteryProvider(),
             new GenericHidBatteryProvider(),
             new XboxGamepadProvider()
         ];

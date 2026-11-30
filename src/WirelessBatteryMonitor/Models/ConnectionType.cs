@@ -7,7 +7,8 @@ public enum ConnectionType
     BluetoothLE = 2,
     UsbDongle = 3,
     WiredUsb = 4,
-    XboxWireless = 5
+    XboxWireless = 5,
+    Radio24Ghz = 6
 }
 
 public static class ConnectionTypeExtensions
@@ -16,7 +17,8 @@ public static class ConnectionTypeExtensions
     {
         ConnectionType.BluetoothClassic => "Bluetooth",
         ConnectionType.BluetoothLE => "Bluetooth LE",
-        ConnectionType.UsbDongle => "USB-адаптер",
+        ConnectionType.UsbDongle => "Радиоканал 2.4 ГГц",
+        ConnectionType.Radio24Ghz => "Радиоканал 2.4 ГГц",
         ConnectionType.WiredUsb => "USB-кабель",
         ConnectionType.XboxWireless => "Xbox Wireless",
         _ => "Беспроводное"

@@ -50,6 +50,7 @@ public sealed class AppSettings
     public bool TaskbarAutoHideOnFullscreen { get; set; } = true;
     public bool ShowNetworkSpeedInTaskbar { get; set; } = false;
     public NetworkSpeedUnit NetworkSpeedUnit { get; set; } = NetworkSpeedUnit.BytesPerSecond;
+    public bool ShowAudioWidgetInTaskbar { get; set; } = true;
 
     // Updates (GitHub Releases)
     public bool AutoCheckUpdates { get; set; } = true;

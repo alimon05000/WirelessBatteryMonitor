@@ -8,23 +8,30 @@ using WirelessBatteryMonitor.ViewModels;
 namespace WirelessBatteryMonitor.Views;
 
 /// <summary>
-/// Sleek Windows 11 Quick-Settings-style flyout panel docked cleanly above the taskbar.
+/// Sleek Windows 11 Quick-Settings-style flyout panel docked cleanly above the taskbar,
+/// featuring both the live Wireless Devices view and the integrated Windows 11 Audio Center.
 /// </summary>
 public partial class TrayFlyoutWindow : Window
 {
+    private readonly MainViewModel _viewModel;
     private DateTimeOffset _lastDeactivated = DateTimeOffset.MinValue;
 
     public event EventHandler? OpenMainWindowRequested;
+    public event EventHandler? OpenAudioCenterRequested;
     public event EventHandler? OpenSettingsRequested;
 
     public TrayFlyoutWindow(MainViewModel viewModel)
     {
         InitializeComponent();
+        _viewModel = viewModel;
         DataContext = viewModel;
+
         SizeChanged += (_, _) =>
         {
             if (IsVisible) PositionNearTaskbar();
         };
+
+        IsVisibleChanged += (_, _) => _viewModel.SetFlyoutVisible(IsVisible);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -34,10 +41,18 @@ public partial class TrayFlyoutWindow : Window
         TaskbarNative.MakeToolWindow(hwnd);
     }
 
-    public void Toggle()
+    public void Toggle(bool openAudioTab = false)
     {
         if (IsVisible)
         {
+            // If already visible on the other tab, switch smoothly instead of closing
+            if (openAudioTab != _viewModel.IsFlyoutAudioTab)
+            {
+                SelectTab(openAudioTab);
+                Activate();
+                return;
+            }
+
             Hide();
             return;
         }
@@ -46,11 +61,13 @@ public partial class TrayFlyoutWindow : Window
         if ((DateTimeOffset.UtcNow - _lastDeactivated).TotalMilliseconds < 240)
             return;
 
-        ShowAnimated();
+        ShowAnimated(openAudioTab);
     }
 
-    public void ShowAnimated()
+    public void ShowAnimated(bool openAudioTab = false)
     {
+        SelectTab(openAudioTab);
+
         PositionNearTaskbar();
         Opacity = 0;
         SlideTransform.Y = 14;
@@ -71,11 +88,24 @@ public partial class TrayFlyoutWindow : Window
         SlideTransform.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, slide);
     }
 
+    private void SelectTab(bool openAudioTab)
+    {
+        if (openAudioTab)
+        {
+            _viewModel.IsFlyoutAudioTab = true;
+            _viewModel.AudioCenter?.RefreshNow();
+        }
+        else
+        {
+            _viewModel.IsFlyoutDevicesTab = true;
+        }
+    }
+
     private void PositionNearTaskbar()
     {
         var workArea = SystemParameters.WorkArea;
         double w = ActualWidth > 10 ? ActualWidth : Width;
-        double h = ActualHeight > 10 ? ActualHeight : 280;
+        double h = ActualHeight > 10 ? ActualHeight : 320;
 
         Left = Math.Max(workArea.Left + 8, workArea.Right - w - 4);
         Top = Math.Max(workArea.Top + 8, workArea.Bottom - h - 4);
@@ -93,10 +123,24 @@ public partial class TrayFlyoutWindow : Window
             Hide();
     }
 
+    private void OnRefreshClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.IsFlyoutAudioTab)
+            _viewModel.AudioCenter?.RefreshAudioCommand.Execute(null);
+        else
+            _viewModel.RefreshCommand.Execute(null);
+    }
+
     private void OnOpenMainWindowClick(object sender, RoutedEventArgs e)
     {
         Hide();
         OpenMainWindowRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnOpenAudioCenterClick(object sender, RoutedEventArgs e)
+    {
+        Hide();
+        OpenAudioCenterRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnOpenSettingsClick(object sender, RoutedEventArgs e)
