@@ -797,7 +797,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         if (vid == RadioDongleParsers.MchoseKeyboardVid)
             return DeviceType.Keyboard;
 
-        if (vid == RadioDongleParsers.MchoseRealtekVid)
+        if (vid is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.LamzuAuroraVid1 or RadioDongleParsers.LamzuAuroraVid2)
             return DeviceType.Mouse;
 
         var byName = DeviceClassifier.Classify(productName);
@@ -827,7 +827,27 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
     private static string BuildFriendlyName(ushort vid, ushort pid, string? productName, string? mfg, DeviceType type)
     {
         if (!string.IsNullOrWhiteSpace(productName))
-            return productName.Trim();
+        {
+            string trimmed = productName.Trim();
+            bool isGenericReceiverName =
+                trimmed.Equals("2.4G Wireless Receiver", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("Wireless Receiver", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("USB Receiver", StringComparison.OrdinalIgnoreCase);
+
+            if (isGenericReceiverName && type != DeviceType.Other)
+            {
+                return type switch
+                {
+                    DeviceType.Keyboard => "2.4G Wireless Keyboard",
+                    DeviceType.Mouse => "2.4G Wireless Mouse",
+                    DeviceType.Headphones => "2.4G Wireless Headset",
+                    DeviceType.Gamepad => "2.4G Wireless Gamepad",
+                    _ => trimmed
+                };
+            }
+
+            return trimmed;
+        }
 
         string brand = vid switch
         {

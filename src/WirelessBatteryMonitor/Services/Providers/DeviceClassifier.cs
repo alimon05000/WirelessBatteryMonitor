@@ -6,7 +6,7 @@ namespace WirelessBatteryMonitor.Services.Providers;
 /// Accurately classifies wireless peripherals using Bluetooth Class of Device (CoD),
 /// HID UsagePage/Usage, known Vendor/Product IDs, and device name heuristics.
 /// </summary>
-internal static class DeviceClassifier
+public static class DeviceClassifier
 {
     public static DeviceType Classify(
         string? name,
@@ -90,10 +90,10 @@ internal static class DeviceClassifier
             if (ContainsAny(n, "speaker", "boombox", "flip ", "charge ", "xtreme", "soundlink", "homepod", "колонка", "динамик", "jbl go", "jbl clip"))
                 return DeviceType.Speaker;
 
-            if (ContainsAny(n, "keyboard", "keychron", "mx keys", "k380", "k780", "g915", "blackwidow", "huntsman", "anne pro", "клавиатур"))
+            if (ContainsAny(n, "keyboard", "keychron", "mx keys", "k380", "k780", "g915", "blackwidow", "huntsman", "anne pro", "aula", "f75", "f87", "f99", "ak820", "g87", "k99", "royal kludge", "epomaker", "nuphy", "monsgeek", "azoth", "falchion", "клавиатур"))
                 return DeviceType.Keyboard;
 
-            if (ContainsAny(n, "mouse", "mx master", "mx anywhere", "g305", "g pro", "g502", "g703", "g903", "superlight", "deathadder", "viper", "basilisk", "orochi", "aerox", "мышь", "мышк"))
+            if (ContainsAny(n, "mouse", "mx master", "mx anywhere", "g304", "g305", "g pro", "g502", "g703", "g903", "superlight", "deathadder", "viper", "basilisk", "orochi", "naga", "aerox", "rival", "lamzu", "maya", "atlantis", "thorn", "paro", "inca", "tachi", "vxe", "darmoshark", "harpe", "keris", "gladius", "chakram", "spatha", "pulsar", "scyrox", "zaopin", "incott", "waizowl", "ninjutso", "attack shark", "мышь", "мышк"))
                 return DeviceType.Mouse;
 
             if (ContainsAny(n, "pen", "stylus", "pencil", "стилус"))
@@ -111,6 +111,8 @@ internal static class DeviceClassifier
             if (id.StartsWith(@"BTH\MS_BTHBRB") ||
                 id.StartsWith(@"BTH\MS_BTHLE") ||
                 id.StartsWith(@"BTH\MS_RFCOMM") ||
+                id.StartsWith(@"BTH\MS_BTHPAN") ||
+                id.Contains("00001101-0000-1000-8000-00805F9B34FB") || // Bluetooth Serial Port Profile (COM port)
                 id.Contains("00001200-0000-1000-8000-00805F9B34FB")) // PnP Device Identification Service
             {
                 return true;
@@ -131,6 +133,11 @@ internal static class DeviceClassifier
                 "generic bluetooth radio",
                 "служба идентификации устройств",
                 "device identification service",
+                "последовательный порт",
+                "standard serial over bluetooth",
+                "serial port",
+                "umdf virtual",
+                "vhidev",
                 "bluetooth device (personal area network)"))
             {
                 return true;

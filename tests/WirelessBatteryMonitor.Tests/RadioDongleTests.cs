@@ -347,4 +347,17 @@ public class RadioDongleTests
         Assert.Equal(ConnectionType.Radio24Ghz, merged[0].ConnectionType);
         Assert.Equal(78, merged[0].BatteryPercent);
     }
+
+    [Fact]
+    public void DeviceClassifier_ClassifiesLamzuMouseCorrectly_AndFiltersVirtualBtComPorts()
+    {
+        Assert.Equal(DeviceType.Mouse, WirelessBatteryMonitor.Services.Providers.DeviceClassifier.Classify("LAMZU Maya X 8K Dongle"));
+        Assert.Equal(DeviceType.Keyboard, WirelessBatteryMonitor.Services.Providers.DeviceClassifier.Classify("AULA F75 2.4G"));
+        Assert.True(WirelessBatteryMonitor.Services.Providers.DeviceClassifier.IsSystemOrAdapterName(
+            "Стандартный последовательный порт по соединению Bluetooth (COM6)",
+            @"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002"));
+        Assert.False(WirelessBatteryMonitor.Services.Providers.DeviceClassifier.IsSystemOrAdapterName(
+            "G435 Bluetooth Gaming Headset",
+            @"BTHENUM\DEV_40589947B06D"));
+    }
 }
