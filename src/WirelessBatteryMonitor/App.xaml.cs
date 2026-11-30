@@ -1,0 +1,307 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using WirelessBatteryMonitor.Services;
+using WirelessBatteryMonitor.Services.DeviceControl;
+using WirelessBatteryMonitor.ViewModels;
+using WirelessBatteryMonitor.Views;
+
+namespace WirelessBatteryMonitor;
+
+public partial class App : System.Windows.Application
+{
+    private const string SingleInstanceMutexName = @"Local\WirelessBatteryMonitor_SingleInstance_Mutex_v1";
+    private const string WakeupEventName = @"Local\WirelessBatteryMonitor_Wakeup_Event_v1";
+
+    private Mutex? _singleInstanceMutex;
+    private EventWaitHandle? _wakeupEvent;
+    private RegisteredWaitHandle? _wakeupRegistration;
+
+    private SettingsService? _settingsService;
+    private StartupService? _startupService;
+    private ThemeService? _themeService;
+    private DeviceMonitorService? _monitorService;
+    private InputRemapService? _remapService;
+    private DeviceControlService? _deviceControlService;
+    private NetworkSpeedService? _networkSpeedService;
+    private UpdateService? _updateService;
+    private NotificationService? _notificationService;
+    private TrayIconService? _trayIconService;
+    private DeviceControlViewModel? _deviceControlViewModel;
+    private MainViewModel? _mainViewModel;
+    private MainWindow? _mainWindow;
+    private TrayFlyoutWindow? _flyoutWindow;
+    private TaskbarStripWindow? _taskbarStripWindow;
+    private bool _isShuttingDown;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        // Diagnostic CLI mode (--dump-devices) for automated verification / troubleshooting without UI lock
+        if (e.Args.Any(a => a.Equals("--dump-devices", StringComparison.OrdinalIgnoreCase)))
+        {
+            await RunHeadlessDiagnosticsAsync();
+            Shutdown(0);
+            return;
+        }
+
+        // Enforce single running instance; if already running, wake existing instance's main window cleanly
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
+        if (!createdNew)
+        {
+            try
+            {
+                using var existingEvent = EventWaitHandle.OpenExisting(WakeupEventName);
+                existingEvent.Set();
+            }
+            catch { }
+
+            Shutdown(0);
+            return;
+        }
+
+        _wakeupEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeupEventName);
+        _wakeupRegistration = ThreadPool.RegisterWaitForSingleObject(
+            _wakeupEvent,
+            (_, _) => Dispatcher.BeginInvoke(() => _mainWindow?.ShowAndActivate(openSettings: false)),
+            null,
+            Timeout.Infinite,
+            executeOnlyOnce: false);
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            LogService.Error($"Unhandled UI exception: {args.Exception}");
+            args.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            LogService.Error($"Unhandled domain exception: {args.ExceptionObject}");
+        };
+
+        LogService.Info($"Starting Wireless Device Battery Monitor {UpdateService.CurrentVersionDisplay}...");
+
+        _settingsService = new SettingsService();
+        _startupService = new StartupService();
+        _startupService.SyncIfEnabled(_settingsService.Current.StartWithWindows);
+
+        _themeService = new ThemeService(_settingsService);
+        _themeService.ApplyCurrentTheme();
+
+        _monitorService = new DeviceMonitorService(_settingsService);
+        _remapService = new InputRemapService(Dispatcher);
+        _deviceControlService = new DeviceControlService(_settingsService, _monitorService, _remapService);
+        _networkSpeedService = new NetworkSpeedService(_settingsService);
+        _updateService = new UpdateService();
+        _trayIconService = new TrayIconService(
+            _settingsService.Current.ShowTaskbarWidget,
+            _settingsService.Current.ShowNetworkSpeedInTaskbar);
+        _notificationService = new NotificationService(
+            _settingsService,
+            fallbackBalloon: (title, msg, warn) => Dispatcher.BeginInvoke(() => _trayIconService?.ShowBalloonFallback(title, msg, warn)));
+
+        _deviceControlViewModel = new DeviceControlViewModel(_settingsService, _deviceControlService, Dispatcher);
+        _mainViewModel = new MainViewModel(
+            _settingsService,
+            _monitorService,
+            _startupService,
+            _themeService,
+            Dispatcher,
+            _networkSpeedService,
+            _updateService,
+            _notificationService)
+        {
+            DeviceControl = _deviceControlViewModel
+        };
+
+        _mainViewModel.UpdateInstallLaunched += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
+
+        _trayIconService.UpdateProfilesMenu(_deviceControlService.AllProfiles, _deviceControlService.ActiveProfile.Id);
+        _trayIconService.ProfileSelected += (_, profileId) => Dispatcher.BeginInvoke(async () =>
+        {
+            if (_deviceControlViewModel is not null)
+                await _deviceControlViewModel.SwitchProfileAsync(profileId);
+        });
+        _deviceControlService.ActiveProfileChanged += (_, profile) => Dispatcher.BeginInvoke(() =>
+        {
+            _trayIconService?.UpdateProfilesMenu(_deviceControlService.AllProfiles, profile.Id);
+        });
+
+        _mainWindow = new MainWindow(_mainViewModel, _themeService, _monitorService);
+        _flyoutWindow = new TrayFlyoutWindow(_mainViewModel);
+        _taskbarStripWindow = new TaskbarStripWindow(_mainViewModel);
+
+        // Wire UI & tray interactions
+        _trayIconService.LeftClick += (_, _) => Dispatcher.BeginInvoke(() => _flyoutWindow.Toggle());
+        _trayIconService.OpenMainWindowRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivate(openSettings: false));
+        _trayIconService.OpenSettingsRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivate(openSettings: true));
+        _trayIconService.RefreshRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainViewModel.RefreshCommand.Execute(null));
+        _trayIconService.ToggleTaskbarWidgetRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowTaskbarWidget = enabled);
+        _trayIconService.ToggleNetworkSpeedRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowNetworkSpeedInTaskbar = enabled);
+        _trayIconService.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
+
+        _flyoutWindow.OpenMainWindowRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: false);
+        _flyoutWindow.OpenSettingsRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: true);
+
+        _taskbarStripWindow.StripClicked += (_, _) => _flyoutWindow.Toggle();
+        _taskbarStripWindow.OpenMainWindowRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: false);
+        _taskbarStripWindow.OpenSettingsRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: true);
+        _taskbarStripWindow.ExitRequested += (_, _) => ShutdownApplication();
+
+        _mainWindow.FullExitRequested += (_, _) => ShutdownApplication();
+
+        // Wire device monitoring -> tray tooltip/icon & Windows toast notifications
+        _monitorService.DevicesUpdated += (_, devices) =>
+        {
+            _notificationService.ProcessDeviceReadings(devices);
+            Dispatcher.BeginInvoke(() =>
+            {
+                _trayIconService?.UpdateState(
+                    devices,
+                    _themeService.IsTaskbarDark,
+                    _settingsService.Current.ShowTaskbarWidget);
+            });
+        };
+
+        _monitorService.DeviceConnected += (_, device) => _notificationService.NotifyDeviceConnected(device);
+        _monitorService.DeviceDisconnected += (_, device) => _notificationService.NotifyDeviceDisconnected(device);
+
+        _themeService.TaskbarThemeChanged += (_, isDark) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                _trayIconService?.UpdateState(
+                    _monitorService.CurrentDevices,
+                    isDark,
+                    _settingsService.Current.ShowTaskbarWidget);
+            });
+        };
+
+        _settingsService.SettingsChanged += (_, settings) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                _trayIconService?.UpdateState(
+                    _monitorService.CurrentDevices,
+                    _themeService.IsTaskbarDark,
+                    settings.ShowTaskbarWidget,
+                    settings.ShowNetworkSpeedInTaskbar);
+            });
+        };
+
+        bool startMinimized =
+            e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)) ||
+            _settingsService.Current.StartMinimized;
+
+        // Ensure MainWindow HWND is created even when starting minimized so WM_DEVICECHANGE works immediately!
+        if (startMinimized)
+        {
+            var helper = new System.Windows.Interop.WindowInteropHelper(_mainWindow);
+            helper.EnsureHandle();
+        }
+        else
+        {
+            _mainWindow.Show();
+        }
+
+        // Start taskbar strip lifecycle (auto-shows once active wireless devices appear)
+        _taskbarStripWindow.UpdatePositionAndVisibility();
+
+        // Start background hardware polling, optional network speed monitor, device control studio & auto-update check
+        _monitorService.Start();
+        _networkSpeedService.StartIfEnabled();
+        _ = _deviceControlService.InitializeAsync();
+
+        if (_settingsService.Current.AutoCheckUpdates)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(6));
+                    if (!_isShuttingDown && _mainViewModel is not null)
+                        await _mainViewModel.CheckForUpdatesAsync(silent: true);
+                }
+                catch { }
+            });
+        }
+    }
+
+    private static async Task RunHeadlessDiagnosticsAsync()
+    {
+        try
+        {
+            var tempSettingsPath = Path.Combine(Path.GetTempPath(), $"wbm_diag_{Guid.NewGuid():N}.json");
+            var settings = new SettingsService(tempSettingsPath);
+            using var monitor = new DeviceMonitorService(settings);
+            await monitor.RefreshNowAsync();
+
+            var devices = monitor.CurrentDevices;
+            var payload = new
+            {
+                timestamp = DateTimeOffset.Now,
+                bluetoothEnabled = monitor.IsBluetoothEnabled,
+                deviceCount = devices.Count,
+                devices = devices.Select(d => new
+                {
+                    d.Id,
+                    d.Name,
+                    type = d.DeviceType.ToString(),
+                    connection = d.ConnectionType.ToString(),
+                    d.IsConnected,
+                    d.BatteryPercent,
+                    batteryStatus = d.BatteryStatus.ToString(),
+                    d.SourceProvider,
+                    d.BatteryConfidence,
+                    mac = d.FormattedMacAddress,
+                    containerId = d.ContainerId?.ToString()
+                })
+            };
+
+            var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+            var outPath = Path.Combine(Path.GetTempPath(), "wbm_diagnostics.json");
+            await File.WriteAllTextAsync(outPath, json);
+
+            if (File.Exists(tempSettingsPath))
+                File.Delete(tempSettingsPath);
+        }
+        catch (Exception ex)
+        {
+            LogService.Error($"Diagnostics mode error: {ex}");
+        }
+    }
+
+    private void ShutdownApplication()
+    {
+        if (_isShuttingDown) return;
+        _isShuttingDown = true;
+
+        LogService.Info("Shutting down Wireless Device Battery Monitor cleanly.");
+
+        try { _taskbarStripWindow?.ShutdownCleanly(); } catch { }
+        try { _flyoutWindow?.Close(); } catch { }
+        try { _mainWindow?.ForceCloseForExit(); } catch { }
+        try { _trayIconService?.Dispose(); } catch { }
+        try { _notificationService?.Dispose(); } catch { }
+        try { _networkSpeedService?.Dispose(); } catch { }
+        try { _updateService?.Dispose(); } catch { }
+        try { _deviceControlViewModel?.Dispose(); } catch { }
+        try { _deviceControlService?.Dispose(); } catch { }
+        try { _remapService?.Dispose(); } catch { }
+        try { _mainViewModel?.Dispose(); } catch { }
+        try { _monitorService?.Dispose(); } catch { }
+        try { _themeService?.Dispose(); } catch { }
+
+        try { _wakeupRegistration?.Unregister(null); } catch { }
+        try { _wakeupEvent?.Dispose(); } catch { }
+        try
+        {
+            _singleInstanceMutex?.ReleaseMutex();
+            _singleInstanceMutex?.Dispose();
+        }
+        catch { }
+
+        Shutdown(0);
+    }
+}

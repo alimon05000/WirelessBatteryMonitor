@@ -1,0 +1,909 @@
+using System.Collections.ObjectModel;
+using System.Windows.Media;
+using System.Windows.Threading;
+using WirelessBatteryMonitor.Models;
+using WirelessBatteryMonitor.Services;
+using WirelessBatteryMonitor.Services.DeviceControl;
+using Color = System.Windows.Media.Color;
+
+namespace WirelessBatteryMonitor.ViewModels;
+
+public sealed class ConfigurableDeviceItemViewModel : ObservableObject
+{
+    public ConfigurableDevice Model { get; }
+    public string Id => Model.Id;
+    public string Name => Model.Name;
+    public string IconGlyph => Model.DeviceType.ToFluentGlyph();
+    public string Subtitle => $"{Model.DeviceType.ToRussianLabel()} • {Model.ConnectionType.ToRussianLabel()}";
+    public bool IsConnected => Model.IsConnected;
+    public string StatusText => Model.IsConnected ? "Подключено" : "Не в сети";
+    public string CapabilityBadge
+    {
+        get
+        {
+            var tags = new List<string>();
+            if (Model.Capabilities.SupportsHardwareDpi) tags.Add("DPI");
+            if (Model.Capabilities.SupportsHardwarePollingRate) tags.Add("Гц");
+            if (Model.Capabilities.SupportsHardwareRgb) tags.Add("RGB");
+            if (Model.Capabilities.SupportsKeyRemap) tags.Add("Клавиши");
+            if (Model.Capabilities.SupportsMouseButtonRemap && tags.Count < 2) tags.Add("Кнопки");
+            return string.Join(" · ", tags);
+        }
+    }
+
+    public ConfigurableDeviceItemViewModel(ConfigurableDevice model) => Model = model;
+}
+
+public sealed class KeyRemapRuleViewModel : ObservableObject
+{
+    private readonly Action _onChanged;
+    private bool _isEnabled;
+
+    public KeyRemapRule Model { get; }
+
+    public string SourceLabel => VirtualKeyCatalog.GetKeyName(Model.SourceVirtualKey);
+    public string TargetLabel => VirtualKeyCatalog.GetActionDescription(Model.ActionKind, Model.TargetVirtualKey);
+
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (SetProperty(ref _isEnabled, value))
+            {
+                Model.IsEnabled = value;
+                _onChanged();
+            }
+        }
+    }
+
+    public KeyRemapRuleViewModel(KeyRemapRule model, Action onChanged)
+    {
+        Model = model;
+        _isEnabled = model.IsEnabled;
+        _onChanged = onChanged;
+    }
+}
+
+public sealed class MouseButtonRemapViewModel : ObservableObject
+{
+    private readonly Action _onChanged;
+    private bool _isEnabled;
+    private RemapActionKind _actionKind;
+    private int _targetVirtualKey;
+
+    public MouseRemapSource SourceButton { get; }
+    public string ButtonLabel => VirtualKeyCatalog.GetMouseButtonLabel(SourceButton);
+
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (SetProperty(ref _isEnabled, value))
+                _onChanged();
+        }
+    }
+
+    public RemapActionKind ActionKind
+    {
+        get => _actionKind;
+        set
+        {
+            if (SetProperty(ref _actionKind, value))
+            {
+                OnPropertyChanged(nameof(NeedsTargetKey));
+                _onChanged();
+            }
+        }
+    }
+
+    public int TargetVirtualKey
+    {
+        get => _targetVirtualKey;
+        set
+        {
+            if (SetProperty(ref _targetVirtualKey, value))
+                _onChanged();
+        }
+    }
+
+    public bool NeedsTargetKey => _actionKind == RemapActionKind.Key;
+
+    public MouseButtonRemapViewModel(MouseRemapSource source, MouseButtonRemap? existing, Action onChanged)
+    {
+        SourceButton = source;
+        _onChanged = onChanged;
+        _isEnabled = existing?.IsEnabled ?? false;
+        _actionKind = existing?.ActionKind ?? RemapActionKind.VolumeUp;
+        _targetVirtualKey = existing is { TargetVirtualKey: > 0 } ? existing.TargetVirtualKey : 0x20;
+    }
+
+    public MouseButtonRemap ToModel() => new()
+    {
+        SourceButton = SourceButton,
+        ActionKind = ActionKind,
+        TargetVirtualKey = TargetVirtualKey,
+        IsEnabled = IsEnabled
+    };
+}
+
+public sealed class ColorSwatchOption(string name, string hex)
+{
+    public string Name { get; } = name;
+    public string Hex { get; } = hex;
+    public SolidColorBrush Brush { get; } = CreateBrush(hex);
+
+    private static SolidColorBrush CreateBrush(string hex)
+    {
+        var (r, g, b) = LogitechHidppControlBackend.ParseHexColor(hex, 100);
+        var br = new SolidColorBrush(Color.FromRgb(r, g, b));
+        br.Freeze();
+        return br;
+    }
+}
+
+/// <summary>
+/// ViewModel powering the unified Device Configurator &amp; Named Profiles Studio.
+/// </summary>
+public sealed class DeviceControlViewModel : ObservableObject, IDisposable
+{
+    private readonly SettingsService _settingsService;
+    private readonly DeviceControlService _controlService;
+    private readonly Dispatcher _dispatcher;
+
+    private bool _isLoadingSelection;
+    private UserProfile? _selectedProfile;
+    private ConfigurableDeviceItemViewModel? _selectedDevice;
+    private string _newProfileName = string.Empty;
+    private string _statusMessage = string.Empty;
+    private bool _hasStatusMessage;
+
+    // Mouse editing state
+    private int _dpi = 800;
+    private int _pollingRateHz = 1000;
+    private int _windowsPointerSpeed = 10;
+    private bool _enhancePointerPrecision;
+    private int _scrollLines = 3;
+    private bool _swapMouseButtons;
+
+    // Keyboard editing state
+    private int _keyRepeatSpeed = 31;
+    private int _keyRepeatDelay = 1;
+    private int _newRemapSourceVk = 0x14; // Caps Lock
+    private RemapActionKind _newRemapAction = RemapActionKind.Key;
+    private int _newRemapTargetVk = 0x1B; // Esc
+
+    // RGB editing state
+    private RgbEffectMode _rgbMode = RgbEffectMode.Static;
+    private string _rgbColorHex = "#00A8FF";
+    private int _rgbBrightness = 100;
+    private int _rgbSpeed = 50;
+
+    public ObservableCollection<UserProfile> Profiles { get; } = new();
+    public ObservableCollection<ConfigurableDeviceItemViewModel> Devices { get; } = new();
+    public ObservableCollection<KeyRemapRuleViewModel> KeyRemaps { get; } = new();
+    public ObservableCollection<MouseButtonRemapViewModel> MouseButtonRemaps { get; } = new();
+    public ObservableCollection<int> SupportedPollingRates { get; } = new();
+    public ObservableCollection<int> DpiQuickPresets { get; } = new();
+
+    public IReadOnlyList<KeyOption> AvailableKeys => VirtualKeyCatalog.CommonKeys;
+    public IReadOnlyList<ActionOption> AvailableActions => VirtualKeyCatalog.RemapActions;
+
+    public IReadOnlyList<ChoiceItem<RgbEffectMode>> RgbModeChoices { get; } =
+    [
+        new("Статичный цвет", RgbEffectMode.Static),
+        new("Дыхание", RgbEffectMode.Breathing),
+        new("Переливание RGB", RgbEffectMode.ColorCycle),
+        new("Выключена", RgbEffectMode.Off)
+    ];
+
+    public IReadOnlyList<ChoiceItem<RgbEffectMode>> LightbarModeChoices { get; } =
+    [
+        new("Статичный цвет", RgbEffectMode.Static),
+        new("Выключена", RgbEffectMode.Off)
+    ];
+
+    public IReadOnlyList<ColorSwatchOption> ColorSwatches { get; } =
+    [
+        new("Голубой", "#00A8FF"),
+        new("Изумрудный", "#10B981"),
+        new("Фиолетовый", "#8B5CF6"),
+        new("Красный", "#EF4444"),
+        new("Янтарный", "#F59E0B"),
+        new("Розовый", "#EC4899"),
+        new("Бирюзовый", "#06B6D4"),
+        new("Белый", "#FFFFFF")
+    ];
+
+    public RelayCommand CreateProfileCommand { get; }
+    public RelayCommand DuplicateProfileCommand { get; }
+    public RelayCommand RenameProfileCommand { get; }
+    public RelayCommand DeleteProfileCommand { get; }
+    public RelayCommand ApplyDeviceSettingsCommand { get; }
+    public RelayCommand RefreshDevicesCommand { get; }
+    public RelayCommand SetDpiPresetCommand { get; }
+    public RelayCommand SelectColorSwatchCommand { get; }
+    public RelayCommand AddKeyRemapCommand { get; }
+    public RelayCommand RemoveKeyRemapCommand { get; }
+    public RelayCommand TestRumbleCommand { get; }
+
+    public UserProfile? SelectedProfile
+    {
+        get => _selectedProfile;
+        set
+        {
+            if (SetProperty(ref _selectedProfile, value) && value is not null && !_isLoadingSelection)
+            {
+                _ = SwitchProfileAsync(value.Id);
+            }
+            OnPropertyChanged(nameof(CanDeleteSelectedProfile));
+        }
+    }
+
+    public bool CanDeleteSelectedProfile => Profiles.Count > 1;
+
+    public string NewProfileName
+    {
+        get => _newProfileName;
+        set => SetProperty(ref _newProfileName, value);
+    }
+
+    public bool AutoApplyProfileOnConnect
+    {
+        get => _settingsService.Current.AutoApplyProfileOnConnect;
+        set
+        {
+            if (_settingsService.Current.AutoApplyProfileOnConnect == value) return;
+            _settingsService.Update(s => s.AutoApplyProfileOnConnect = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set
+        {
+            if (SetProperty(ref _statusMessage, value))
+                HasStatusMessage = !string.IsNullOrWhiteSpace(value);
+        }
+    }
+
+    public bool HasStatusMessage
+    {
+        get => _hasStatusMessage;
+        private set => SetProperty(ref _hasStatusMessage, value);
+    }
+
+    public ConfigurableDeviceItemViewModel? SelectedDevice
+    {
+        get => _selectedDevice;
+        set
+        {
+            if (SetProperty(ref _selectedDevice, value))
+            {
+                LoadSelectedDeviceConfig();
+                NotifyCapabilityProperties();
+            }
+        }
+    }
+
+    public bool HasSelectedDevice => _selectedDevice is not null;
+    public bool HasNoSelectedDevice => _selectedDevice is null;
+
+    // Capabilities of selected device
+    private DeviceControlCapabilities? Caps => _selectedDevice?.Model.Capabilities;
+    public bool SupportsHardwareDpi => Caps?.SupportsHardwareDpi ?? false;
+    public bool SupportsHardwarePollingRate => Caps?.SupportsHardwarePollingRate ?? false;
+    public bool SupportsWindowsPointer => Caps?.SupportsWindowsPointer ?? false;
+    public bool SupportsMouseButtonRemap => Caps?.SupportsMouseButtonRemap ?? false;
+    public bool SupportsKeyRemap => Caps?.SupportsKeyRemap ?? false;
+    public bool SupportsKeyboardRepeat => Caps?.SupportsKeyboardRepeat ?? false;
+    public bool SupportsHardwareRgb => Caps?.SupportsHardwareRgb ?? false;
+    public bool SupportsRgbEffects => Caps?.SupportsRgbEffects ?? false;
+    public bool SupportsGamepadRumble => Caps?.SupportsGamepadRumble ?? false;
+    public bool ShowRgbNotSupportedHint => _selectedDevice is not null && !SupportsHardwareRgb &&
+                                           _selectedDevice.Model.DeviceType is DeviceType.Keyboard or DeviceType.Mouse;
+    public string RgbBackendLabel => Caps?.RgbBackendLabel ?? string.Empty;
+    public IReadOnlyList<ChoiceItem<RgbEffectMode>> ActiveRgbModeChoices => SupportsRgbEffects ? RgbModeChoices : LightbarModeChoices;
+
+    public int MinDpi => Caps?.MinDpi ?? 200;
+    public int MaxDpi => Caps?.MaxDpi ?? 12000;
+    public int DpiStep => Math.Max(1, Caps?.DpiStep ?? 50);
+
+    // Mouse properties
+    public int Dpi
+    {
+        get => _dpi;
+        set
+        {
+            int v = Caps is not null ? Caps.ClampDpi(value) : Math.Clamp(value, 100, 30000);
+            if (SetProperty(ref _dpi, v))
+            {
+                OnPropertyChanged(nameof(DpiDisplay));
+                if (!_isLoadingSelection) SaveCurrentDeviceConfigToActiveProfile();
+            }
+        }
+    }
+
+    public string DpiDisplay => $"{_dpi} DPI";
+
+    public int PollingRateHz
+    {
+        get => _pollingRateHz;
+        set
+        {
+            if (SetProperty(ref _pollingRateHz, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public int WindowsPointerSpeed
+    {
+        get => _windowsPointerSpeed;
+        set
+        {
+            int clamped = Math.Clamp(value, 1, 20);
+            if (SetProperty(ref _windowsPointerSpeed, clamped) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public bool EnhancePointerPrecision
+    {
+        get => _enhancePointerPrecision;
+        set
+        {
+            if (SetProperty(ref _enhancePointerPrecision, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public int ScrollLines
+    {
+        get => _scrollLines;
+        set
+        {
+            int clamped = Math.Clamp(value, 1, 15);
+            if (SetProperty(ref _scrollLines, clamped) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public bool SwapMouseButtons
+    {
+        get => _swapMouseButtons;
+        set
+        {
+            if (SetProperty(ref _swapMouseButtons, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    // Keyboard properties
+    public int KeyRepeatSpeed
+    {
+        get => _keyRepeatSpeed;
+        set
+        {
+            int clamped = Math.Clamp(value, 0, 31);
+            if (SetProperty(ref _keyRepeatSpeed, clamped) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public int KeyRepeatDelay
+    {
+        get => _keyRepeatDelay;
+        set
+        {
+            int clamped = Math.Clamp(value, 0, 3);
+            if (SetProperty(ref _keyRepeatDelay, clamped) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public int NewRemapSourceVk
+    {
+        get => _newRemapSourceVk;
+        set => SetProperty(ref _newRemapSourceVk, value);
+    }
+
+    public RemapActionKind NewRemapAction
+    {
+        get => _newRemapAction;
+        set
+        {
+            if (SetProperty(ref _newRemapAction, value))
+                OnPropertyChanged(nameof(NewRemapNeedsTargetKey));
+        }
+    }
+
+    public bool NewRemapNeedsTargetKey => _newRemapAction == RemapActionKind.Key;
+
+    public int NewRemapTargetVk
+    {
+        get => _newRemapTargetVk;
+        set => SetProperty(ref _newRemapTargetVk, value);
+    }
+
+    public bool HasKeyRemaps => KeyRemaps.Count > 0;
+
+    // RGB properties
+    public RgbEffectMode RgbMode
+    {
+        get => _rgbMode;
+        set
+        {
+            if (SetProperty(ref _rgbMode, value))
+            {
+                OnPropertyChanged(nameof(ShowRgbColorControls));
+                OnPropertyChanged(nameof(ShowRgbSpeedControl));
+                if (!_isLoadingSelection) SaveCurrentDeviceConfigToActiveProfile();
+            }
+        }
+    }
+
+    public bool ShowRgbColorControls => _rgbMode is RgbEffectMode.Static or RgbEffectMode.Breathing;
+    public bool ShowRgbSpeedControl => SupportsRgbEffects && _rgbMode is RgbEffectMode.Breathing or RgbEffectMode.ColorCycle;
+
+    public string RgbColorHex
+    {
+        get => _rgbColorHex;
+        set
+        {
+            if (SetProperty(ref _rgbColorHex, value))
+            {
+                OnPropertyChanged(nameof(RgbPreviewBrush));
+                if (!_isLoadingSelection) SaveCurrentDeviceConfigToActiveProfile();
+            }
+        }
+    }
+
+    public SolidColorBrush RgbPreviewBrush
+    {
+        get
+        {
+            var (r, g, b) = LogitechHidppControlBackend.ParseHexColor(_rgbColorHex, 100);
+            var br = new SolidColorBrush(Color.FromRgb(r, g, b));
+            br.Freeze();
+            return br;
+        }
+    }
+
+    public int RgbBrightness
+    {
+        get => _rgbBrightness;
+        set
+        {
+            int clamped = Math.Clamp(value, 0, 100);
+            if (SetProperty(ref _rgbBrightness, clamped) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public int RgbSpeed
+    {
+        get => _rgbSpeed;
+        set
+        {
+            int clamped = Math.Clamp(value, 1, 100);
+            if (SetProperty(ref _rgbSpeed, clamped) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public DeviceControlViewModel(
+        SettingsService settingsService,
+        DeviceControlService controlService,
+        Dispatcher dispatcher)
+    {
+        _settingsService = settingsService;
+        _controlService = controlService;
+        _dispatcher = dispatcher;
+
+        CreateProfileCommand = new RelayCommand(ExecuteCreateProfile);
+        DuplicateProfileCommand = new RelayCommand(ExecuteDuplicateProfile);
+        RenameProfileCommand = new RelayCommand(ExecuteRenameProfile);
+        DeleteProfileCommand = new RelayCommand(ExecuteDeleteProfile);
+        ApplyDeviceSettingsCommand = new RelayCommand(async () => await ApplyCurrentDeviceAsync());
+        RefreshDevicesCommand = new RelayCommand(async () => await _controlService.RefreshConfigurableDevicesAsync());
+        SetDpiPresetCommand = new RelayCommand(async p =>
+        {
+            if (p is int preset)
+            {
+                Dpi = preset;
+                await ApplyCurrentDeviceAsync();
+            }
+        });
+        SelectColorSwatchCommand = new RelayCommand(async p =>
+        {
+            if (p is string hex)
+            {
+                RgbColorHex = hex;
+                if (RgbMode == RgbEffectMode.Off) RgbMode = RgbEffectMode.Static;
+                await ApplyCurrentDeviceAsync();
+            }
+        });
+        AddKeyRemapCommand = new RelayCommand(ExecuteAddKeyRemap);
+        RemoveKeyRemapCommand = new RelayCommand(ExecuteRemoveKeyRemap);
+        TestRumbleCommand = new RelayCommand(async () =>
+        {
+            if (_selectedDevice is null) return;
+            bool ok = await _controlService.TestGamepadRumbleAsync(_selectedDevice.Model);
+            ShowStatus(ok ? "Тест вибрации выполнен" : "Подключите контроллер для теста вибрации");
+        });
+
+        _controlService.ConfigurableDevicesChanged += OnConfigurableDevicesChanged;
+        _controlService.ActiveProfileChanged += OnActiveProfileChanged;
+
+        ReloadProfilesList();
+        RebuildDevicesList(_controlService.CurrentDevices);
+    }
+
+    public void SelectDeviceById(string deviceId)
+    {
+        var match = Devices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+        if (match is not null)
+        {
+            SelectedDevice = match;
+        }
+    }
+
+    public async Task SwitchProfileAsync(string profileId)
+    {
+        var msg = await _controlService.SwitchActiveProfileAsync(profileId);
+        await _dispatcher.InvokeAsync(() =>
+        {
+            ReloadProfilesList();
+            LoadSelectedDeviceConfig();
+            ShowStatus(msg);
+        });
+    }
+
+    private void ExecuteCreateProfile()
+    {
+        var name = string.IsNullOrWhiteSpace(NewProfileName)
+            ? $"Профиль {Profiles.Count + 1}"
+            : NewProfileName.Trim();
+
+        var created = _controlService.CreateProfile(name);
+        NewProfileName = string.Empty;
+        ReloadProfilesList();
+        LoadSelectedDeviceConfig();
+        ShowStatus($"Создан профиль «{created.Name}»");
+    }
+
+    private void ExecuteDuplicateProfile()
+    {
+        if (SelectedProfile is null) return;
+        var name = string.IsNullOrWhiteSpace(NewProfileName)
+            ? $"{SelectedProfile.Name} (копия)"
+            : NewProfileName.Trim();
+
+        var created = _controlService.CreateProfile(name, cloneFrom: SelectedProfile);
+        NewProfileName = string.Empty;
+        ReloadProfilesList();
+        LoadSelectedDeviceConfig();
+        ShowStatus($"Профиль скопирован как «{created.Name}»");
+    }
+
+    private void ExecuteRenameProfile()
+    {
+        if (SelectedProfile is null || string.IsNullOrWhiteSpace(NewProfileName))
+        {
+            ShowStatus("Введите новое имя профиля в поле слева");
+            return;
+        }
+
+        string newName = NewProfileName.Trim();
+        _controlService.RenameProfile(SelectedProfile.Id, newName);
+        NewProfileName = string.Empty;
+        ReloadProfilesList();
+        ShowStatus($"Профиль переименован в «{newName}»");
+    }
+
+    private void ExecuteDeleteProfile()
+    {
+        if (SelectedProfile is null) return;
+        string oldName = SelectedProfile.Name;
+        if (_controlService.DeleteProfile(SelectedProfile.Id))
+        {
+            ReloadProfilesList();
+            LoadSelectedDeviceConfig();
+            ShowStatus($"Профиль «{oldName}» удалён");
+        }
+    }
+
+    private void ExecuteAddKeyRemap()
+    {
+        if (_selectedDevice is null) return;
+
+        // Avoid duplicate source key entry
+        var existing = KeyRemaps.FirstOrDefault(r => r.Model.SourceVirtualKey == NewRemapSourceVk);
+        if (existing is not null)
+            KeyRemaps.Remove(existing);
+
+        var rule = new KeyRemapRule
+        {
+            SourceVirtualKey = NewRemapSourceVk,
+            ActionKind = NewRemapAction,
+            TargetVirtualKey = NewRemapTargetVk,
+            IsEnabled = true
+        };
+
+        KeyRemaps.Add(new KeyRemapRuleViewModel(rule, OnRemapRuleChanged));
+        OnPropertyChanged(nameof(HasKeyRemaps));
+        SaveAndApplyRemaps();
+        ShowStatus($"Назначено: {VirtualKeyCatalog.GetKeyName(rule.SourceVirtualKey)} → {VirtualKeyCatalog.GetActionDescription(rule.ActionKind, rule.TargetVirtualKey)}");
+    }
+
+    private void ExecuteRemoveKeyRemap(object? param)
+    {
+        if (param is KeyRemapRuleViewModel vm)
+        {
+            KeyRemaps.Remove(vm);
+            OnPropertyChanged(nameof(HasKeyRemaps));
+            SaveAndApplyRemaps();
+            ShowStatus("Переназначение удалено");
+        }
+    }
+
+    private void OnRemapRuleChanged()
+    {
+        if (_isLoadingSelection) return;
+        SaveAndApplyRemaps();
+    }
+
+    private void SaveAndApplyRemaps()
+    {
+        if (_selectedDevice is null) return;
+        var cfg = BuildConfigFromFields();
+        _ = _controlService.ApplySingleDeviceConfigAsync(_selectedDevice.Model, cfg);
+    }
+
+    private async Task ApplyCurrentDeviceAsync()
+    {
+        if (_selectedDevice is null) return;
+        var cfg = BuildConfigFromFields();
+        var (ok, msg) = await _controlService.ApplySingleDeviceConfigAsync(_selectedDevice.Model, cfg);
+        ShowStatus(ok ? msg : $"Внимание: {msg}");
+    }
+
+    private void SaveCurrentDeviceConfigToActiveProfile()
+    {
+        if (_selectedDevice is null) return;
+        var cfg = BuildConfigFromFields();
+        _settingsService.Update(s =>
+        {
+            var active = s.GetActiveProfile();
+            active.DeviceConfigs[_selectedDevice.Id] = cfg;
+        });
+    }
+
+    private DeviceConfigSettings BuildConfigFromFields()
+    {
+        var cfg = new DeviceConfigSettings();
+
+        if (SupportsHardwareDpi) cfg.Dpi = Dpi;
+        if (SupportsHardwarePollingRate) cfg.PollingRateHz = PollingRateHz;
+
+        if (SupportsWindowsPointer)
+        {
+            cfg.WindowsPointerSpeed = WindowsPointerSpeed;
+            cfg.EnhancePointerPrecision = EnhancePointerPrecision;
+            cfg.ScrollLines = ScrollLines;
+            cfg.SwapMouseButtons = SwapMouseButtons;
+        }
+
+        if (SupportsMouseButtonRemap)
+        {
+            cfg.MouseButtonRemaps = MouseButtonRemaps
+                .Where(m => m.IsEnabled)
+                .Select(m => m.ToModel())
+                .ToList();
+        }
+
+        if (SupportsKeyboardRepeat)
+        {
+            cfg.KeyRepeatSpeed = KeyRepeatSpeed;
+            cfg.KeyRepeatDelay = KeyRepeatDelay;
+        }
+
+        if (SupportsKeyRemap)
+        {
+            cfg.KeyRemaps = KeyRemaps.Select(k => k.Model.Clone()).ToList();
+        }
+
+        if (SupportsHardwareRgb)
+        {
+            cfg.RgbConfigured = true;
+            cfg.RgbMode = RgbMode;
+            cfg.RgbColorHex = RgbColorHex;
+            cfg.RgbBrightness = RgbBrightness;
+            cfg.RgbSpeed = RgbSpeed;
+        }
+
+        return cfg;
+    }
+
+    private void LoadSelectedDeviceConfig()
+    {
+        _isLoadingSelection = true;
+        try
+        {
+            KeyRemaps.Clear();
+            MouseButtonRemaps.Clear();
+            SupportedPollingRates.Clear();
+            DpiQuickPresets.Clear();
+
+            if (_selectedDevice is null)
+            {
+                OnPropertyChanged(nameof(HasKeyRemaps));
+                return;
+            }
+
+            var caps = _selectedDevice.Model.Capabilities;
+            var profile = _controlService.ActiveProfile;
+            profile.DeviceConfigs.TryGetValue(_selectedDevice.Id, out var saved);
+            var winState = WindowsInputSettingsBackend.ReadCurrent();
+
+            // Mouse DPI
+            if (caps.SupportsHardwareDpi)
+            {
+                int initialDpi = saved?.Dpi ?? caps.CurrentHardwareDpi ?? 800;
+                _dpi = caps.ClampDpi(initialDpi);
+
+                int[] standardPresets = [400, 800, 1200, 1600, 2400, 3200];
+                foreach (int p in standardPresets)
+                {
+                    if (p >= caps.MinDpi && p <= caps.MaxDpi)
+                        DpiQuickPresets.Add(caps.ClampDpi(p));
+                }
+            }
+
+            // Mouse Polling Rate
+            if (caps.SupportsHardwarePollingRate)
+            {
+                foreach (var r in caps.SupportedPollingRatesHz)
+                    SupportedPollingRates.Add(r);
+                _pollingRateHz = saved?.PollingRateHz ?? caps.CurrentPollingRateHz ?? SupportedPollingRates.LastOrDefault(1000);
+            }
+
+            // Windows Pointer Settings
+            _windowsPointerSpeed = saved?.WindowsPointerSpeed ?? winState.PointerSpeed;
+            _enhancePointerPrecision = saved?.EnhancePointerPrecision ?? winState.EnhancePointerPrecision;
+            _scrollLines = saved?.ScrollLines ?? winState.ScrollLines;
+            _swapMouseButtons = saved?.SwapMouseButtons ?? winState.SwapMouseButtons;
+
+            // Mouse Side Button Remaps
+            if (caps.SupportsMouseButtonRemap)
+            {
+                foreach (var src in new[] { MouseRemapSource.XButton1, MouseRemapSource.XButton2, MouseRemapSource.MiddleButton })
+                {
+                    var existing = saved?.MouseButtonRemaps.FirstOrDefault(m => m.SourceButton == src);
+                    MouseButtonRemaps.Add(new MouseButtonRemapViewModel(src, existing, OnRemapRuleChanged));
+                }
+            }
+
+            // Keyboard Repeat & Key Remaps
+            _keyRepeatSpeed = saved?.KeyRepeatSpeed ?? winState.KeyboardSpeed;
+            _keyRepeatDelay = saved?.KeyRepeatDelay ?? winState.KeyboardDelay;
+
+            if (saved?.KeyRemaps is not null)
+            {
+                foreach (var r in saved.KeyRemaps)
+                    KeyRemaps.Add(new KeyRemapRuleViewModel(r.Clone(), OnRemapRuleChanged));
+            }
+
+            // RGB
+            _rgbMode = saved is { RgbConfigured: true } ? saved.RgbMode : RgbEffectMode.Static;
+            _rgbColorHex = saved is { RgbConfigured: true } && !string.IsNullOrWhiteSpace(saved.RgbColorHex) ? saved.RgbColorHex : "#00A8FF";
+            _rgbBrightness = saved is { RgbConfigured: true } ? saved.RgbBrightness : 100;
+            _rgbSpeed = saved is { RgbConfigured: true } ? saved.RgbSpeed : 50;
+
+            OnPropertyChanged(nameof(Dpi));
+            OnPropertyChanged(nameof(DpiDisplay));
+            OnPropertyChanged(nameof(PollingRateHz));
+            OnPropertyChanged(nameof(WindowsPointerSpeed));
+            OnPropertyChanged(nameof(EnhancePointerPrecision));
+            OnPropertyChanged(nameof(ScrollLines));
+            OnPropertyChanged(nameof(SwapMouseButtons));
+            OnPropertyChanged(nameof(KeyRepeatSpeed));
+            OnPropertyChanged(nameof(KeyRepeatDelay));
+            OnPropertyChanged(nameof(HasKeyRemaps));
+            OnPropertyChanged(nameof(RgbMode));
+            OnPropertyChanged(nameof(ShowRgbColorControls));
+            OnPropertyChanged(nameof(ShowRgbSpeedControl));
+            OnPropertyChanged(nameof(RgbColorHex));
+            OnPropertyChanged(nameof(RgbPreviewBrush));
+            OnPropertyChanged(nameof(RgbBrightness));
+            OnPropertyChanged(nameof(RgbSpeed));
+        }
+        finally
+        {
+            _isLoadingSelection = false;
+        }
+    }
+
+    private void NotifyCapabilityProperties()
+    {
+        OnPropertyChanged(nameof(HasSelectedDevice));
+        OnPropertyChanged(nameof(HasNoSelectedDevice));
+        OnPropertyChanged(nameof(SupportsHardwareDpi));
+        OnPropertyChanged(nameof(SupportsHardwarePollingRate));
+        OnPropertyChanged(nameof(SupportsWindowsPointer));
+        OnPropertyChanged(nameof(SupportsMouseButtonRemap));
+        OnPropertyChanged(nameof(SupportsKeyRemap));
+        OnPropertyChanged(nameof(SupportsKeyboardRepeat));
+        OnPropertyChanged(nameof(SupportsHardwareRgb));
+        OnPropertyChanged(nameof(SupportsRgbEffects));
+        OnPropertyChanged(nameof(SupportsGamepadRumble));
+        OnPropertyChanged(nameof(ShowRgbNotSupportedHint));
+        OnPropertyChanged(nameof(RgbBackendLabel));
+        OnPropertyChanged(nameof(ActiveRgbModeChoices));
+        OnPropertyChanged(nameof(MinDpi));
+        OnPropertyChanged(nameof(MaxDpi));
+        OnPropertyChanged(nameof(DpiStep));
+    }
+
+    private void ReloadProfilesList()
+    {
+        _isLoadingSelection = true;
+        try
+        {
+            Profiles.Clear();
+            foreach (var p in _controlService.AllProfiles)
+                Profiles.Add(p);
+
+            var active = _controlService.ActiveProfile;
+            _selectedProfile = Profiles.FirstOrDefault(p => string.Equals(p.Id, active.Id, StringComparison.OrdinalIgnoreCase)) ?? Profiles.FirstOrDefault();
+            OnPropertyChanged(nameof(SelectedProfile));
+            OnPropertyChanged(nameof(CanDeleteSelectedProfile));
+        }
+        finally
+        {
+            _isLoadingSelection = false;
+        }
+    }
+
+    private void RebuildDevicesList(IReadOnlyList<ConfigurableDevice> devices)
+    {
+        string? prevId = _selectedDevice?.Id;
+        Devices.Clear();
+        foreach (var d in devices)
+            Devices.Add(new ConfigurableDeviceItemViewModel(d));
+
+        var restored = prevId is not null
+            ? Devices.FirstOrDefault(d => string.Equals(d.Id, prevId, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        SelectedDevice = restored ?? Devices.FirstOrDefault();
+    }
+
+    private void ShowStatus(string message)
+    {
+        StatusMessage = message;
+    }
+
+    private void OnConfigurableDevicesChanged(object? sender, IReadOnlyList<ConfigurableDevice> devices)
+    {
+        _dispatcher.BeginInvoke(() => RebuildDevicesList(devices));
+    }
+
+    private void OnActiveProfileChanged(object? sender, UserProfile profile)
+    {
+        _dispatcher.BeginInvoke(() =>
+        {
+            ReloadProfilesList();
+            LoadSelectedDeviceConfig();
+        });
+    }
+
+    public void Dispose()
+    {
+        _controlService.ConfigurableDevicesChanged -= OnConfigurableDevicesChanged;
+        _controlService.ActiveProfileChanged -= OnActiveProfileChanged;
+    }
+}

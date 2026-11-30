@@ -1,0 +1,890 @@
+using System.Collections.ObjectModel;
+using System.Windows.Threading;
+using WirelessBatteryMonitor.Models;
+using WirelessBatteryMonitor.Services;
+
+namespace WirelessBatteryMonitor.ViewModels;
+
+public sealed class ChoiceItem<T>(string label, T value)
+{
+    public string Label { get; } = label;
+    public T Value { get; } = value;
+    public override string ToString() => Label;
+}
+
+public sealed class MainViewModel : ObservableObject, IDisposable
+{
+    private readonly SettingsService _settingsService;
+    private readonly DeviceMonitorService _monitorService;
+    private readonly StartupService _startupService;
+    private readonly ThemeService _themeService;
+    private readonly NetworkSpeedService? _networkSpeedService;
+    private readonly UpdateService? _updateService;
+    private readonly NotificationService? _notificationService;
+    private readonly Dispatcher _dispatcher;
+    private readonly DispatcherTimer _timestampTimer;
+
+    private readonly Dictionary<string, DeviceCardViewModel> _cardCache = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<WirelessDevice> _latestRawDevices = Array.Empty<WirelessDevice>();
+
+    private bool _isSettingsView;
+    private bool _isControlView;
+    private bool _isRefreshing;
+    private bool _isBluetoothEnabled = true;
+    private bool _isTaskbarDark = true;
+    private int _connectedCount;
+    private int _totalKnownCount;
+    private string _taskbarOverflowText = string.Empty;
+    private bool _hasTaskbarOverflow;
+
+    // Network speed live display
+    private string _downloadSpeedText = "0 КБ/с";
+    private string _uploadSpeedText = "0 КБ/с";
+
+    // In-app GitHub Releases updater state
+    private UpdateReleaseInfo? _availableUpdate;
+    private bool _isUpdateBannerDismissed;
+    private bool _isCheckingForUpdates;
+    private bool _isDownloadingUpdate;
+    private double _updateDownloadProgress;
+    private string _updateStatusText = string.Empty;
+
+    public ObservableCollection<DeviceCardViewModel> MainDevices { get; } = new();
+    public ObservableCollection<DeviceCardViewModel> FlyoutDevices { get; } = new();
+    public ObservableCollection<DeviceCardViewModel> TaskbarDevices { get; } = new();
+    public ObservableCollection<DevicePreferenceViewModel> DevicePreferences { get; } = new();
+
+    public IReadOnlyList<ChoiceItem<AppTheme>> ThemeChoices { get; } =
+    [
+        new("Системная", AppTheme.System),
+        new("Светлая", AppTheme.Light),
+        new("Тёмная", AppTheme.Dark)
+    ];
+
+    public IReadOnlyList<ChoiceItem<TaskbarDisplayMode>> TaskbarDisplayModeChoices { get; } =
+    [
+        new("Иконка, имя и %", TaskbarDisplayMode.IconNamePercent),
+        new("Иконка и %", TaskbarDisplayMode.IconPercent),
+        new("Компактный (индикатор и %)", TaskbarDisplayMode.Compact)
+    ];
+
+    public IReadOnlyList<ChoiceItem<int>> PollingIntervalChoices { get; } =
+    [
+        new("5 секунд", 5),
+        new("10 секунд", 10),
+        new("15 секунд", 15),
+        new("30 секунд", 30),
+        new("1 минута", 60),
+        new("2 минуты", 120),
+        new("5 минут", 300)
+    ];
+
+    public IReadOnlyList<ChoiceItem<int>> LowBatteryThresholdChoices { get; } =
+    [
+        new("10%", 10),
+        new("15%", 15),
+        new("20%", 20),
+        new("25%", 25),
+        new("30%", 30),
+        new("40%", 40)
+    ];
+
+    public IReadOnlyList<ChoiceItem<NetworkSpeedUnit>> NetworkSpeedUnitChoices { get; } =
+    [
+        new("КБ/с · МБ/с", NetworkSpeedUnit.BytesPerSecond),
+        new("Кбит/с · Мбит/с", NetworkSpeedUnit.BitsPerSecond)
+    ];
+
+    public DeviceControlViewModel? DeviceControl { get; set; }
+
+    public RelayCommand RefreshCommand { get; }
+    public RelayCommand ShowDevicesViewCommand { get; }
+    public RelayCommand ShowControlViewCommand { get; }
+    public RelayCommand ShowSettingsViewCommand { get; }
+    public RelayCommand ConfigureDeviceCommand { get; }
+    public RelayCommand ResetTaskbarOffsetCommand { get; }
+    public RelayCommand CheckForUpdatesCommand { get; }
+    public RelayCommand InstallUpdateCommand { get; }
+    public RelayCommand DismissUpdateBannerCommand { get; }
+
+    public event EventHandler? TaskbarLayoutChanged;
+    public event EventHandler? UpdateInstallLaunched;
+
+    public bool IsDevicesView
+    {
+        get => !_isSettingsView && !_isControlView;
+        set
+        {
+            if (value)
+            {
+                _isSettingsView = false;
+                _isControlView = false;
+                OnPropertyChanged(nameof(IsDevicesView));
+                OnPropertyChanged(nameof(IsControlView));
+                OnPropertyChanged(nameof(IsSettingsView));
+            }
+        }
+    }
+
+    public bool IsControlView
+    {
+        get => _isControlView;
+        set
+        {
+            if (SetProperty(ref _isControlView, value))
+            {
+                if (value) _isSettingsView = false;
+                OnPropertyChanged(nameof(IsDevicesView));
+                OnPropertyChanged(nameof(IsSettingsView));
+            }
+        }
+    }
+
+    public bool IsSettingsView
+    {
+        get => _isSettingsView;
+        set
+        {
+            if (SetProperty(ref _isSettingsView, value))
+            {
+                if (value) _isControlView = false;
+                OnPropertyChanged(nameof(IsDevicesView));
+                OnPropertyChanged(nameof(IsControlView));
+            }
+        }
+    }
+
+    public bool IsRefreshing
+    {
+        get => _isRefreshing;
+        private set => SetProperty(ref _isRefreshing, value);
+    }
+
+    public bool IsBluetoothEnabled
+    {
+        get => _isBluetoothEnabled;
+        private set
+        {
+            if (SetProperty(ref _isBluetoothEnabled, value))
+                OnPropertyChanged(nameof(ShowBluetoothWarning));
+        }
+    }
+
+    public bool ShowBluetoothWarning => !_isBluetoothEnabled;
+
+    public bool IsTaskbarDark
+    {
+        get => _isTaskbarDark;
+        private set => SetProperty(ref _isTaskbarDark, value);
+    }
+
+    public int ConnectedCount
+    {
+        get => _connectedCount;
+        private set
+        {
+            if (SetProperty(ref _connectedCount, value))
+                OnPropertyChanged(nameof(HeaderSubtitle));
+        }
+    }
+
+    public int TotalKnownCount
+    {
+        get => _totalKnownCount;
+        private set
+        {
+            if (SetProperty(ref _totalKnownCount, value))
+                OnPropertyChanged(nameof(HeaderSubtitle));
+        }
+    }
+
+    public bool HasMainDevices => MainDevices.Count > 0;
+    public bool HasNoMainDevices => MainDevices.Count == 0;
+    public bool HasFlyoutDevices => FlyoutDevices.Count > 0;
+    public bool HasNoFlyoutDevices => FlyoutDevices.Count == 0;
+    public bool HasTaskbarDevices => TaskbarDevices.Count > 0;
+    public bool HasAnyTaskbarContent => HasTaskbarDevices || ShowNetworkSpeedInTaskbar;
+    public bool ShowTaskbarSpeedSeparator => HasTaskbarDevices && ShowNetworkSpeedInTaskbar;
+
+    public string DownloadSpeedText
+    {
+        get => _downloadSpeedText;
+        private set => SetProperty(ref _downloadSpeedText, value);
+    }
+
+    public string UploadSpeedText
+    {
+        get => _uploadSpeedText;
+        private set => SetProperty(ref _uploadSpeedText, value);
+    }
+
+    // === Updater Bindings ===
+    public string CurrentAppVersion => UpdateService.CurrentVersionDisplay;
+
+    public bool HasAvailableUpdate => _availableUpdate is not null;
+    public bool IsUpdateBannerVisible => _availableUpdate is not null && !_isUpdateBannerDismissed;
+
+    public string AvailableUpdateTitle => _availableUpdate is not null
+        ? $"Доступно обновление v{_availableUpdate.Version.ToString(3)}"
+        : string.Empty;
+
+    public string AvailableUpdateSummary
+    {
+        get
+        {
+            if (_availableUpdate is null) return string.Empty;
+            if (string.IsNullOrWhiteSpace(_availableUpdate.ReleaseNotes))
+                return "Нажмите «Обновить сейчас» для автоматической загрузки и установки.";
+
+            var firstLine = _availableUpdate.ReleaseNotes
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault()?.TrimStart('#', '-', '*', ' ') ?? string.Empty;
+
+            return firstLine.Length > 120 ? firstLine[..119] + "…" : firstLine;
+        }
+    }
+
+    public bool IsCheckingForUpdates
+    {
+        get => _isCheckingForUpdates;
+        private set => SetProperty(ref _isCheckingForUpdates, value);
+    }
+
+    public bool IsDownloadingUpdate
+    {
+        get => _isDownloadingUpdate;
+        private set
+        {
+            if (SetProperty(ref _isDownloadingUpdate, value))
+                OnPropertyChanged(nameof(CanStartUpdate));
+        }
+    }
+
+    public bool CanStartUpdate => !_isDownloadingUpdate;
+
+    public double UpdateDownloadProgress
+    {
+        get => _updateDownloadProgress;
+        private set => SetProperty(ref _updateDownloadProgress, value);
+    }
+
+    public string UpdateStatusText
+    {
+        get => _updateStatusText;
+        private set => SetProperty(ref _updateStatusText, value);
+    }
+
+    public string TaskbarOverflowText
+    {
+        get => _taskbarOverflowText;
+        private set => SetProperty(ref _taskbarOverflowText, value);
+    }
+
+    public bool HasTaskbarOverflow
+    {
+        get => _hasTaskbarOverflow;
+        private set => SetProperty(ref _hasTaskbarOverflow, value);
+    }
+
+    public string HeaderSubtitle => ConnectedCount switch
+    {
+        0 => "Нет активных беспроводных устройств",
+        1 => "Подключено 1 устройство",
+        >= 2 and <= 4 => $"Подключено {ConnectedCount} устройства",
+        _ => $"Подключено {ConnectedCount} устройств"
+    };
+
+    // === Settings bindings (auto-saved immediately) ===
+
+    public bool StartWithWindows
+    {
+        get => _settingsService.Current.StartWithWindows;
+        set
+        {
+            if (_settingsService.Current.StartWithWindows == value) return;
+            _settingsService.Update(s => s.StartWithWindows = value);
+            _startupService.SetEnabled(value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool MinimizeToTrayOnClose
+    {
+        get => _settingsService.Current.MinimizeToTrayOnClose;
+        set
+        {
+            if (_settingsService.Current.MinimizeToTrayOnClose == value) return;
+            _settingsService.Update(s => s.MinimizeToTrayOnClose = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool StartMinimized
+    {
+        get => _settingsService.Current.StartMinimized;
+        set
+        {
+            if (_settingsService.Current.StartMinimized == value) return;
+            _settingsService.Update(s => s.StartMinimized = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AutoDiscoverDevices
+    {
+        get => _settingsService.Current.AutoDiscoverDevices;
+        set
+        {
+            if (_settingsService.Current.AutoDiscoverDevices == value) return;
+            _settingsService.Update(s => s.AutoDiscoverDevices = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public int PollingIntervalSeconds
+    {
+        get => _settingsService.Current.PollingIntervalSeconds;
+        set
+        {
+            if (_settingsService.Current.PollingIntervalSeconds == value) return;
+            _settingsService.Update(s => s.PollingIntervalSeconds = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool ShowTaskbarWidget
+    {
+        get => _settingsService.Current.ShowTaskbarWidget;
+        set
+        {
+            if (_settingsService.Current.ShowTaskbarWidget == value) return;
+            _settingsService.Update(s => s.ShowTaskbarWidget = value);
+            OnPropertyChanged();
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public TaskbarDisplayMode TaskbarDisplayMode
+    {
+        get => _settingsService.Current.TaskbarDisplayMode;
+        set
+        {
+            if (_settingsService.Current.TaskbarDisplayMode == value) return;
+            _settingsService.Update(s => s.TaskbarDisplayMode = value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowTaskbarNames));
+            OnPropertyChanged(nameof(ShowTaskbarIcons));
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool ShowTaskbarNames => TaskbarDisplayMode == TaskbarDisplayMode.IconNamePercent;
+    public bool ShowTaskbarIcons => TaskbarDisplayMode != TaskbarDisplayMode.Compact;
+
+    public int TaskbarMaxDevices
+    {
+        get => _settingsService.Current.TaskbarMaxDevices;
+        set
+        {
+            int clamped = Math.Clamp(value, 1, 8);
+            if (_settingsService.Current.TaskbarMaxDevices == clamped) return;
+            _settingsService.Update(s => s.TaskbarMaxDevices = clamped);
+            OnPropertyChanged();
+            RebuildCollections();
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public int TaskbarHorizontalOffset
+    {
+        get => _settingsService.Current.TaskbarHorizontalOffset;
+        set
+        {
+            int clamped = Math.Clamp(value, -1200, 1200);
+            if (_settingsService.Current.TaskbarHorizontalOffset == clamped) return;
+            _settingsService.Update(s => s.TaskbarHorizontalOffset = clamped);
+            OnPropertyChanged();
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool TaskbarAutoHideOnFullscreen
+    {
+        get => _settingsService.Current.TaskbarAutoHideOnFullscreen;
+        set
+        {
+            if (_settingsService.Current.TaskbarAutoHideOnFullscreen == value) return;
+            _settingsService.Update(s => s.TaskbarAutoHideOnFullscreen = value);
+            OnPropertyChanged();
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool ShowNetworkSpeedInTaskbar
+    {
+        get => _settingsService.Current.ShowNetworkSpeedInTaskbar;
+        set
+        {
+            if (_settingsService.Current.ShowNetworkSpeedInTaskbar == value) return;
+            _settingsService.Update(s => s.ShowNetworkSpeedInTaskbar = value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAnyTaskbarContent));
+            OnPropertyChanged(nameof(ShowTaskbarSpeedSeparator));
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public NetworkSpeedUnit NetworkSpeedUnit
+    {
+        get => _settingsService.Current.NetworkSpeedUnit;
+        set
+        {
+            if (_settingsService.Current.NetworkSpeedUnit == value) return;
+            _settingsService.Update(s => s.NetworkSpeedUnit = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AutoCheckUpdates
+    {
+        get => _settingsService.Current.AutoCheckUpdates;
+        set
+        {
+            if (_settingsService.Current.AutoCheckUpdates == value) return;
+            _settingsService.Update(s => s.AutoCheckUpdates = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public AppTheme Theme
+    {
+        get => _settingsService.Current.Theme;
+        set
+        {
+            if (_settingsService.Current.Theme == value) return;
+            _settingsService.Update(s => s.Theme = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HideDisconnectedDevices
+    {
+        get => _settingsService.Current.HideDisconnectedDevices;
+        set
+        {
+            if (_settingsService.Current.HideDisconnectedDevices == value) return;
+            _settingsService.Update(s => s.HideDisconnectedDevices = value);
+            OnPropertyChanged();
+            RebuildCollections();
+        }
+    }
+
+    public bool NotificationsEnabled
+    {
+        get => _settingsService.Current.NotificationsEnabled;
+        set
+        {
+            if (_settingsService.Current.NotificationsEnabled == value) return;
+            _settingsService.Update(s => s.NotificationsEnabled = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public int LowBatteryThreshold
+    {
+        get => _settingsService.Current.LowBatteryThreshold;
+        set
+        {
+            if (_settingsService.Current.LowBatteryThreshold == value) return;
+            _settingsService.Update(s => s.LowBatteryThreshold = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool NotifyOnCriticalBattery
+    {
+        get => _settingsService.Current.NotifyOnCriticalBattery;
+        set
+        {
+            if (_settingsService.Current.NotifyOnCriticalBattery == value) return;
+            _settingsService.Update(s => s.NotifyOnCriticalBattery = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool NotifyOnDeviceConnected
+    {
+        get => _settingsService.Current.NotifyOnDeviceConnected;
+        set
+        {
+            if (_settingsService.Current.NotifyOnDeviceConnected == value) return;
+            _settingsService.Update(s => s.NotifyOnDeviceConnected = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool NotifyOnDeviceDisconnected
+    {
+        get => _settingsService.Current.NotifyOnDeviceDisconnected;
+        set
+        {
+            if (_settingsService.Current.NotifyOnDeviceDisconnected == value) return;
+            _settingsService.Update(s => s.NotifyOnDeviceDisconnected = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public MainViewModel(
+        SettingsService settingsService,
+        DeviceMonitorService monitorService,
+        StartupService startupService,
+        ThemeService themeService,
+        Dispatcher dispatcher,
+        NetworkSpeedService? networkSpeedService = null,
+        UpdateService? updateService = null,
+        NotificationService? notificationService = null)
+    {
+        _settingsService = settingsService;
+        _monitorService = monitorService;
+        _startupService = startupService;
+        _themeService = themeService;
+        _networkSpeedService = networkSpeedService;
+        _updateService = updateService;
+        _notificationService = notificationService;
+        _dispatcher = dispatcher;
+
+        _isBluetoothEnabled = monitorService.IsBluetoothEnabled;
+        _isTaskbarDark = themeService.IsTaskbarDark;
+        _updateStatusText = $"Текущая версия: {UpdateService.CurrentVersionDisplay}";
+
+        RefreshCommand = new RelayCommand(async () => await ExecuteRefreshAsync());
+        ShowDevicesViewCommand = new RelayCommand(() => IsDevicesView = true);
+        ShowControlViewCommand = new RelayCommand(() => IsControlView = true);
+        ShowSettingsViewCommand = new RelayCommand(() => IsSettingsView = true);
+        ConfigureDeviceCommand = new RelayCommand(param =>
+        {
+            if (param is string devId && DeviceControl is not null)
+            {
+                DeviceControl.SelectDeviceById(devId);
+            }
+            IsControlView = true;
+        });
+        ResetTaskbarOffsetCommand = new RelayCommand(() => TaskbarHorizontalOffset = 0);
+        CheckForUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync(silent: false));
+        InstallUpdateCommand = new RelayCommand(async () => await InstallAvailableUpdateAsync());
+        DismissUpdateBannerCommand = new RelayCommand(() =>
+        {
+            _isUpdateBannerDismissed = true;
+            OnPropertyChanged(nameof(IsUpdateBannerVisible));
+        });
+
+        _monitorService.DevicesUpdated += OnDevicesUpdated;
+        _monitorService.BluetoothStateChanged += OnBluetoothStateChanged;
+        _themeService.TaskbarThemeChanged += OnTaskbarThemeChanged;
+        if (_networkSpeedService is not null)
+        {
+            _networkSpeedService.SpeedUpdated += OnNetworkSpeedUpdated;
+        }
+
+        _timestampTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
+        {
+            Interval = TimeSpan.FromSeconds(10)
+        };
+        _timestampTimer.Tick += (_, _) =>
+        {
+            foreach (var card in _cardCache.Values)
+                card.RefreshRelativeTimestamp();
+        };
+        _timestampTimer.Start();
+
+        // Populate persisted device preferences even before first scan finishes
+        RebuildDevicePreferenceList();
+    }
+
+    public async Task ExecuteRefreshAsync()
+    {
+        if (IsRefreshing) return;
+        IsRefreshing = true;
+        try
+        {
+            await _monitorService.RefreshNowAsync();
+        }
+        finally
+        {
+            IsRefreshing = false;
+        }
+    }
+
+    private void OnDevicesUpdated(object? sender, IReadOnlyList<WirelessDevice> devices)
+    {
+        _dispatcher.BeginInvoke(() =>
+        {
+            _latestRawDevices = devices;
+
+            // Ensure every discovered device has a preference entry (auto-saved when new devices appear)
+            bool addedNewPref = false;
+            foreach (var dev in devices)
+            {
+                if (!_settingsService.Current.DevicePreferences.ContainsKey(dev.Id))
+                {
+                    _settingsService.Current.GetOrCreateDevicePreference(dev.Id, dev.Name, dev.DeviceType);
+                    addedNewPref = true;
+                }
+                else
+                {
+                    var pref = _settingsService.Current.DevicePreferences[dev.Id];
+                    pref.LastKnownName = dev.Name;
+                    if (dev.DeviceType != DeviceType.Other)
+                        pref.LastKnownType = dev.DeviceType;
+                }
+            }
+
+            if (addedNewPref)
+            {
+                _settingsService.Save();
+            }
+
+            RebuildCollections();
+            RebuildDevicePreferenceList();
+            TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    private void RebuildCollections()
+    {
+        var settings = _settingsService.Current;
+        var mainList = new List<DeviceCardViewModel>();
+        var flyoutList = new List<DeviceCardViewModel>();
+        var taskbarAllConnected = new List<DeviceCardViewModel>();
+
+        int connectedCount = 0;
+
+        foreach (var dev in _latestRawDevices)
+        {
+            if (dev.IsConnected)
+                connectedCount++;
+
+            if (!_cardCache.TryGetValue(dev.Id, out var card))
+            {
+                card = new DeviceCardViewModel(dev);
+                _cardCache[dev.Id] = card;
+            }
+            else
+            {
+                card.UpdateFrom(dev);
+            }
+
+            var pref = settings.GetOrCreateDevicePreference(dev.Id, dev.Name, dev.DeviceType);
+            card.ShowInTaskbar = pref.ShowInTaskbar;
+
+            if (pref.ShowInMainWindow)
+            {
+                if (dev.IsConnected || !settings.HideDisconnectedDevices)
+                    mainList.Add(card);
+            }
+
+            if (dev.IsConnected && pref.ShowInMainWindow)
+            {
+                flyoutList.Add(card);
+            }
+
+            if (dev.IsConnected && pref.ShowInTaskbar)
+            {
+                taskbarAllConnected.Add(card);
+            }
+        }
+
+        SyncObservableCollection(MainDevices, mainList);
+        SyncObservableCollection(FlyoutDevices, flyoutList);
+
+        int maxTb = Math.Clamp(settings.TaskbarMaxDevices, 1, 8);
+        var tbVisible = taskbarAllConnected.Take(maxTb).ToList();
+        SyncObservableCollection(TaskbarDevices, tbVisible);
+
+        int overflow = Math.Max(0, taskbarAllConnected.Count - tbVisible.Count);
+        HasTaskbarOverflow = overflow > 0;
+        TaskbarOverflowText = overflow > 0 ? $"+{overflow}" : string.Empty;
+
+        ConnectedCount = connectedCount;
+        TotalKnownCount = _latestRawDevices.Count;
+
+        OnPropertyChanged(nameof(HasMainDevices));
+        OnPropertyChanged(nameof(HasNoMainDevices));
+        OnPropertyChanged(nameof(HasFlyoutDevices));
+        OnPropertyChanged(nameof(HasNoFlyoutDevices));
+        OnPropertyChanged(nameof(HasTaskbarDevices));
+        OnPropertyChanged(nameof(HasAnyTaskbarContent));
+        OnPropertyChanged(nameof(ShowTaskbarSpeedSeparator));
+    }
+
+    private void RebuildDevicePreferenceList()
+    {
+        var liveById = _latestRawDevices.ToDictionary(d => d.Id, StringComparer.OrdinalIgnoreCase);
+        var existingById = DevicePreferences.ToDictionary(p => p.DeviceId, StringComparer.OrdinalIgnoreCase);
+
+        var orderedIds = _settingsService.Current.DevicePreferences
+            .OrderByDescending(kv => liveById.TryGetValue(kv.Key, out var d) && d.IsConnected)
+            .ThenBy(kv => kv.Value.LastKnownName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var desired = new List<DevicePreferenceViewModel>();
+        foreach (var (id, pref) in orderedIds)
+        {
+            liveById.TryGetValue(id, out var live);
+            string displayName = live?.Name ?? (string.IsNullOrWhiteSpace(pref.LastKnownName) ? id : pref.LastKnownName);
+            DeviceType displayType = live?.DeviceType ?? pref.LastKnownType;
+            bool connected = live?.IsConnected ?? false;
+
+            if (existingById.TryGetValue(id, out var vm))
+            {
+                vm.Name = displayName;
+                vm.DeviceType = displayType;
+                vm.IsConnected = connected;
+                desired.Add(vm);
+            }
+            else
+            {
+                desired.Add(new DevicePreferenceViewModel(
+                    id,
+                    displayName,
+                    displayType,
+                    connected,
+                    pref.ShowInMainWindow,
+                    pref.ShowInTaskbar,
+                    OnDevicePreferenceToggled));
+            }
+        }
+
+        SyncObservableCollection(DevicePreferences, desired);
+    }
+
+    private void OnDevicePreferenceToggled(string deviceId, bool showInMain, bool showInTaskbar)
+    {
+        _settingsService.Update(s =>
+        {
+            var pref = s.GetOrCreateDevicePreference(deviceId);
+            pref.ShowInMainWindow = showInMain;
+            pref.ShowInTaskbar = showInTaskbar;
+        });
+
+        RebuildCollections();
+        TaskbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static void SyncObservableCollection<T>(ObservableCollection<T> target, IList<T> desired)
+    {
+        for (int i = target.Count - 1; i >= 0; i--)
+        {
+            if (!desired.Contains(target[i]))
+                target.RemoveAt(i);
+        }
+
+        for (int i = 0; i < desired.Count; i++)
+        {
+            int curIdx = target.IndexOf(desired[i]);
+            if (curIdx < 0)
+            {
+                target.Insert(i, desired[i]);
+            }
+            else if (curIdx != i)
+            {
+                target.Move(curIdx, i);
+            }
+        }
+    }
+
+    private void OnBluetoothStateChanged(object? sender, bool enabled)
+    {
+        _dispatcher.BeginInvoke(() => IsBluetoothEnabled = enabled);
+    }
+
+    private void OnTaskbarThemeChanged(object? sender, bool isDark)
+    {
+        _dispatcher.BeginInvoke(() => IsTaskbarDark = isDark);
+    }
+
+    private void OnNetworkSpeedUpdated(object? sender, NetworkSpeedSnapshot snap)
+    {
+        _dispatcher.BeginInvoke(() =>
+        {
+            DownloadSpeedText = snap.DownloadText;
+            UploadSpeedText = snap.UploadText;
+        });
+    }
+
+    public async Task CheckForUpdatesAsync(bool silent = false)
+    {
+        if (_updateService is null || IsCheckingForUpdates || IsDownloadingUpdate)
+            return;
+
+        IsCheckingForUpdates = true;
+        if (!silent)
+            UpdateStatusText = "Проверка обновлений на GitHub...";
+
+        try
+        {
+            var (release, status, hasUpdate) = await _updateService.CheckForUpdatesAsync();
+            await _dispatcher.InvokeAsync(() =>
+            {
+                UpdateStatusText = status;
+                if (hasUpdate && release is not null)
+                {
+                    _availableUpdate = release;
+                    _isUpdateBannerDismissed = false;
+                    OnPropertyChanged(nameof(HasAvailableUpdate));
+                    OnPropertyChanged(nameof(IsUpdateBannerVisible));
+                    OnPropertyChanged(nameof(AvailableUpdateTitle));
+                    OnPropertyChanged(nameof(AvailableUpdateSummary));
+                    _notificationService?.NotifyUpdateAvailable(release);
+                }
+            });
+        }
+        finally
+        {
+            IsCheckingForUpdates = false;
+        }
+    }
+
+    private async Task InstallAvailableUpdateAsync()
+    {
+        if (_updateService is null || _availableUpdate is null || IsDownloadingUpdate)
+            return;
+
+        IsDownloadingUpdate = true;
+        UpdateDownloadProgress = 0;
+        UpdateStatusText = "Загрузка обновления...";
+
+        try
+        {
+            var progress = new Progress<UpdateDownloadProgress>(p =>
+            {
+                UpdateDownloadProgress = p.Percent;
+                UpdateStatusText = p.TotalMb > 0
+                    ? $"Загрузка обновления: {p.Percent:F0}% ({p.DownloadedMb:F1} / {p.TotalMb:F1} МБ)"
+                    : $"Загрузка обновления: {p.DownloadedMb:F1} МБ";
+            });
+
+            var (launched, msg) = await _updateService.DownloadAndLaunchInstallerAsync(_availableUpdate, progress);
+            UpdateStatusText = msg;
+
+            if (launched)
+            {
+                UpdateInstallLaunched?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        finally
+        {
+            IsDownloadingUpdate = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _timestampTimer.Stop();
+        _monitorService.DevicesUpdated -= OnDevicesUpdated;
+        _monitorService.BluetoothStateChanged -= OnBluetoothStateChanged;
+        _themeService.TaskbarThemeChanged -= OnTaskbarThemeChanged;
+        if (_networkSpeedService is not null)
+            _networkSpeedService.SpeedUpdated -= OnNetworkSpeedUpdated;
+    }
+}

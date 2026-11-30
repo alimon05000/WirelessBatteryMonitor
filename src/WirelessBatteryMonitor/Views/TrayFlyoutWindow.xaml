@@ -1,0 +1,305 @@
+<Window x:Class="WirelessBatteryMonitor.Views.TrayFlyoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:WirelessBatteryMonitor.ViewModels"
+        Title="Wireless Device Battery Monitor"
+        Width="356"
+        MaxHeight="520"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        Deactivated="OnWindowDeactivated"
+        KeyDown="OnWindowKeyDown">
+
+    <Grid Margin="12">
+        <Border x:Name="FlyoutCard"
+                Background="{DynamicResource FlyoutBackgroundBrush}"
+                BorderBrush="{DynamicResource FlyoutBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="14"
+                RenderTransformOrigin="0.5,1">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.32" Color="#000000"/>
+            </Border.Effect>
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="SlideTransform" Y="0"/>
+            </Border.RenderTransform>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <Grid Grid.Row="0" Margin="16,14,12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Беспроводные устройства"
+                                   FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="{Binding HeaderSubtitle}"
+                                   FontFamily="{StaticResource PrimaryFont}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButtonStyle}"
+                                Content="&#xE72C;"
+                                ToolTip="Обновить"
+                                Command="{Binding RefreshCommand}"/>
+                        <Button Style="{StaticResource IconButtonStyle}"
+                                Content="&#xE713;"
+                                ToolTip="Настройки"
+                                Click="OnOpenSettingsClick"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Bluetooth Off Notice -->
+                <Border Grid.Row="1"
+                        Margin="14,0,14,8"
+                        Padding="10,8"
+                        CornerRadius="8"
+                        Background="#22F59E0B"
+                        BorderBrush="#44F59E0B"
+                        BorderThickness="1"
+                        Visibility="{Binding ShowBluetoothWarning, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE7BA;"
+                                   FontFamily="{StaticResource FluentIconFont}"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource BatteryYellowBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <TextBlock Text="Bluetooth отключён или адаптер недоступен"
+                                   FontFamily="{StaticResource PrimaryFont}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Connected Devices List -->
+                <ScrollViewer Grid.Row="2"
+                              MaxHeight="340"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="12,2,12,8">
+                    <Grid>
+                        <!-- Empty State -->
+                        <StackPanel Visibility="{Binding HasNoFlyoutDevices, Converter={StaticResource BoolToVis}}"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,26,0,26">
+                            <TextBlock Text="&#xE702;"
+                                       FontFamily="{StaticResource FluentIconFont}"
+                                       FontSize="28"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="Нет подключённых устройств"
+                                       FontFamily="{StaticResource PrimaryFont}"
+                                       FontSize="13.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,10,0,2"/>
+                            <TextBlock Text="Подключите геймпад, наушники, мышь или клавиатуру"
+                                       FontFamily="{StaticResource PrimaryFont}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       TextAlignment="Center"/>
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding FlyoutDevices}"
+                                      Visibility="{Binding HasFlyoutDevices, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
+                                    <Border CornerRadius="10"
+                                            Background="{DynamicResource CardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            Padding="12,10"
+                                            Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <Grid Grid.Row="0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <Border Width="34" Height="34"
+                                                        CornerRadius="9"
+                                                        Background="{DynamicResource SubtleBackgroundBrush}"
+                                                        Margin="0,0,10,0"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding IconGlyph}"
+                                                               FontFamily="{StaticResource FluentIconFont}"
+                                                               FontSize="15"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Border>
+
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontFamily="{StaticResource PrimaryFont}"
+                                                               FontSize="13"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                        <TextBlock Text="{Binding DeviceTypeLabel}"
+                                                                   FontFamily="{StaticResource PrimaryFont}"
+                                                                   FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                        <TextBlock Text=" • "
+                                                                   FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                        <TextBlock Text="{Binding ConnectionLabel}"
+                                                                   FontFamily="{StaticResource PrimaryFont}"
+                                                                   FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                        <TextBlock Text="&#xE945;"
+                                                                   FontFamily="{StaticResource FluentIconFont}"
+                                                                   FontSize="12"
+                                                                   Foreground="{Binding BatteryBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,3,0"
+                                                                   Visibility="{Binding IsCharging, Converter={StaticResource BoolToVis}}"/>
+                                                        <TextBlock Text="{Binding BatteryDisplayText}"
+                                                                   FontFamily="{StaticResource DisplayFont}"
+                                                                   FontSize="14"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{Binding BatteryBrush}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding BatterySubLabel}"
+                                                               FontFamily="{StaticResource PrimaryFont}"
+                                                               FontSize="10.5"
+                                                               Foreground="{DynamicResource TextTertiaryBrush}"
+                                                               HorizontalAlignment="Right"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- Sleek battery bar -->
+                                            <Grid Grid.Row="1" Margin="0,9,0,0" Height="5">
+                                                <Border CornerRadius="2.5" Background="{DynamicResource BatteryTrackBrush}"/>
+                                                <ProgressBar Minimum="0" Maximum="100"
+                                                             Value="{Binding BatteryProgressValue, Mode=OneWay}"
+                                                             Foreground="{Binding BatteryBrush}"
+                                                             Background="Transparent"
+                                                             BorderThickness="0">
+                                                    <ProgressBar.Template>
+                                                        <ControlTemplate TargetType="ProgressBar">
+                                                            <Grid x:Name="PART_Track">
+                                                                <Border x:Name="PART_Indicator"
+                                                                        HorizontalAlignment="Left"
+                                                                        CornerRadius="2.5"
+                                                                        Background="{TemplateBinding Foreground}"/>
+                                                            </Grid>
+                                                        </ControlTemplate>
+                                                    </ProgressBar.Template>
+                                                </ProgressBar>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Quick Active Profile Switcher (+ Optional Live Network Speed) -->
+                <Border Grid.Row="3"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="14,8">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8" Visibility="{Binding ShowNetworkSpeedInTaskbar, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE774;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5"
+                                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Скорость сети" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="↓ " FontSize="12" FontWeight="Bold" Foreground="#38BDF8"/>
+                                <TextBlock Text="{Binding DownloadSpeedText}" FontSize="12" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Margin="0,0,10,0"/>
+                                <TextBlock Text="↑ " FontSize="12" FontWeight="Bold" Foreground="#34D399"/>
+                                <TextBlock Text="{Binding UploadSpeedText}" FontSize="12" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock Text="&#xE77B;"
+                                           FontFamily="{StaticResource FluentIconFont}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,0"/>
+                                <TextBlock Text="Профиль"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1"
+                                      Style="{StaticResource FluentComboBoxStyle}"
+                                      MinWidth="140"
+                                      ItemsSource="{Binding DeviceControl.Profiles}"
+                                      DisplayMemberPath="Name"
+                                      SelectedItem="{Binding DeviceControl.SelectedProfile, Mode=TwoWay}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Footer -->
+                <Border Grid.Row="4"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="14,10">
+                    <Grid>
+                        <Button Content="Открыть все устройства"
+                                Style="{StaticResource FluentButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Click="OnOpenMainWindowClick"/>
+                        <Button Content="Закрыть"
+                                Style="{StaticResource FluentButtonStyle}"
+                                HorizontalAlignment="Right"
+                                Click="OnCloseClick"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

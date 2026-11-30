@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WirelessBatteryMonitor", "src\WirelessBatteryMonitor\WirelessBatteryMonitor.csproj", "{A8D2F1C4-6B9E-4A31-9E55-1C2D3E4F5A6B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WirelessBatteryMonitor.Tests", "tests\WirelessBatteryMonitor.Tests\WirelessBatteryMonitor.Tests.csproj", "{B9E3A2D5-7C0F-4B42-8F66-2D3E4F5A6B7C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A8D2F1C4-6B9E-4A31-9E55-1C2D3E4F5A6B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A8D2F1C4-6B9E-4A31-9E55-1C2D3E4F5A6B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A8D2F1C4-6B9E-4A31-9E55-1C2D3E4F5A6B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A8D2F1C4-6B9E-4A31-9E55-1C2D3E4F5A6B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B9E3A2D5-7C0F-4B42-8F66-2D3E4F5A6B7C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B9E3A2D5-7C0F-4B42-8F66-2D3E4F5A6B7C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B9E3A2D5-7C0F-4B42-8F66-2D3E4F5A6B7C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B9E3A2D5-7C0F-4B42-8F66-2D3E4F5A6B7C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
