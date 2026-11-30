@@ -46,7 +46,7 @@ function Invoke-GitHubApiWithRetry {
         [string]$Uri,
         [string]$Method = "Get",
         [byte[]]$Body = $null,
-        [int]$Retries = 4
+        [int]$Retries = 10
     )
     for ($i = 1; $i -le $Retries; $i++) {
         try {
@@ -61,7 +61,7 @@ function Invoke-GitHubApiWithRetry {
             if ($resp -and ([int]$resp.StatusCode -in @(401, 403, 404, 422))) { throw }
             if ($i -eq $Retries) { throw }
             Write-Host "  Повторная попытка ($i/$Retries) для $Uri..." -ForegroundColor Yellow
-            Start-Sleep -Seconds ($i * 2)
+            Start-Sleep -Seconds ([Math]::Min($i * 2, 6))
         }
     }
 }
@@ -160,17 +160,25 @@ try {
     $null = Invoke-Git @("tag", "-f", $tag)
 
     $basicAuth = [Convert]::ToBase64String([System.Text.Encoding]::ASCII.GetBytes("x-access-token:$token"))
-    $pushed = $false
-    for ($p = 1; $p -le 4; $p++) {
-        $c1 = Invoke-Git @("-c", "http.sslVersion=tlsv1.2", "-c", "http.extraHeader=Authorization: Basic $basicAuth", "push", "-u", "origin", "main", "--force-with-lease")
-        if ($c1 -eq 0) {
-            $c2 = Invoke-Git @("-c", "http.sslVersion=tlsv1.2", "-c", "http.extraHeader=Authorization: Basic $basicAuth", "push", "origin", "refs/tags/$tag", "--force")
-            if ($c2 -eq 0) { $pushed = $true; break }
-        }
-        Write-Host "  Повтор git push ($p/4)..." -ForegroundColor Yellow
-        Start-Sleep -Seconds ($p * 2)
+    $gitCommon = @("-c", "http.sslVersion=tlsv1.2", "-c", "http.version=HTTP/1.1", "-c", "http.extraHeader=Authorization: Basic $basicAuth")
+
+    $mainPushed = $false
+    for ($p = 1; $p -le 12; $p++) {
+        $c1 = Invoke-Git ($gitCommon + @("push", "-u", "origin", "main", "--force-with-lease"))
+        if ($c1 -eq 0) { $mainPushed = $true; break }
+        Write-Host "  Повтор git push main ($p/12)..." -ForegroundColor Yellow
+        Start-Sleep -Seconds 2
     }
-    if (-not $pushed) { throw "Не удалось выполнить git push." }
+    if (-not $mainPushed) { throw "Не удалось выполнить git push main." }
+
+    $tagPushed = $false
+    for ($p = 1; $p -le 12; $p++) {
+        $c2 = Invoke-Git ($gitCommon + @("push", "origin", "refs/tags/$tag", "--force"))
+        if ($c2 -eq 0) { $tagPushed = $true; break }
+        Write-Host "  Повтор git push tag $tag ($p/12)..." -ForegroundColor Yellow
+        Start-Sleep -Seconds 2
+    }
+    if (-not $tagPushed) { throw "Не удалось выполнить git push tag $tag." }
 } finally {
     Pop-Location
 }
@@ -222,7 +230,7 @@ try {
         if ($release.assets) {
             foreach ($a in $release.assets) {
                 if ($a.name -eq $fileName) {
-                    Invoke-RestMethod -Uri "https://api.github.com/repos/$fullRepo/releases/assets/$($a.id)" -Headers $headers -Method Delete | Out-Null
+                    Invoke-GitHubApiWithRetry -Uri "https://api.github.com/repos/$fullRepo/releases/assets/$($a.id)" -Method Delete | Out-Null
                 }
             }
         }
@@ -230,7 +238,7 @@ try {
         $sizeMb = [math]::Round((Get-Item $filePath).Length / 1MB, 2)
         Write-Host "  Загрузка $fileName ($sizeMb МБ)..." -ForegroundColor Cyan
         $uploaded = $false
-        for ($attempt = 1; $attempt -le 4; $attempt++) {
+        for ($attempt = 1; $attempt -le 8; $attempt++) {
             $fs = [System.IO.File]::OpenRead($filePath)
             try {
                 $content = New-Object System.Net.Http.StreamContent($fs)
@@ -243,15 +251,15 @@ try {
                     break
                 }
                 $errBody = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-                if ($attempt -eq 4) { throw "Ошибка загрузки $fileName (HTTP $([int]$resp.StatusCode)): $errBody" }
-                Write-Host "  Повтор загрузки ($attempt/4): HTTP $([int]$resp.StatusCode)..." -ForegroundColor Yellow
+                if ($attempt -eq 8) { throw "Ошибка загрузки $fileName (HTTP $([int]$resp.StatusCode)): $errBody" }
+                Write-Host "  Повтор загрузки ($attempt/8): HTTP $([int]$resp.StatusCode)..." -ForegroundColor Yellow
             } catch {
-                if ($attempt -eq 4) { throw }
-                Write-Host "  Повтор загрузки ($attempt/4): $($_.Exception.Message)" -ForegroundColor Yellow
+                if ($attempt -eq 8) { throw }
+                Write-Host "  Повтор загрузки ($attempt/8): $($_.Exception.Message)" -ForegroundColor Yellow
             } finally {
                 $fs.Dispose()
             }
-            Start-Sleep -Seconds ($attempt * 2)
+            Start-Sleep -Seconds 3
         }
         if (-not $uploaded) { throw "Не удалось загрузить $fileName" }
     }
