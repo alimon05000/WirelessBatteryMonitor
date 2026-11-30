@@ -6,19 +6,26 @@ using WirelessBatteryMonitor.Services.Providers.Parsers;
 namespace WirelessBatteryMonitor.Services.Providers;
 
 /// <summary>
-/// Discovers and queries 2.4 GHz radio-dongle wireless peripherals (mice, keyboards, headsets)
-/// across Razer, SteelSeries, Corsair, HyperX, and generic 2.4 GHz wireless receivers (Compx, Nordic,
-/// Telink, Rapoo, Lamzu, VGN/VXE, Ajazz, Attack Shark, Keychron 2.4G, Royal Kludge, Ardor, etc.).
-/// Strictly excludes purely wired USB devices.
+/// Universal 2.4 GHz radio-dongle wireless peripheral provider covering:
+/// - Lamzu (Aurora 64/65-byte 0x83 &amp; CompX 17-byte 0x08/0x04)
+/// - AULA / MCHOSE / CompX 2.4G keyboards (Report ID 0x13 / Command 0x4A)
+/// - MCHOSE Realtek mice (Inverted Feature Report 0x11)
+/// - 8BitDo controllers &amp; 2.4G receivers / docks (0x81 config + 0x01 input report)
+/// - Razer (90-byte feature report), SteelSeries (Arctis/Nova), Corsair (Void/Slipstream),
+///   HyperX (Cloud Alpha / Cloud II Wireless), ASUS ROG (0x12 0x07), Keychron (0xA4 / 0x52)
+/// - Universal safe read-only OEM probe chain for any CompX/Aurora/QMK rebranded 2.4 GHz dongle.
+/// Strictly excludes purely wired USB peripherals.
 /// </summary>
 internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 {
+    private readonly Dictionary<string, CachedRadioReading> _idleCache = new(StringComparer.OrdinalIgnoreCase);
+
     public string Name => "2.4 GHz Radio Dongles";
 
     public Task<IReadOnlyList<DeviceReading>> PollAsync(CancellationToken cancellationToken)
         => PollInternalAsync(cancellationToken);
 
-    private static async Task<IReadOnlyList<DeviceReading>> PollInternalAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<DeviceReading>> PollInternalAsync(CancellationToken ct)
     {
         var results = new List<DeviceReading>();
         var hidDevices = await Task.Run(HidNative.EnumerateHidDevices, ct);
@@ -46,14 +53,17 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             if (!RadioDongleParsers.IsRadio24GhzPeripheral(primary.VendorId, primary.ProductId, bestProduct, bestMfg))
                 continue;
 
-            // Classify peripheral type across all collections in this dongle container
-            DeviceType devType = ClassifyGroup(list, bestProduct);
+            DeviceType devType = ClassifyGroup(list, primary.VendorId, bestProduct);
             string displayName = BuildFriendlyName(primary.VendorId, primary.ProductId, bestProduct, bestMfg, devType);
+
+            string fallbackId = primary.ContainerId.HasValue
+                ? $"radio24:{primary.VendorId:x4}:{primary.ProductId:x4}:{primary.ContainerId.Value:N}"
+                : $"radio24:{primary.VendorId:x4}:{primary.ProductId:x4}:{primary.SerialNumber ?? "0"}";
 
             ParsedBattery battery = default;
             string providerLabel = "Радиоканал 2.4 ГГц";
 
-            // Try verified read-only brand battery protocols
+            // === Step 1: Brand-specific verified read-only HID protocols ===
             if (primary.VendorId == RadioDongleParsers.RazerVid)
             {
                 battery = TryReadRazerBattery(list);
@@ -74,19 +84,52 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 battery = await TryReadHyperXBatteryAsync(list, ct);
                 if (battery.IsValid) providerLabel = "HyperX 2.4 GHz HID";
             }
-            else if (RadioDongleParsers.IsCompxOrLamzuFamily(primary.VendorId, bestProduct, bestMfg))
+            else if (primary.VendorId == RadioDongleParsers.EightBitDoVid)
             {
-                var (lamzuBatt, matchedProtocol) = await TryReadCompxOrLamzuBatteryAsync(list, ct);
-                if (lamzuBatt.IsValid)
+                battery = await TryRead8BitDoBatteryAsync(list, ct);
+                if (battery.IsValid) providerLabel = "8BitDo 2.4 GHz HID";
+            }
+            else if (primary.VendorId == RadioDongleParsers.AsusVid)
+            {
+                battery = await TryReadAsusRogBatteryAsync(list, ct);
+                if (battery.IsValid) providerLabel = "ASUS ROG 2.4 GHz HID";
+            }
+            else if (primary.VendorId == RadioDongleParsers.KeychronVid)
+            {
+                battery = await TryReadKeychronBatteryAsync(list, ct);
+                if (battery.IsValid) providerLabel = "Keychron 2.4 GHz HID";
+            }
+            else if (primary.VendorId is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid ||
+                     (bestProduct?.Contains("mchose", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                battery = TryReadMchoseRealtekBattery(list);
+                if (battery.IsValid) providerLabel = "MCHOSE 2.4 GHz HID";
+            }
+
+            // === Step 2: Universal Cross-Brand Read-Only OEM Probe Chain ===
+            // Covers Lamzu, AULA, MCHOSE CompX/G-series, VXE, VGN, ATK, Darmoshark, Ajazz, Attack Shark,
+            // Redragon, Royal Kludge, Epomaker, Akko, Pulsar, Ardor, Dark Project, Keychron QMK, and OEM dongles.
+            if (!battery.IsValid)
+            {
+                var (oemBatt, oemLabel) = await TryReadUniversalOemBatteryAsync(list, devType, ct);
+                if (oemBatt.IsValid)
                 {
-                    battery = lamzuBatt;
-                    providerLabel = matchedProtocol;
+                    battery = oemBatt;
+                    providerLabel = oemLabel;
                 }
             }
 
-            string fallbackId = primary.ContainerId.HasValue
-                ? $"radio24:{primary.VendorId:x4}:{primary.ProductId:x4}:{primary.ContainerId.Value:N}"
-                : $"radio24:{primary.VendorId:x4}:{primary.ProductId:x4}:{primary.SerialNumber ?? "0"}";
+            // Preserve last valid battery reading across brief RF idle sleep (up to 10 min while dongle stays plugged in)
+            if (battery.IsValid)
+            {
+                _idleCache[fallbackId] = new CachedRadioReading(battery, providerLabel, DateTimeOffset.UtcNow);
+            }
+            else if (_idleCache.TryGetValue(fallbackId, out var cached) &&
+                     cached.LastSeenUtc > DateTimeOffset.UtcNow.AddMinutes(-10))
+            {
+                battery = cached.Battery;
+                providerLabel = cached.ProviderLabel;
+            }
 
             results.Add(new DeviceReading
             {
@@ -110,9 +153,10 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return results;
     }
 
+    // === RAZER ===
+
     private static ParsedBattery TryReadRazerBattery(List<HidNative.HidDeviceInfo> interfaces)
     {
-        // Razer control interface exposes 91-byte Feature Report (FeatureReportLength == 91)
         var ctrl = interfaces.FirstOrDefault(x => x.FeatureReportLength == 91)
                    ?? interfaces.FirstOrDefault(x => x.UsagePage >= 0xFF00 && x.FeatureReportLength >= 90);
         if (ctrl is null)
@@ -121,13 +165,9 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         try
         {
             using var handle = HidNative.CreateFile(
-                ctrl.DevicePath,
-                0,
+                ctrl.DevicePath, 0,
                 HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
-                IntPtr.Zero,
-                HidNative.OPEN_EXISTING,
-                0,
-                IntPtr.Zero);
+                IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
 
             if (handle.IsInvalid) return default;
 
@@ -163,6 +203,8 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return default;
     }
 
+    // === STEELSERIES ===
+
     private static async Task<ParsedBattery> TryReadSteelSeriesBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
     {
         var vendorIfaces = interfaces
@@ -171,7 +213,6 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 
         foreach (var iface in vendorIfaces)
         {
-            // Try Arctis 7+ / Nova 7 ([0x00, 0xB0]) then Arctis 7 / Pro ([0x06, 0x18])
             var rNova = await SendReadOnlyVendorQueryAsync(iface, [0x00, 0xB0], ct);
             if (rNova is not null)
             {
@@ -189,6 +230,8 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 
         return default;
     }
+
+    // === CORSAIR ===
 
     private static async Task<ParsedBattery> TryReadCorsairBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
     {
@@ -216,6 +259,8 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return default;
     }
 
+    // === HYPERX ===
+
     private static async Task<ParsedBattery> TryReadHyperXBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
     {
         var vendorIfaces = interfaces
@@ -242,19 +287,216 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return default;
     }
 
-    private static async Task<(ParsedBattery Battery, string ProtocolLabel)> TryReadCompxOrLamzuBatteryAsync(
+    // === 8BITDO (Ultimate 2.4G / Ultimate 2 / 2C / Pro 2 + Charging Dock) ===
+
+    private static async Task<ParsedBattery> TryRead8BitDoBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
+    {
+        // 1. Vendor config channel (UsagePage 0xFF7A / 0xFFA0 / >= 0xFF00)
+        var vendorIfaces = interfaces
+            .Where(x => x.UsagePage >= 0xFF00 && x.OutputReportLength >= 8 && x.InputReportLength >= 19)
+            .OrderByDescending(x => x.UsagePage is 0xFF7A or 0xFFA0)
+            .Take(3);
+
+        foreach (var iface in vendorIfaces)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            foreach (bool shortMode in new[] { false, true })
+            {
+                var req = RadioDongleParsers.Build8BitDoStatusRequest(iface.OutputReportLength, shortMode);
+                var resp = await SendReadOnlyVendorQueryAsync(
+                    iface, req, ct,
+                    responseMatcher: r => r.Length >= 19 && r[0] == 0x02 && r[1] is 0x04 or 0x05 or 0x22);
+
+                if (resp is not null)
+                {
+                    var parsed = RadioDongleParsers.Parse8BitDoConfigResponse(resp);
+                    if (parsed.IsValid)
+                        return parsed;
+                }
+            }
+        }
+
+        // 2. Standard 8BitDo wireless state input report (Report ID 0x01, byte 11)
+        var gamepadIfaces = interfaces
+            .Where(x => x.UsagePage == 0x01 && x.Usage is 0x04 or 0x05 && x.InputReportLength >= 12)
+            .Take(2);
+
+        foreach (var iface in gamepadIfaces)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var parsed = await TryRead8BitDoInputReportAsync(iface, ct);
+            if (parsed.IsValid)
+                return parsed;
+        }
+
+        return default;
+    }
+
+    private static async Task<ParsedBattery> TryRead8BitDoInputReportAsync(HidNative.HidDeviceInfo iface, CancellationToken ct)
+    {
+        try
+        {
+            // Try non-blocking HidD_GetInputReport first
+            using (var h = HidNative.CreateFile(iface.DevicePath, 0, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                if (!h.IsInvalid)
+                {
+                    var buf = new byte[iface.InputReportLength];
+                    buf[0] = 0x01;
+                    if (HidNative.HidD_GetInputReport(h, buf, (uint)buf.Length))
+                    {
+                        var parsed = RadioDongleParsers.Parse8BitDoInputReport(buf);
+                        if (parsed.IsValid) return parsed;
+                    }
+                }
+            }
+
+            // Brief overlapped passive read (140ms) to catch active wireless input report without blocking
+            using var rh = HidNative.CreateFile(iface.DevicePath, HidNative.GENERIC_READ, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, HidNative.FILE_FLAG_OVERLAPPED, IntPtr.Zero);
+            if (rh.IsInvalid) return default;
+
+            using var rStream = new FileStream(rh, FileAccess.Read, iface.InputReportLength, isAsync: true);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(140);
+
+            var buf2 = new byte[iface.InputReportLength];
+            int n = await rStream.ReadAsync(buf2, 0, buf2.Length, cts.Token);
+            if (n >= 12)
+                return RadioDongleParsers.Parse8BitDoInputReport(buf2.AsSpan(0, n));
+        }
+        catch
+        {
+        }
+
+        return default;
+    }
+
+    // === ASUS ROG / TUF ===
+
+    private static async Task<ParsedBattery> TryReadAsusRogBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
+    {
+        var vendorIfaces = interfaces
+            .Where(x => x.UsagePage >= 0xFF00 && (x.OutputReportLength is 64 or 65 || x.FeatureReportLength is 64 or 65))
+            .OrderByDescending(x => x.UsagePage == 0xFF01)
+            .Take(3);
+
+        foreach (var iface in vendorIfaces)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            if (iface.OutputReportLength is 64 or 65 && iface.InputReportLength is 64 or 65)
+            {
+                var req = RadioDongleParsers.BuildAsusRogBatteryRequest(iface.OutputReportLength);
+                var resp = await SendReadOnlyVendorQueryAsync(
+                    iface, req, ct,
+                    responseMatcher: r => RadioDongleParsers.ParseAsusRogBatteryResponse(r).IsValid);
+
+                if (resp is not null)
+                {
+                    var parsed = RadioDongleParsers.ParseAsusRogBatteryResponse(resp);
+                    if (parsed.IsValid) return parsed;
+                }
+            }
+        }
+
+        return default;
+    }
+
+    // === KEYCHRON ===
+
+    private static async Task<ParsedBattery> TryReadKeychronBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
+    {
+        // 1. Keychron Feature Report 0x52
+        foreach (var iface in interfaces.Where(x => x.UsagePage >= 0xFF00 && x.FeatureReportLength >= 6).Take(2))
+        {
+            try
+            {
+                using var h = HidNative.CreateFile(iface.DevicePath, 0, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
+                if (h.IsInvalid) continue;
+
+                var resp = new byte[iface.FeatureReportLength];
+                resp[0] = 0x52;
+                if (HidNative.HidD_GetFeature(h, resp, (uint)resp.Length))
+                {
+                    var parsed = RadioDongleParsers.ParseKeychronFeature52Response(resp);
+                    if (parsed.IsValid) return parsed;
+                }
+            }
+            catch { }
+        }
+
+        // 2. QMK / VIA Raw HID (UsagePage 0xFF60, Command 0xA4)
+        return await TryReadQmkRawHidBatteryAsync(interfaces, ct);
+    }
+
+    // === MCHOSE REALTEK (VID 0x5253 / 0x3837 — Inverted Feature Report 0x11) ===
+
+    private static ParsedBattery TryReadMchoseRealtekBattery(List<HidNative.HidDeviceInfo> interfaces)
+    {
+        var vendorIfaces = interfaces
+            .Where(x => x.UsagePage >= 0xFF00 && x.FeatureReportLength >= 20)
+            .OrderByDescending(x => x.UsagePage == 0xFF01)
+            .ThenByDescending(x => x.FeatureReportLength == 65)
+            .Take(3);
+
+        foreach (var iface in vendorIfaces)
+        {
+            try
+            {
+                using var h = HidNative.CreateFile(iface.DevicePath, 0, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
+                if (h.IsInvalid) continue;
+
+                int len = iface.FeatureReportLength;
+                var req = RadioDongleParsers.BuildMchoseRealtekBatteryRequest(len);
+                if (!HidNative.HidD_SetFeature(h, req, (uint)req.Length))
+                    continue;
+
+                Thread.Sleep(45);
+
+                var resp = new byte[len];
+                resp[0] = 0x11;
+                if (!HidNative.HidD_GetFeature(h, resp, (uint)resp.Length))
+                    continue;
+
+                var parsed = RadioDongleParsers.ParseMchoseRealtekBatteryResponse(resp);
+                if (parsed.IsValid)
+                    return parsed;
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn($"MCHOSE 2.4G battery query warning: {ex.Message}");
+            }
+        }
+
+        return default;
+    }
+
+    // === UNIVERSAL CROSS-BRAND READ-ONLY OEM PROBE CHAIN ===
+    // Safely probes verified read-only battery queries on matching vendor report sizes across ANY 2.4 GHz dongle:
+    // CompX Keyboards (AULA F75/F87/F99, MCHOSE G87/K99), Lamzu Aurora, CompX Mice (VXE/VGN/ATK/Ardor), QMK Raw HID.
+
+    private static async Task<(ParsedBattery Battery, string ProtocolLabel)> TryReadUniversalOemBatteryAsync(
         List<HidNative.HidDeviceInfo> interfaces,
+        DeviceType devType,
         CancellationToken ct)
     {
-        // Order vendor collections: CompX (0xFF02/0xFF05) and Lamzu Aurora (0xFFFF/0xFF00+) first
         var vendorIfaces = interfaces
             .Where(x => x.UsagePage >= 0xFF00)
-            .OrderByDescending(x => x.UsagePage is 0xFF02 or 0xFF05 or 0xFFFF)
-            .ThenByDescending(x => x.FeatureReportLength is 64 or 65 || (x.OutputReportLength == 17 && x.InputReportLength == 17))
+            .OrderByDescending(x => x.UsagePage is 0xFF02 or 0xFF05 or 0xFFFF or 0xFF60)
             .ToList();
 
-        // 1. Try Lamzu Aurora 64/65-byte Feature Report protocol (Maya X, Paro, Inca, Thorn Fnatic, 8K dongles)
-        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength is 64 or 65))
+        // For keyboards, try the 20-byte CompX/AULA/MCHOSE keyboard protocol (Report 0x13 / 0x4A) FIRST!
+        if (devType == DeviceType.Keyboard)
+        {
+            var kb = await TryReadCompxKeyboardProtocolAsync(vendorIfaces, ct);
+            if (kb.IsValid)
+                return (kb, "2.4 GHz Keyboard HID");
+        }
+
+        // 1. Lamzu Aurora 64/65-byte Feature Report protocol (Command 0x83)
+        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength is 64 or 65).Take(3))
         {
             if (ct.IsCancellationRequested) break;
 
@@ -263,38 +505,48 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 return (parsed, "Lamzu Aurora 2.4 GHz HID");
         }
 
-        // 2. Try CompX CX52850 17-byte Report ID 0x08 / OP 0x04 protocol (Lamzu Atlantis/Thorn/Maya 4K, VXE, VGN, ATK, Darmoshark, Attack Shark, Ardor)
+        // 2. CompX CX52850 17-byte protocol (Report ID 0x08 / Command 0x04)
         var compxReq = RadioDongleParsers.BuildCompxBatteryRequest();
-        foreach (var iface in vendorIfaces.Where(x => x.OutputReportLength == 17 && x.InputReportLength == 17))
+        foreach (var iface in vendorIfaces.Where(x => x.OutputReportLength == 17 && x.InputReportLength == 17).Take(3))
         {
             if (ct.IsCancellationRequested) break;
 
             var resp = await SendReadOnlyVendorQueryAsync(
-                iface,
-                compxReq,
-                ct,
+                iface, compxReq, ct,
                 responseMatcher: r => r.Length >= 10 && r[0] == 0x08 && r[1] == 0x04);
 
             if (resp is not null)
             {
                 var parsed = RadioDongleParsers.ParseCompxBatteryResponse(resp);
                 if (parsed.IsValid)
-                    return (parsed, "CompX / Lamzu 2.4 GHz HID");
+                    return (parsed, "CompX 2.4 GHz HID");
             }
         }
 
-        // 3. Fallback: CompX 17-byte Feature Report variant
-        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength == 17))
+        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength == 17).Take(2))
         {
             if (ct.IsCancellationRequested) break;
 
             var parsed = TryReadCompxFeature(iface, compxReq);
             if (parsed.IsValid)
-                return (parsed, "CompX / Lamzu 2.4 GHz HID");
+                return (parsed, "CompX 2.4 GHz HID");
         }
 
-        // 4. Fallback: Lamzu Aurora 64/65-byte Interrupt Output/Input report variant
-        foreach (var iface in vendorIfaces.Where(x => x.OutputReportLength is 64 or 65 && x.InputReportLength is 64 or 65))
+        // 3. CompX / AULA / MCHOSE 20-byte Keyboard protocol (if device wasn't already tried above as Keyboard)
+        if (devType != DeviceType.Keyboard)
+        {
+            var kb = await TryReadCompxKeyboardProtocolAsync(vendorIfaces, ct);
+            if (kb.IsValid)
+                return (kb, "CompX 2.4 GHz HID");
+        }
+
+        // 4. QMK / VIA Raw HID (UsagePage 0xFF60, Command 0xA4)
+        var qmk = await TryReadQmkRawHidBatteryAsync(vendorIfaces, ct);
+        if (qmk.IsValid)
+            return (qmk, "QMK 2.4 GHz HID");
+
+        // 5. Lamzu Aurora 64/65-byte Interrupt Output/Input fallback
+        foreach (var iface in vendorIfaces.Where(x => x.OutputReportLength is 64 or 65 && x.InputReportLength is 64 or 65).Take(2))
         {
             if (ct.IsCancellationRequested) break;
 
@@ -302,9 +554,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             {
                 var req = RadioDongleParsers.BuildLamzuAuroraBatteryRequest(iface.OutputReportLength, unprefixed);
                 var resp = await SendReadOnlyVendorQueryAsync(
-                    iface,
-                    req,
-                    ct,
+                    iface, req, ct,
                     responseMatcher: r => RadioDongleParsers.ParseLamzuAuroraBatteryResponse(r).IsValid);
 
                 if (resp is not null)
@@ -319,18 +569,120 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return (default, "Радиоканал 2.4 ГГц");
     }
 
+    private static async Task<ParsedBattery> TryReadCompxKeyboardProtocolAsync(List<HidNative.HidDeviceInfo> vendorIfaces, CancellationToken ct)
+    {
+        // Request variants:
+        // (1) AULA F75/F87/F99 (3554:FA09): [0x13, 0x4A, 0x00, ..., checksum 0x5D]
+        // (2) MCHOSE G87/G75/K99 (41E4:2001): [0x13, 0x4A, 0x01, ..., checksum 0x5E]
+        // (3) Sub-param 0x01 without trailing checksum
+        byte[][] variants =
+        [
+            RadioDongleParsers.BuildCompxKeyboardBatteryRequest(subParam: 0x00, includeChecksum: true),
+            RadioDongleParsers.BuildCompxKeyboardBatteryRequest(subParam: 0x01, includeChecksum: true),
+            RadioDongleParsers.BuildCompxKeyboardBatteryRequest(subParam: 0x01, includeChecksum: false),
+        ];
+
+        // Interrupt Output/Input (length 20 or >= 20)
+        var intIfaces = vendorIfaces
+            .Where(x => x.OutputReportLength >= 20 && x.InputReportLength >= 20 && x.OutputReportLength <= 65)
+            .OrderByDescending(x => x.OutputReportLength == 20)
+            .ThenByDescending(x => x.UsagePage == 0xFF02)
+            .Take(3);
+
+        foreach (var iface in intIfaces)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            foreach (var req in variants)
+            {
+                var resp = await SendReadOnlyVendorQueryAsync(
+                    iface, req, ct,
+                    responseMatcher: r => r.Length >= 7 && r[0] == 0x13 && r[1] == 0x4A);
+
+                if (resp is not null)
+                {
+                    var parsed = RadioDongleParsers.ParseCompxKeyboardBatteryResponse(resp);
+                    if (parsed.IsValid)
+                        return parsed;
+                }
+            }
+        }
+
+        // Feature Report fallback (length 20..65)
+        var featIfaces = vendorIfaces
+            .Where(x => x.FeatureReportLength >= 20 && x.FeatureReportLength <= 65)
+            .OrderByDescending(x => x.FeatureReportLength == 20)
+            .ThenByDescending(x => x.UsagePage == 0xFF02)
+            .Take(2);
+
+        foreach (var iface in featIfaces)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            try
+            {
+                using var h = HidNative.CreateFile(iface.DevicePath, 0, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
+                if (h.IsInvalid) continue;
+
+                foreach (var reqBase in variants)
+                {
+                    var req = new byte[iface.FeatureReportLength];
+                    Array.Copy(reqBase, req, Math.Min(reqBase.Length, req.Length));
+
+                    if (!HidNative.HidD_SetFeature(h, req, (uint)req.Length))
+                        continue;
+
+                    Thread.Sleep(40);
+
+                    var resp = new byte[iface.FeatureReportLength];
+                    resp[0] = 0x13;
+                    if (!HidNative.HidD_GetFeature(h, resp, (uint)resp.Length))
+                        continue;
+
+                    var parsed = RadioDongleParsers.ParseCompxKeyboardBatteryResponse(resp);
+                    if (parsed.IsValid)
+                        return parsed;
+                }
+            }
+            catch { }
+        }
+
+        return default;
+    }
+
+    private static async Task<ParsedBattery> TryReadQmkRawHidBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
+    {
+        var qmkIfaces = interfaces
+            .Where(x => x.UsagePage == 0xFF60 && x.OutputReportLength >= 32 && x.InputReportLength >= 32)
+            .Take(2);
+
+        foreach (var iface in qmkIfaces)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var req = RadioDongleParsers.BuildKeychronRawHidBatteryRequest(iface.OutputReportLength);
+            var resp = await SendReadOnlyVendorQueryAsync(
+                iface, req, ct,
+                responseMatcher: r => RadioDongleParsers.ParseKeychronRawHidBatteryResponse(r).IsValid);
+
+            if (resp is not null)
+            {
+                var parsed = RadioDongleParsers.ParseKeychronRawHidBatteryResponse(resp);
+                if (parsed.IsValid) return parsed;
+            }
+        }
+
+        return default;
+    }
+
     private static ParsedBattery TryReadLamzuAuroraFeature(HidNative.HidDeviceInfo iface)
     {
         try
         {
             using var handle = HidNative.CreateFile(
-                iface.DevicePath,
-                0,
+                iface.DevicePath, 0,
                 HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
-                IntPtr.Zero,
-                HidNative.OPEN_EXISTING,
-                0,
-                IntPtr.Zero);
+                IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
 
             if (handle.IsInvalid) return default;
 
@@ -366,13 +718,9 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         try
         {
             using var handle = HidNative.CreateFile(
-                iface.DevicePath,
-                0,
+                iface.DevicePath, 0,
                 HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
-                IntPtr.Zero,
-                HidNative.OPEN_EXISTING,
-                0,
-                IntPtr.Zero);
+                IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
 
             if (handle.IsInvalid) return default;
 
@@ -441,11 +789,29 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         }
     }
 
-    private static DeviceType ClassifyGroup(List<HidNative.HidDeviceInfo> list, string? productName)
+    private static DeviceType ClassifyGroup(List<HidNative.HidDeviceInfo> list, ushort vid, string? productName)
     {
+        if (vid == RadioDongleParsers.EightBitDoVid)
+            return DeviceType.Gamepad;
+
+        if (vid == RadioDongleParsers.MchoseKeyboardVid)
+            return DeviceType.Keyboard;
+
+        if (vid == RadioDongleParsers.MchoseRealtekVid)
+            return DeviceType.Mouse;
+
         var byName = DeviceClassifier.Classify(productName);
         if (byName != DeviceType.Other)
             return byName;
+
+        if (!string.IsNullOrWhiteSpace(productName))
+        {
+            var n = productName.ToLowerInvariant();
+            if (n.Contains("aula", StringComparison.Ordinal) || n.Contains("f75", StringComparison.Ordinal) ||
+                n.Contains("f87", StringComparison.Ordinal) || n.Contains("f99", StringComparison.Ordinal) ||
+                n.Contains("ak820", StringComparison.Ordinal) || n.Contains("k99", StringComparison.Ordinal))
+                return DeviceType.Keyboard;
+        }
 
         if (list.Any(x => x.UsagePage == 0x01 && x.Usage is 0x04 or 0x05)) return DeviceType.Gamepad;
         if (list.Any(x => x.UsagePage == 0x0C && x.Usage == 0x01) &&
@@ -470,8 +836,11 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             RadioDongleParsers.CorsairVid => "Corsair",
             RadioDongleParsers.HyperXKingstonVid or RadioDongleParsers.HyperXHpVid => "HyperX",
             RadioDongleParsers.LamzuAuroraVid1 or RadioDongleParsers.LamzuAuroraVid2 => "Lamzu",
+            RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid or RadioDongleParsers.MchoseKeyboardVid => "MCHOSE",
+            RadioDongleParsers.EightBitDoVid => "8BitDo",
+            RadioDongleParsers.AsusVid => "ASUS ROG",
+            RadioDongleParsers.KeychronVid => "Keychron",
             0x24AE => "Rapoo",
-            0x3434 => "Keychron",
             _ => !string.IsNullOrWhiteSpace(mfg) ? mfg.Trim() : "2.4G"
         };
 
@@ -481,4 +850,6 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
     public void Dispose()
     {
     }
+
+    private sealed record CachedRadioReading(ParsedBattery Battery, string ProviderLabel, DateTimeOffset LastSeenUtc);
 }

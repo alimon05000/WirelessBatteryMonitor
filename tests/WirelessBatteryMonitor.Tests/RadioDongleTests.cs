@@ -93,6 +93,13 @@ public class RadioDongleTests
     [InlineData(0x3554, 0xF5D5, "VXE R1 PRO 2.4G", "Compx", true)]
     [InlineData(0x373E, 0x0010, "Lamzu Maya X 8K Dongle", "Lamzu", true)]
     [InlineData(0x37B0, 0x0001, "Lamzu Receiver", "Lamzu", true)]
+    [InlineData(0x5253, 0x1021, "MCHOSE A7 Pro", "MCHOSE", true)]
+    [InlineData(0x41E4, 0x2001, "MCHOSE G87", "MCHOSE", true)]
+    [InlineData(0x3837, 0x4245, "MCHOSE G3 V2", "MCHOSE", true)]
+    [InlineData(0x3837, 0x418C, "MCHOSE G3 V2 Wired", "MCHOSE", false)]
+    [InlineData(0x3554, 0xFA09, "AULA F75 2.4G", "AULA", true)]
+    [InlineData(0x2DC8, 0x6012, "8BitDo Ultimate 2.4G", "8BitDo", true)]
+    [InlineData(0x0B05, 0x1A8B, "ROG Harpe Ace Aim Lab", "ASUSTeK", true)]
     [InlineData(0x1532, 0x00C1, "Razer Viper V3 Pro", "Razer", true)]
     [InlineData(0x1038, 0x2202, "Arctis Nova 7", "SteelSeries", true)]
     [InlineData(0x1234, 0x5678, "Ardor Gaming 2.4G Wireless Mouse", "Ardor", true)]
@@ -182,6 +189,121 @@ public class RadioDongleTests
         // Zeroed reply when mouse is sleeping -> invalid
         respUnprefixed[7] = 0;
         Assert.False(RadioDongleParsers.ParseLamzuAuroraBatteryResponse(respUnprefixed).IsValid);
+    }
+
+    [Fact]
+    public void CompxKeyboardProtocol_AulaAndMchose_BuildsChecksumAndParsesBattery()
+    {
+        var reqAula = RadioDongleParsers.BuildCompxKeyboardBatteryRequest(subParam: 0x00, includeChecksum: true);
+        Assert.Equal(20, reqAula.Length);
+        Assert.Equal(0x13, reqAula[0]);
+        Assert.Equal(0x4A, reqAula[1]);
+        Assert.Equal(0x5D, reqAula[19]); // (0x13 + 0x4A) & 0xFF
+
+        var reqMchose = RadioDongleParsers.BuildCompxKeyboardBatteryRequest(subParam: 0x01, includeChecksum: true);
+        Assert.Equal(0x5E, reqMchose[19]);
+
+        var resp = new byte[20];
+        resp[0] = 0x13;
+        resp[1] = 0x4A;
+        resp[2] = 0x01;
+        resp[5] = 0x34; // 52%
+        resp[6] = 0x01; // Discharging
+
+        var parsed = RadioDongleParsers.ParseCompxKeyboardBatteryResponse(resp);
+        Assert.True(parsed.IsValid);
+        Assert.Equal(52, parsed.Percent);
+        Assert.Equal(BatteryStatus.Discharging, parsed.Status);
+
+        resp[5] = 85;
+        resp[6] = 0x10; // Charging
+        var parsedChg = RadioDongleParsers.ParseCompxKeyboardBatteryResponse(resp);
+        Assert.True(parsedChg.IsValid);
+        Assert.Equal(85, parsedChg.Percent);
+        Assert.Equal(BatteryStatus.Charging, parsedChg.Status);
+    }
+
+    [Fact]
+    public void MchoseRealtekProtocol_BuildsInvertedRequestAndDecryptsResponse()
+    {
+        var req = RadioDongleParsers.BuildMchoseRealtekBatteryRequest(65);
+        Assert.Equal(65, req.Length);
+        Assert.Equal(0x11, req[0]);
+        Assert.Equal(0xF9, req[1]);
+        Assert.Equal(0xFF, req[2]);
+        Assert.Equal(0xFF, req[64]);
+
+        var resp = new byte[65];
+        Array.Fill(resp, (byte)0xFF);
+        resp[0] = 0x11;
+        resp[1] = 0x00;
+        resp[13] = (byte)(98 ^ 0xFF); // decrypted[11] = 98% (0x62)
+        resp[14] = (byte)(0 ^ 0xFF);  // discharging
+
+        var parsed = RadioDongleParsers.ParseMchoseRealtekBatteryResponse(resp);
+        Assert.True(parsed.IsValid);
+        Assert.Equal(98, parsed.Percent);
+        Assert.Equal(BatteryStatus.Discharging, parsed.Status);
+
+        // Uninitialized all-0xFF payload must be rejected
+        var invalid = new byte[65];
+        Array.Fill(invalid, (byte)0xFF);
+        invalid[0] = 0x11;
+        Assert.False(RadioDongleParsers.ParseMchoseRealtekBatteryResponse(invalid).IsValid);
+    }
+
+    [Fact]
+    public void EightBitDoProtocol_ParsesConfigAndInputReports()
+    {
+        var cfgReq = RadioDongleParsers.Build8BitDoStatusRequest(64, shortMode: false);
+        Assert.Equal(0x81, cfgReq[0]);
+        Assert.Equal(0x04, cfgReq[1]);
+
+        var cfgResp = new byte[32];
+        cfgResp[0] = 0x02;
+        cfgResp[1] = 0x04;
+        cfgResp[18] = 74;
+        var p1 = RadioDongleParsers.Parse8BitDoConfigResponse(cfgResp);
+        Assert.True(p1.IsValid);
+        Assert.Equal(74, p1.Percent);
+
+        var inputResp = new byte[16];
+        inputResp[0] = 0x01;
+        inputResp[11] = 61;
+        var p2 = RadioDongleParsers.Parse8BitDoInputReport(inputResp);
+        Assert.True(p2.IsValid);
+        Assert.Equal(61, p2.Percent);
+    }
+
+    [Fact]
+    public void AsusRogAndKeychronProtocols_ParseBatteryAndCharging()
+    {
+        var rogResp = new byte[65];
+        rogResp[1] = 0x12;
+        rogResp[2] = 0x07;
+        rogResp[5] = 87;
+        rogResp[10] = 1; // Charging
+        var rog = RadioDongleParsers.ParseAsusRogBatteryResponse(rogResp);
+        Assert.True(rog.IsValid);
+        Assert.Equal(87, rog.Percent);
+        Assert.Equal(BatteryStatus.Charging, rog.Status);
+
+        var kcRaw = new byte[33];
+        kcRaw[1] = 0xA4;
+        kcRaw[2] = 79;
+        kcRaw[5] = 0; // Discharging
+        var kc1 = RadioDongleParsers.ParseKeychronRawHidBatteryResponse(kcRaw);
+        Assert.True(kc1.IsValid);
+        Assert.Equal(79, kc1.Percent);
+
+        var kcFeat = new byte[16];
+        kcFeat[0] = 0x52;
+        kcFeat[1] = 95;
+        kcFeat[4] = 1; // Charging
+        var kc2 = RadioDongleParsers.ParseKeychronFeature52Response(kcFeat);
+        Assert.True(kc2.IsValid);
+        Assert.Equal(95, kc2.Percent);
+        Assert.Equal(BatteryStatus.Charging, kc2.Status);
     }
 
     [Fact]
