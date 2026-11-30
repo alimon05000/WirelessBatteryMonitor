@@ -251,6 +251,22 @@ public partial class App : System.Windows.Application
             await monitor.RefreshNowAsync();
 
             var devices = monitor.CurrentDevices;
+            var vendorHids = Native.HidNative.EnumerateHidDevices()
+                .Where(h => h.VendorId != 0 && h.UsagePage >= 0xFF00)
+                .Select(h => new
+                {
+                    vid = $"0x{h.VendorId:X4}",
+                    pid = $"0x{h.ProductId:X4}",
+                    usagePage = $"0x{h.UsagePage:X4}",
+                    usage = $"0x{h.Usage:X4}",
+                    inLen = h.InputReportLength,
+                    outLen = h.OutputReportLength,
+                    featLen = h.FeatureReportLength,
+                    product = h.ProductName,
+                    manufacturer = h.ManufacturerName
+                })
+                .ToList();
+
             var payload = new
             {
                 timestamp = DateTimeOffset.Now,
@@ -269,7 +285,8 @@ public partial class App : System.Windows.Application
                     d.BatteryConfidence,
                     mac = d.FormattedMacAddress,
                     containerId = d.ContainerId?.ToString()
-                })
+                }),
+                vendorHidInterfaces = vendorHids
             };
 
             var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });

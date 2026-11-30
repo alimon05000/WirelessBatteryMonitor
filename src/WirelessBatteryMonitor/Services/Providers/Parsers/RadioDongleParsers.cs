@@ -13,14 +13,22 @@ public static class RadioDongleParsers
     public const ushort CorsairVid = 0x1B1C;
     public const ushort HyperXKingstonVid = 0x0951;
     public const ushort HyperXHpVid = 0x03F0;
+    public const ushort CompxVid1 = 0x25A7;
+    public const ushort CompxVid2 = 0x3554;
+    public const ushort CompxVid3 = 0x373B;
+    public const ushort LamzuAuroraVid1 = 0x373E;
+    public const ushort LamzuAuroraVid2 = 0x37B0;
+    public const ushort NordicVid = 0x1915;
 
     // Known dedicated 2.4 GHz wireless dongle silicon/brand Vendor IDs
     private static readonly HashSet<ushort> DedicatedRadioVendorIds =
     [
         0x25A7, // Compx 2.4G wireless mice/keyboards (VGN/VXE, Ajazz, Attack Shark, Redragon, Ardor, etc.)
-        0x3554, // Compx / CX 2.4G wireless high-polling receivers (Lamzu, VXE, Darmoshark, etc.)
-        0x373B, // Compx 2.4G wireless dongles
-        0x1915, // Nordic Semiconductor 2.4G RF dongles
+        0x3554, // Compx / CX52850 2.4G wireless high-polling receivers (Lamzu, VXE, VGN, ATK, Darmoshark, etc.)
+        0x373B, // Compx 2.4G wireless dongles (Lamzu, etc.)
+        0x373E, // Lamzu Aurora 2.4G / 4K / 8K wireless receivers (Maya X, Paro, Inca, Thorn, Atlantis)
+        0x37B0, // Lamzu Aurora 2.4G wireless receivers
+        0x1915, // Nordic Semiconductor 2.4G RF dongles (Lamzu, Pulsar, Endgame Gear, etc.)
         0x248A, // Telink / Maxxter 2.4G wireless receivers
         0x24AE, // Rapoo 2.4G wireless receivers
         0x062A, // MosArt 2.4G wireless receivers
@@ -73,6 +81,7 @@ public static class RadioDongleParsers
                 n.Contains("nano", StringComparison.Ordinal) ||
                 n.Contains("rf ", StringComparison.Ordinal) ||
                 n.Contains("air ", StringComparison.Ordinal) ||
+                n.Contains("lamzu", StringComparison.Ordinal) ||
                 n.Contains("беспровод", StringComparison.Ordinal);
 
             if (hasRadioKeyword)
@@ -221,6 +230,146 @@ public static class RadioDongleParsers
         byte pct = resp[7];
         if (pct == 0 || pct > 100) return default;
         return new ParsedBattery(pct, BatteryStatus.Discharging, true);
+    }
+
+    // === LAMZU AURORA & COMPX CX52850 WIRELESS PROTOCOL (Lamzu, VXE, VGN, ATK, Darmoshark, Attack Shark, Ajazz, Ardor) ===
+
+    public static bool IsCompxOrLamzuFamily(ushort vid, string? productName, string? manufacturer)
+    {
+        if (vid is CompxVid1 or CompxVid2 or CompxVid3 or LamzuAuroraVid1 or LamzuAuroraVid2 or NordicVid)
+            return true;
+
+        if (!string.IsNullOrWhiteSpace(productName) &&
+            (productName.Contains("lamzu", StringComparison.OrdinalIgnoreCase) ||
+             productName.Contains("aurora", StringComparison.OrdinalIgnoreCase) ||
+             productName.Contains("compx", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(manufacturer) &&
+            (manufacturer.Contains("lamzu", StringComparison.OrdinalIgnoreCase) ||
+             manufacturer.Contains("compx", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Builds the read-only 17-byte CompX CX52850 HID battery query packet:
+    /// [0]=0x08 (Report ID), [1]=0x04 (GetBattery), [2..15]=0x00, [16]=0x49 ((0x4D - 0x04) &amp; 0xFF).
+    /// </summary>
+    public static byte[] BuildCompxBatteryRequest()
+    {
+        var buf = new byte[17];
+        buf[0] = 0x08;
+        buf[1] = 0x04;
+        buf[16] = 0x49;
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses the 17-byte CompX CX52850 battery response:
+    /// [0]=0x08, [1]=0x04, [6]=percent (0..100), [7]=charging (0/1), [8..9]=big-endian mV.
+    /// Rejects all-zero sleeping-mouse responses so stale 0% is never shown.
+    /// </summary>
+    public static ParsedBattery ParseCompxBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        if (resp.Length < 10 || resp[0] != 0x08 || resp[1] != 0x04)
+            return default;
+
+        byte pct = resp[6];
+        byte chargingByte = resp[7];
+        int voltageMv = (resp[8] << 8) | resp[9];
+
+        if (pct > 100 || chargingByte > 1)
+            return default;
+
+        // When the dongle is plugged in while the mouse is powered off or in deep RF sleep,
+        // the receiver replies with 0% / 0 charging / 0 mV.
+        if (pct == 0 && chargingByte == 0 && voltageMv < 2500)
+            return default;
+
+        var status = chargingByte == 1
+            ? (pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+
+        return new ParsedBattery(pct, status, true);
+    }
+
+    /// <summary>
+    /// Builds the read-only 64/65-byte Lamzu Aurora HID feature report battery query (command 0x83).
+    /// On Windows HidD_SetFeature, byte[0] is always Report ID (0x00) followed by the 64-byte payload
+    /// [0x00, 0x00, 0x02, 0x02, 0x00, 0x83, ...]. Setting unprefixed=true builds the 64-byte/alternate
+    /// offset layout where [0]=0x00 (Report ID), [1]=0x00, [2]=0x02, [3]=0x02, [4]=0x00, [5]=0x83.
+    /// </summary>
+    public static byte[] BuildLamzuAuroraBatteryRequest(int reportLength = 65, bool unprefixed = false)
+    {
+        int len = Math.Max(reportLength, unprefixed ? 64 : 65);
+        var buf = new byte[len];
+        if (unprefixed)
+        {
+            buf[0] = 0x00;
+            buf[1] = 0x00;
+            buf[2] = 0x02;
+            buf[3] = 0x02;
+            buf[4] = 0x00;
+            buf[5] = 0x83;
+        }
+        else
+        {
+            buf[0] = 0x00; // Windows HID Report ID 0
+            buf[1] = 0x00;
+            buf[2] = 0x00;
+            buf[3] = 0x02;
+            buf[4] = 0x02;
+            buf[5] = 0x00;
+            buf[6] = 0x83;
+        }
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses the Lamzu Aurora 64/65-byte feature report battery response.
+    /// Validates the echoed command signature (0x02, 0x02, 0x00, 0x83) at either Windows ReportID-prefixed
+    /// offset (bytes 3..6 -> charging=[7], pct=[8]) or unprefixed offset (bytes 2..5 -> charging=[6], pct=[7]).
+    /// </summary>
+    public static ParsedBattery ParseLamzuAuroraBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        int chargingIdx = -1;
+        int pctIdx = -1;
+
+        if (resp.Length >= 9 && resp[3] == 0x02 && resp[4] == 0x02 && resp[6] == 0x83)
+        {
+            chargingIdx = 7;
+            pctIdx = 8;
+        }
+        else if (resp.Length >= 8 && resp[2] == 0x02 && resp[3] == 0x02 && resp[5] == 0x83)
+        {
+            chargingIdx = 6;
+            pctIdx = 7;
+        }
+        else
+        {
+            return default;
+        }
+
+        byte chargingByte = resp[chargingIdx];
+        byte pct = resp[pctIdx];
+
+        if (chargingByte > 1 || pct > 100)
+            return default;
+
+        if (pct == 0 && chargingByte == 0)
+            return default;
+
+        var status = chargingByte == 1
+            ? (pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+
+        return new ParsedBattery(pct, status, true);
     }
 
     public static bool IsKnownRazerWirelessPid(ushort vid, ushort pid) => vid == RazerVid && pid is

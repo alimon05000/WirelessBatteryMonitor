@@ -74,6 +74,15 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 battery = await TryReadHyperXBatteryAsync(list, ct);
                 if (battery.IsValid) providerLabel = "HyperX 2.4 GHz HID";
             }
+            else if (RadioDongleParsers.IsCompxOrLamzuFamily(primary.VendorId, bestProduct, bestMfg))
+            {
+                var (lamzuBatt, matchedProtocol) = await TryReadCompxOrLamzuBatteryAsync(list, ct);
+                if (lamzuBatt.IsValid)
+                {
+                    battery = lamzuBatt;
+                    providerLabel = matchedProtocol;
+                }
+            }
 
             string fallbackId = primary.ContainerId.HasValue
                 ? $"radio24:{primary.VendorId:x4}:{primary.ProductId:x4}:{primary.ContainerId.Value:N}"
@@ -233,7 +242,163 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return default;
     }
 
-    private static async Task<byte[]?> SendReadOnlyVendorQueryAsync(HidNative.HidDeviceInfo iface, byte[] payloadPrefix, CancellationToken ct)
+    private static async Task<(ParsedBattery Battery, string ProtocolLabel)> TryReadCompxOrLamzuBatteryAsync(
+        List<HidNative.HidDeviceInfo> interfaces,
+        CancellationToken ct)
+    {
+        // Order vendor collections: CompX (0xFF02/0xFF05) and Lamzu Aurora (0xFFFF/0xFF00+) first
+        var vendorIfaces = interfaces
+            .Where(x => x.UsagePage >= 0xFF00)
+            .OrderByDescending(x => x.UsagePage is 0xFF02 or 0xFF05 or 0xFFFF)
+            .ThenByDescending(x => x.FeatureReportLength is 64 or 65 || (x.OutputReportLength == 17 && x.InputReportLength == 17))
+            .ToList();
+
+        // 1. Try Lamzu Aurora 64/65-byte Feature Report protocol (Maya X, Paro, Inca, Thorn Fnatic, 8K dongles)
+        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength is 64 or 65))
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var parsed = TryReadLamzuAuroraFeature(iface);
+            if (parsed.IsValid)
+                return (parsed, "Lamzu Aurora 2.4 GHz HID");
+        }
+
+        // 2. Try CompX CX52850 17-byte Report ID 0x08 / OP 0x04 protocol (Lamzu Atlantis/Thorn/Maya 4K, VXE, VGN, ATK, Darmoshark, Attack Shark, Ardor)
+        var compxReq = RadioDongleParsers.BuildCompxBatteryRequest();
+        foreach (var iface in vendorIfaces.Where(x => x.OutputReportLength == 17 && x.InputReportLength == 17))
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var resp = await SendReadOnlyVendorQueryAsync(
+                iface,
+                compxReq,
+                ct,
+                responseMatcher: r => r.Length >= 10 && r[0] == 0x08 && r[1] == 0x04);
+
+            if (resp is not null)
+            {
+                var parsed = RadioDongleParsers.ParseCompxBatteryResponse(resp);
+                if (parsed.IsValid)
+                    return (parsed, "CompX / Lamzu 2.4 GHz HID");
+            }
+        }
+
+        // 3. Fallback: CompX 17-byte Feature Report variant
+        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength == 17))
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var parsed = TryReadCompxFeature(iface, compxReq);
+            if (parsed.IsValid)
+                return (parsed, "CompX / Lamzu 2.4 GHz HID");
+        }
+
+        // 4. Fallback: Lamzu Aurora 64/65-byte Interrupt Output/Input report variant
+        foreach (var iface in vendorIfaces.Where(x => x.OutputReportLength is 64 or 65 && x.InputReportLength is 64 or 65))
+        {
+            if (ct.IsCancellationRequested) break;
+
+            foreach (bool unprefixed in new[] { false, true })
+            {
+                var req = RadioDongleParsers.BuildLamzuAuroraBatteryRequest(iface.OutputReportLength, unprefixed);
+                var resp = await SendReadOnlyVendorQueryAsync(
+                    iface,
+                    req,
+                    ct,
+                    responseMatcher: r => RadioDongleParsers.ParseLamzuAuroraBatteryResponse(r).IsValid);
+
+                if (resp is not null)
+                {
+                    var parsed = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(resp);
+                    if (parsed.IsValid)
+                        return (parsed, "Lamzu Aurora 2.4 GHz HID");
+                }
+            }
+        }
+
+        return (default, "Радиоканал 2.4 ГГц");
+    }
+
+    private static ParsedBattery TryReadLamzuAuroraFeature(HidNative.HidDeviceInfo iface)
+    {
+        try
+        {
+            using var handle = HidNative.CreateFile(
+                iface.DevicePath,
+                0,
+                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                HidNative.OPEN_EXISTING,
+                0,
+                IntPtr.Zero);
+
+            if (handle.IsInvalid) return default;
+
+            int len = iface.FeatureReportLength;
+            foreach (bool unprefixed in new[] { false, true })
+            {
+                var req = RadioDongleParsers.BuildLamzuAuroraBatteryRequest(len, unprefixed);
+                if (!HidNative.HidD_SetFeature(handle, req, (uint)req.Length))
+                    continue;
+
+                Thread.Sleep(45);
+
+                var resp = new byte[len];
+                resp[0] = 0x00;
+                if (!HidNative.HidD_GetFeature(handle, resp, (uint)resp.Length))
+                    continue;
+
+                var parsed = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(resp);
+                if (parsed.IsValid)
+                    return parsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            LogService.Warn($"Lamzu Aurora 2.4G battery query warning: {ex.Message}");
+        }
+
+        return default;
+    }
+
+    private static ParsedBattery TryReadCompxFeature(HidNative.HidDeviceInfo iface, byte[] compxReq)
+    {
+        try
+        {
+            using var handle = HidNative.CreateFile(
+                iface.DevicePath,
+                0,
+                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                HidNative.OPEN_EXISTING,
+                0,
+                IntPtr.Zero);
+
+            if (handle.IsInvalid) return default;
+
+            if (!HidNative.HidD_SetFeature(handle, compxReq, (uint)compxReq.Length))
+                return default;
+
+            Thread.Sleep(40);
+
+            var resp = new byte[iface.FeatureReportLength];
+            resp[0] = 0x08;
+            if (!HidNative.HidD_GetFeature(handle, resp, (uint)resp.Length))
+                return default;
+
+            return RadioDongleParsers.ParseCompxBatteryResponse(resp);
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    private static async Task<byte[]?> SendReadOnlyVendorQueryAsync(
+        HidNative.HidDeviceInfo iface,
+        byte[] payloadPrefix,
+        CancellationToken ct,
+        Func<byte[], bool>? responseMatcher = null)
     {
         try
         {
@@ -250,12 +415,25 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 
             var resp = new byte[iface.InputReportLength];
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(200);
+            cts.CancelAfter(240);
 
             var readTask = rStream.ReadAsync(resp, 0, resp.Length, cts.Token);
             await wStream.WriteAsync(req, 0, req.Length, cts.Token);
-            int n = await readTask;
-            return n > 0 ? resp[..n] : null;
+
+            while (!cts.IsCancellationRequested)
+            {
+                int n = await readTask;
+                if (n > 0)
+                {
+                    var packet = resp[..n];
+                    if (responseMatcher is null || responseMatcher(packet))
+                        return packet;
+                }
+
+                readTask = rStream.ReadAsync(resp, 0, resp.Length, cts.Token);
+            }
+
+            return null;
         }
         catch
         {
@@ -291,6 +469,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             RadioDongleParsers.SteelSeriesVid => "SteelSeries",
             RadioDongleParsers.CorsairVid => "Corsair",
             RadioDongleParsers.HyperXKingstonVid or RadioDongleParsers.HyperXHpVid => "HyperX",
+            RadioDongleParsers.LamzuAuroraVid1 or RadioDongleParsers.LamzuAuroraVid2 => "Lamzu",
             0x24AE => "Rapoo",
             0x3434 => "Keychron",
             _ => !string.IsNullOrWhiteSpace(mfg) ? mfg.Trim() : "2.4G"

@@ -13,7 +13,7 @@
   - **Xbox-контроллеры** — `Windows.Gaming.Input` (`TryGetBatteryReport`) и `XInput 1.4`.
   - **Nintendo Switch Pro Controller / Joy-Con** — прямое чтение HID-отчётов.
   - **Logitech HID++ 2.0 (LIGHTSPEED, Unifying, Logi Bolt)** — чтение реального заряда и названия беспроводных мышей, клавиатур и гарнитур через USB-приёмник 2.4 ГГц.
-  - **Радиоканал 2.4 ГГц (USB-донглы)** — поддержка беспроводных устройств Razer (90-байтный HID-протокол), SteelSeries (Arctis / Nova), Corsair (Void / Slipstream), HyperX (Cloud Alpha / Cloud II Wireless) и универсальных 2.4 ГГц донглов (Compx / Nordic / Telink / Rapoo / Lamzu / VGN / Ajazz / Attack Shark / Ardor и др.). Чисто проводные USB-устройства автоматически исключаются из мониторинга заряда.
+  - **Радиоканал 2.4 ГГц (USB-донглы)** — реальное чтение батареи для беспроводных устройств **Lamzu** (Aurora 64-byte `0x83` и CompX CX52850 `0x08/0x04`: Atlantis, Thorn, Maya, Maya X, Paro, Inca, 4K/8K донглы), **VXE / VGN / ATK / Darmoshark / Attack Shark / Ajazz / Ardor** (CompX), **Razer** (90-байтный HID-протокол), **SteelSeries** (Arctis / Nova), **Corsair** (Void / Slipstream), **HyperX** (Cloud Alpha / Cloud II Wireless) и универсальных 2.4 ГГц донглов. Чисто проводные USB-устройства автоматически исключаются из мониторинга заряда.
   - **Универсальные HID-устройства с дескриптором батареи** (`UsagePage 0x06/0x20`, `0x85/0x66`).
   - Честное отображение: если устройство (или закрытый 2.4 ГГц протокол) не передаёт уровень заряда, отображается статус **«Заряд неизвестен»** без выдуманных значений.
   - Автоматическая дедупликация устройств по MAC-адресу и `ContainerId` Windows.
@@ -35,7 +35,7 @@
 
 ## Установка
 
-1. Запустите готовый установщик **`dist\WirelessBatteryMonitor-Setup-1.3.0.exe`**.
+1. Запустите готовый установщик **`dist\WirelessBatteryMonitor-Setup-1.3.1.exe`**.
 2. Следуйте инструкциям мастера установки (можно выбрать создание ярлыка на рабочем столе и автозапуск вместе с Windows).
 3. Удаление выполняется стандартным способом через **Параметры Windows → Приложения → Установленные приложения** (или Панель управления).
 
@@ -49,4 +49,4 @@
 .\build.ps1
 ```
 
-Готовые файлы (`WirelessBatteryMonitor.exe` и `WirelessBatteryMonitor-Setup-1.3.0.exe`) будут собраны в папке `dist\`.
+Готовые файлы (`WirelessBatteryMonitor.exe` и `WirelessBatteryMonitor-Setup-1.3.1.exe`) будут собраны в папке `dist\`.
