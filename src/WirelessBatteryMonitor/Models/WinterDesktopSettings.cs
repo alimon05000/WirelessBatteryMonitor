@@ -30,6 +30,13 @@ public enum WinterWallpaperScene
     WinterPorch = 2
 }
 
+public enum WinterWallpaperLayerMode
+{
+    Auto = 0,
+    BehindAllWindows = 1,
+    BehindDesktopIcons = 2
+}
+
 public enum WinterCursorTool
 {
     Mitten = 0,
@@ -60,6 +67,7 @@ public sealed class WinterDesktopSettings
     public string? CustomPlowImagePath { get; set; }
     public bool RemoveCustomImageBackground { get; set; } = true;
     public WinterWallpaperScene WallpaperScene { get; set; } = WinterWallpaperScene.None;
+    public WinterWallpaperLayerMode WallpaperLayerMode { get; set; } = WinterWallpaperLayerMode.Auto;
     public bool PauseInFullscreen { get; set; } = true;
 
     public WinterDesktopSettings Clone() => (WinterDesktopSettings)MemberwiseClone();

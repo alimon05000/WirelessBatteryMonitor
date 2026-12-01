@@ -159,6 +159,8 @@ public sealed class WinterDesktopTests
                 s.Winter.GarlandStyle = GarlandMode.Wave;
                 s.Winter.PlowVehicle = SnowplowVehicle.Penguin;
                 s.Winter.WallpaperScene = WinterWallpaperScene.CabinInForest;
+                s.Winter.WallpaperLayerMode = WinterWallpaperLayerMode.BehindAllWindows;
+                s.Winter.RedWinterCursor = true;
             });
 
             var s2 = new SettingsService(path);
@@ -167,6 +169,8 @@ public sealed class WinterDesktopTests
             Assert.Equal(GarlandMode.Wave, s2.Current.Winter.GarlandStyle);
             Assert.Equal(SnowplowVehicle.Penguin, s2.Current.Winter.PlowVehicle);
             Assert.Equal(WinterWallpaperScene.CabinInForest, s2.Current.Winter.WallpaperScene);
+            Assert.Equal(WinterWallpaperLayerMode.BehindAllWindows, s2.Current.Winter.WallpaperLayerMode);
+            Assert.True(s2.Current.Winter.RedWinterCursor);
         }
         finally
         {

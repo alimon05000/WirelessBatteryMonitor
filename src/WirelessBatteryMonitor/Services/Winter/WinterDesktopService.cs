@@ -151,13 +151,21 @@ public sealed class WinterDesktopService : IDisposable
         // Apply or restore optional Red Winter Mouse Cursor (always paused during fullscreen games)
         _cursorService.SetEnabled(_activeSettings.RedWinterCursor && !_pausedForFullscreen);
 
-        // 1. Manage Native Win32/WinForms Live Wallpaper Host (Windows 10 & Windows 11 24H2/25H2)
+        // 1. Manage Native Win32/WinForms Live Wallpaper Host (Auto-detects Wallpaper Engine / Win11 24H2/25H2!)
         if (_activeSettings.WallpaperScene != WinterWallpaperScene.None)
         {
+            // Recreate host cleanly if user switched WallpaperLayerMode (e.g. BehindAllWindows <-> BehindDesktopIcons)
+            if (_wallpaperHost is not null && !_wallpaperHost.IsDisposed &&
+                _wallpaperHost.AppliedLayerMode != _activeSettings.WallpaperLayerMode)
+            {
+                _wallpaperHost.ShutdownCleanly();
+                _wallpaperHost = null;
+            }
+
             if (_wallpaperHost is null || _wallpaperHost.IsDisposed)
             {
                 _wallpaperHost = new WinterWallpaperHost();
-                _wallpaperHost.ShowAndAttach(_activeSettings.WallpaperScene, _wallpaperElapsed);
+                _wallpaperHost.ShowAndAttach(_activeSettings.WallpaperScene, _wallpaperElapsed, _activeSettings.WallpaperLayerMode);
             }
             else
             {

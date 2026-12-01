@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Media;
@@ -12,10 +13,10 @@ namespace WirelessBatteryMonitor.Views;
 
 /// <summary>
 /// Native Win32/WinForms layered host window for Live Winter Wallpapers ("Домик в зимнем лесу" &amp; "Зимнее крыльцо").
-/// Unlike WPF top-level windows (whose MILCore DX9 swapchain stops presenting when reparented as a WS_EX_LAYERED child
-/// into Explorer's WS_EX_NOREDIRECTIONBITMAP Progman on Windows 11 24H2/25H2), a native WinForms GDI window with
-/// WS_EX_LAYERED + SetLayeredWindowAttributes(255) composites reliably behind SHELLDLL_DefView desktop icons
-/// across Windows 10 and Windows 11 (22H2, 23H2, 24H2, 25H2) on all GPU drivers.
+/// Supports BOTH:
+/// - DesktopBackdrop (HWND_BOTTOM top-level locked behind every app window via WM_WINDOWPOSCHANGING &amp; HTTRANSPARENT):
+///   100% guaranteed visible immediately even when Steam Wallpaper Engine / Lively is running and on Windows 11 24H2/25H2!
+/// - Embedded Progman / WorkerW behind desktop icons when no third-party wallpaper engine is active.
 /// </summary>
 public sealed class WinterWallpaperHost : Form
 {
@@ -24,6 +25,27 @@ public sealed class WinterWallpaperHost : Form
     private const int WS_EX_LAYERED = 0x00080000;
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private const int WS_CLIPSIBLINGS = 0x04000000;
+
+    private const int WM_MOUSEACTIVATE = 0x0021;
+    private const int MA_NOACTIVATE = 3;
+    private const int WM_WINDOWPOSCHANGING = 0x0046;
+    private const int WM_NCHITTEST = 0x0084;
+    private static readonly IntPtr HTTRANSPARENT = new(-1);
+    private static readonly IntPtr HWND_BOTTOM = new(1);
+    private const uint SWP_NOZORDER = 0x0004;
+    private const uint SWP_NOACTIVATE = 0x0010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINDOWPOS
+    {
+        public IntPtr hwnd;
+        public IntPtr hwndInsertAfter;
+        public int x;
+        public int y;
+        public int cx;
+        public int cy;
+        public uint flags;
+    }
 
     private readonly WinterWallpaperRenderer _wpfRenderer;
     private RenderTargetBitmap? _rtb;
@@ -36,6 +58,8 @@ public sealed class WinterWallpaperHost : Form
     private int _frameSkipCounter;
 
     public IntPtr Hwnd => IsHandleCreated ? Handle : IntPtr.Zero;
+    public WinterWallpaperLayerMode AppliedLayerMode { get; private set; }
+    internal WallpaperAttachMode ActiveAttachMode => _attach.Mode;
 
     protected override bool ShowWithoutActivation => true;
 
@@ -78,9 +102,43 @@ public sealed class WinterWallpaperHost : Form
         WinterDesktopNative.ApplyOpaqueLayeredAttributes(Handle);
     }
 
-    public void ShowAndAttach(WinterWallpaperScene scene, double elapsedSeconds)
+    protected override void WndProc(ref Message m)
     {
-        RenderSceneToBuffer(scene, elapsedSeconds, force: true);
+        if (m.Msg == WM_NCHITTEST)
+        {
+            m.Result = HTTRANSPARENT;
+            return;
+        }
+
+        if (m.Msg == WM_MOUSEACTIVATE)
+        {
+            m.Result = (IntPtr)MA_NOACTIVATE;
+            return;
+        }
+
+        // In DesktopBackdrop mode, physically lock Z-order strictly to HWND_BOTTOM behind ALL open app windows!
+        if (m.Msg == WM_WINDOWPOSCHANGING && _attach.Mode == WallpaperAttachMode.DesktopBackdrop && m.LParam != IntPtr.Zero)
+        {
+            var wp = Marshal.PtrToStructure<WINDOWPOS>(m.LParam);
+            wp.hwndInsertAfter = HWND_BOTTOM;
+            wp.flags = (wp.flags & ~SWP_NOZORDER) | SWP_NOACTIVATE;
+            Marshal.StructureToPtr(wp, m.LParam, false);
+        }
+
+        base.WndProc(ref m);
+    }
+
+    public void ShowAndAttach(WinterWallpaperScene scene, double elapsedSeconds, WinterWallpaperLayerMode layerMode)
+    {
+        AppliedLayerMode = layerMode;
+        RenderSceneToBuffer(scene, elapsedSeconds);
+
+        // Pre-lock to DesktopBackdrop before Show() when behind-all-windows mode is expected so it never flashes over Settings!
+        if (layerMode == WinterWallpaperLayerMode.BehindAllWindows ||
+            (layerMode == WinterWallpaperLayerMode.Auto && WinterDesktopNative.DetectThirdPartyWallpaperEngine() is not null))
+        {
+            _attach = new WallpaperAttachResult(WallpaperAttachMode.DesktopBackdrop, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        }
 
         if (!Visible)
         {
@@ -89,7 +147,7 @@ public sealed class WinterWallpaperHost : Form
 
         if (!_isAttached && IsHandleCreated)
         {
-            _attach = WinterDesktopNative.AttachToDesktopWallpaperLayer(Handle);
+            _attach = WinterDesktopNative.AttachToDesktopWallpaperLayer(Handle, layerMode);
             _isAttached = _attach.Mode != WallpaperAttachMode.None;
         }
 
@@ -129,7 +187,7 @@ public sealed class WinterWallpaperHost : Form
         if (!force && _hasRenderedOnce && (++_frameSkipCounter % 2 != 0))
             return;
 
-        RenderSceneToBuffer(scene, elapsedSeconds, force);
+        RenderSceneToBuffer(scene, elapsedSeconds);
         if (IsHandleCreated && Visible)
         {
             Invalidate();
@@ -172,7 +230,6 @@ public sealed class WinterWallpaperHost : Form
 
     private void EnsureRenderBuffers(int screenW, int screenH)
     {
-        // Render at crisp up to 1600px wide (exact monitor aspect ratio) for razor-sharp quality & tiny CPU usage
         double scale = screenW > 1600 ? 1600.0 / screenW : 1.0;
         int targetW = Math.Max(320, (int)Math.Round(screenW * scale));
         int targetH = Math.Max(200, (int)Math.Round(screenH * scale));
@@ -195,7 +252,7 @@ public sealed class WinterWallpaperHost : Form
         _hasRenderedOnce = false;
     }
 
-    private void RenderSceneToBuffer(WinterWallpaperScene scene, double elapsedSeconds, bool force)
+    private void RenderSceneToBuffer(WinterWallpaperScene scene, double elapsedSeconds)
     {
         if (_rtb is null || _gdiFrame is null)
             return;

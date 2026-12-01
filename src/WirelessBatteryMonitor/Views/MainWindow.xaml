@@ -1012,16 +1012,33 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                     <TextBlock Text="Живые зимние обои" FontSize="13.5" FontWeight="Medium"/>
-                                    <TextBlock Text="Домик с дымом из трубы или зимнее крыльцо. Ваши настоящие обои Windows не затрагиваются" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Домик с дымом из трубы или зимнее крыльцо. Ваши настоящие обои Windows и Wallpaper Engine не затрагиваются" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ComboBox Grid.Column="1" Width="210"
+                                <ComboBox Grid.Column="1" Width="228"
                                           Style="{StaticResource FluentComboBoxStyle}"
                                           ItemsSource="{Binding WinterWallpaperChoices}"
                                           DisplayMemberPath="Label"
                                           SelectedValuePath="Value"
                                           SelectedValue="{Binding WinterWallpaperScene, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12" Visibility="{Binding IsWinterWallpaperActive, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Режим слоя живых обоев" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Text="«Авто» автоматически работает даже при запущенном Wallpaper Engine (поверх него, строго под всеми окнами)" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Width="265"
+                                          Style="{StaticResource FluentComboBoxStyle}"
+                                          ItemsSource="{Binding WinterWallpaperLayerChoices}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding WinterWallpaperLayerMode, Mode=TwoWay}"/>
                             </Grid>
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}"/>

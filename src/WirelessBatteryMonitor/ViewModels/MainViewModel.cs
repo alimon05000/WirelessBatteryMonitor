@@ -135,6 +135,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         new("Зимнее крыльцо", WinterWallpaperScene.WinterPorch)
     ];
 
+    public IReadOnlyList<ChoiceItem<WinterWallpaperLayerMode>> WinterWallpaperLayerChoices { get; } =
+    [
+        new("Авто (рекомендуется)", WinterWallpaperLayerMode.Auto),
+        new("Под всеми окнами (поверх Wallpaper Engine)", WinterWallpaperLayerMode.BehindAllWindows),
+        new("За иконками рабочего стола (Progman)", WinterWallpaperLayerMode.BehindDesktopIcons)
+    ];
+
     public IReadOnlyList<ChoiceItem<WinterCursorTool>> WinterCursorToolChoices { get; } =
     [
         new("🧤 Варежка (смахивать снег)", WinterCursorTool.Mitten),
@@ -430,9 +437,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Лавина падающего снега при скрытии окон ❄️: когда вы сворачиваете, закрываете или резко двигаете окно, накопившийся на нём снег (и снеговики!) красиво осыпается вниз с физикой гравитации прямо на панель задач, где копится сугроб!\n" +
-        "• Красный зимний курсор мыши 🔴❄️ (по желанию в Настройках и трее): чёткий праздничный красный курсор со снежинкой и белой обводкой, 0% влияния на мышь (работает на аппаратном курсорном слое Windows) и автоматическое восстановление обычного курсора в играх и при выходе.\n" +
-        "• Переписанный нативный Win32-движок живых зимних обоев («Домик в зимнем лесу» и «Зимнее крыльцо») — теперь реально отображаются за иконками рабочего стола на Windows 11 24H2 / 25H2 и Windows 10!";
+        "• Исправлена работа живых зимних обоев («Домик в зимнем лесу» и «Зимнее крыльцо») при запущенном Steam Wallpaper Engine / Lively и на Windows 11 24H2 / 25H2: режим «Авто» автоматически показывает зимнюю сцену поверх Wallpaper Engine и строго под всеми открытыми окнами (плюс в Настройках доступен ручной выбор слоя).\n" +
+        "• Лавина падающего снега при скрытии окон ❄️: когда вы сворачиваете, закрываете или резко двигаете окно, снег и снеговики осыпаются вниз прямо на панель задач, где копится сугроб.\n" +
+        "• Красный зимний курсор мыши 🔴❄️ (по желанию в Настройках и трее): праздничный красный курсор со снежинкой, 0% влияния на мышь и автовозврат в играх.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -444,7 +451,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Осыпание снега вниз при скрытии окон, опциональный красный зимний курсор мыши и нативный фикс живых обоев для Windows 11 24H2/25H2!");
+                "Живые зимние обои теперь работают мгновенно даже при запущенном Wallpaper Engine (и на Windows 11 25H2), плюс осыпание снега при скрытии окон и красный зимний курсор!");
         }
     }
 
@@ -992,6 +999,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (_settingsService.Current.Winter.WallpaperScene == value) return;
             _settingsService.Update(s => s.Winter.WallpaperScene = value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsWinterWallpaperActive));
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool IsWinterWallpaperActive => _settingsService.Current.Winter.WallpaperScene != WinterWallpaperScene.None;
+
+    public WinterWallpaperLayerMode WinterWallpaperLayerMode
+    {
+        get => _settingsService.Current.Winter.WallpaperLayerMode;
+        set
+        {
+            if (_settingsService.Current.Winter.WallpaperLayerMode == value) return;
+            _settingsService.Update(s => s.Winter.WallpaperLayerMode = value);
             OnPropertyChanged();
             WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
