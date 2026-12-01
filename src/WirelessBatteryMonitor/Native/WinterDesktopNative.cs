@@ -1,22 +1,49 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using WirelessBatteryMonitor.Services;
 using WirelessBatteryMonitor.Services.Winter;
 
 namespace WirelessBatteryMonitor.Native;
 
+internal enum WallpaperAttachMode
+{
+    None = 0,
+    RaisedProgman = 1,
+    ClassicWorkerW = 2,
+    FallbackBottom = 3
+}
+
+internal readonly record struct WallpaperAttachResult(
+    WallpaperAttachMode Mode,
+    IntPtr ParentHwnd,
+    IntPtr ShellDefViewHwnd,
+    IntPtr WorkerWHwnd);
+
 /// <summary>
 /// Lightweight Win32 helpers for the Winter Desktop overlay &amp; non-destructive Live Wallpaper:
-/// - Click-through WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW overlay flags
+/// - Click-through WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW overlay toggle
 /// - Passive GetCursorPos (ZERO mouse hooks!)
 /// - Visible Z-ordered desktop window top-edge scanner via EnumWindows + DwmGetWindowAttribute
-/// - Non-destructive Desktop WorkerW / HWND_BOTTOM attachment for live winter wallpaper scenes
+/// - Full Windows 11 24H2/25H2 RaisedDesktop (Progman + WS_EX_LAYERED + SetLayeredWindowAttributes + Z-order behind SHELLDLL_DefView)
+///   AND Classic Windows 10/11 WorkerW support, plus HWND_BOTTOM fallback.
 /// </summary>
 internal static class WinterDesktopNative
 {
+    private const int GWL_STYLE = -16;
     private const int GWL_EXSTYLE = -20;
+
+    private const int WS_CHILD = 0x40000000;
+    private const int WS_POPUP = unchecked((int)0x80000000);
+    private const int WS_CAPTION = 0x00C00000;
+    private const int WS_THICKFRAME = 0x00040000;
+
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private const int WS_EX_LAYERED = 0x00080000;
     private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
+
+    private const uint LWA_ALPHA = 0x00000002;
 
     private const int SM_CXSCREEN = 0;
     private const int SM_CYSCREEN = 1;
@@ -25,12 +52,15 @@ internal static class WinterDesktopNative
     private const int DWMWA_CLOAKED = 14;
 
     private const uint SMTO_NORMAL = 0x0000;
+    private static readonly IntPtr HWND_TOP = IntPtr.Zero;
     private static readonly IntPtr HWND_BOTTOM = new(1);
+    private const int SW_SHOWNOACTIVATE = 4;
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOMOVE = 0x0002;
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
     private const uint SWP_FRAMECHANGED = 0x0020;
+    private const uint SWP_SHOWWINDOW = 0x0040;
 
     private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
 
@@ -56,6 +86,10 @@ internal static class WinterDesktopNative
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetCursorPos(out POINT lpPoint);
@@ -70,6 +104,10 @@ internal static class WinterDesktopNative
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
@@ -78,9 +116,6 @@ internal static class WinterDesktopNative
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
@@ -112,10 +147,17 @@ internal static class WinterDesktopNative
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, [MarshalAs(UnmanagedType.Bool)] bool bErase);
+
     /// <summary>
     /// Makes a WPF overlay 100% click-through, non-activating, and hidden from Alt+Tab.
-    /// Does NOT forcibly inject WS_EX_LAYERED (WPF manages WS_EX_LAYERED itself when AllowsTransparency="True";
-    /// injecting WS_EX_LAYERED onto an opaque window would render it invisible!).
+    /// Does NOT forcibly inject WS_EX_LAYERED (WPF manages WS_EX_LAYERED itself when AllowsTransparency="True").
     /// </summary>
     public static void MakeClickThroughOverlay(IntPtr hwnd)
     {
@@ -125,92 +167,201 @@ internal static class WinterDesktopNative
     }
 
     /// <summary>
-    /// Places a live winter wallpaper window cleanly behind desktop icons &amp; windows without touching real Windows wallpaper.
-    /// Supports both Windows 10/11 22H2–23H2 (sibling WorkerW) and Windows 11 24H2+ (WorkerW child inside Progman),
-    /// with a safe HWND_BOTTOM fallback if Explorer's desktop hierarchy differs.
+    /// Toggles click-through mode on the snow overlay:
+    /// - clickThrough = true: 100% transparent to clicks (default for Варежка / Лопата, ZERO interference!)
+    /// - clickThrough = false: temporarily accepts mouse drags ONLY when user activates "⛄ Снежки" sculpting mode.
     /// </summary>
-    public static bool AttachToDesktopWallpaperLayer(IntPtr hwnd)
+    public static void SetOverlayClickThrough(IntPtr hwnd, bool clickThrough)
     {
-        if (hwnd == IntPtr.Zero) return false;
-        MakeClickThroughOverlay(hwnd);
+        if (hwnd == IntPtr.Zero) return;
+        int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+        if (clickThrough)
+            ex = (ex | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        else
+            ex = (ex & ~(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) | WS_EX_TOOLWINDOW;
+
+        SetWindowLong(hwnd, GWL_EXSTYLE, ex);
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+
+    /// <summary>
+    /// Places a live winter wallpaper window cleanly behind desktop icons &amp; windows without modifying real Windows wallpaper.
+    /// Full support for:
+    /// 1) Windows 11 24H2 / 25H2 (Build 26100/26200+) RaisedDesktop: parents a WS_EX_LAYERED child (LWA_ALPHA=255)
+    ///    directly into Progman, sandwiched immediately behind SHELLDLL_DefView and above WorkerW.
+    /// 2) Windows 10 &amp; Windows 11 22H2–23H2 Classic Desktop: parents into the sibling WorkerW behind SHELLDLL_DefView.
+    /// 3) Safe Fallback: anchors at HWND_BOTTOM behind all normal windows if Explorer's desktop hierarchy differs.
+    /// </summary>
+    public static WallpaperAttachResult AttachToDesktopWallpaperLayer(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+            return new WallpaperAttachResult(WallpaperAttachMode.None, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
 
         try
         {
             IntPtr progman = FindWindow("Progman", null);
             if (progman != IntPtr.Zero)
             {
-                // Standard Windows 10/11 message asking Progman to spawn the WorkerW wallpaper layer
+                // Ask Explorer/Progman to initialize the desktop wallpaper worker layer
                 SendMessageTimeout(progman, 0x052C, new IntPtr(0xD), new IntPtr(1), SMTO_NORMAL, 800, out _);
 
-                IntPtr workerW = IntPtr.Zero;
+                IntPtr progmanDefView = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+                IntPtr progmanWorkerW = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+                int progmanEx = GetWindowLong(progman, GWL_EXSTYLE);
 
-                // Path A: Windows 10 & Windows 11 22H2/23H2 — WorkerW sibling immediately after the window holding SHELLDLL_DefView
+                // Path A: Windows 11 24H2 / 25H2 Raised Desktop (Build 26100/26200+)
+                bool isRaisedDesktop = (progmanEx & WS_EX_NOREDIRECTIONBITMAP) != 0 ||
+                                       (progmanDefView != IntPtr.Zero && progmanWorkerW != IntPtr.Zero);
+
+                if (isRaisedDesktop && (progmanDefView != IntPtr.Zero || progmanWorkerW != IntPtr.Zero))
+                {
+                    // Required for child window rendering inside WS_EX_NOREDIRECTIONBITMAP Progman:
+                    // convert to WS_CHILD + WS_EX_LAYERED with full alpha (255)!
+                    int st = GetWindowLong(hwnd, GWL_STYLE);
+                    SetWindowLong(hwnd, GWL_STYLE, (st & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD);
+
+                    int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+                    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+
+                    SetParent(hwnd, progman);
+
+                    var (relX, relY, w, h) = ComputePrimaryRectInParent(progman);
+                    // Place immediately AFTER (behind) SHELLDLL_DefView so desktop icons stay visible & clickable on top!
+                    IntPtr insertAfter = progmanDefView != IntPtr.Zero ? progmanDefView : HWND_TOP;
+                    SetWindowPos(hwnd, insertAfter, relX, relY, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+                    if (progmanWorkerW != IntPtr.Zero)
+                    {
+                        SetWindowPos(progmanWorkerW, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                    }
+                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+
+                    LogService.Info($"Winter live wallpaper attached via RaisedDesktop (Progman=0x{progman.ToInt64():X}, DefView=0x{progmanDefView.ToInt64():X}, rect={relX},{relY} {w}x{h}).");
+                    return new WallpaperAttachResult(WallpaperAttachMode.RaisedProgman, progman, progmanDefView, progmanWorkerW);
+                }
+
+                // Path B: Classic Windows 10 & Windows 11 22H2–23H2 (sibling WorkerW behind SHELLDLL_DefView)
+                IntPtr siblingWorkerW = IntPtr.Zero;
                 EnumWindows((top, _) =>
                 {
                     IntPtr shellDefView = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
                     if (shellDefView != IntPtr.Zero)
                     {
-                        workerW = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
+                        siblingWorkerW = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
                     }
                     return true;
                 }, IntPtr.Zero);
 
-                // Path B: Windows 11 24H2+ — WorkerW sits directly as a child of Progman behind SHELLDLL_DefView
-                if (workerW == IntPtr.Zero)
+                if (siblingWorkerW != IntPtr.Zero)
                 {
-                    workerW = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
-                }
+                    int st = GetWindowLong(hwnd, GWL_STYLE);
+                    SetWindowLong(hwnd, GWL_STYLE, (st & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD);
 
-                if (workerW != IntPtr.Zero)
-                {
-                    SetParent(hwnd, workerW);
-                    AlignWallpaperToPrimaryMonitor(hwnd);
-                    return true;
+                    int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, (ex & ~WS_EX_LAYERED) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+
+                    SetParent(hwnd, siblingWorkerW);
+
+                    var (relX, relY, w, h) = ComputePrimaryRectInParent(siblingWorkerW);
+                    SetWindowPos(hwnd, IntPtr.Zero, relX, relY, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+
+                    LogService.Info($"Winter live wallpaper attached via Classic WorkerW (0x{siblingWorkerW.ToInt64():X}, rect={relX},{relY} {w}x{h}).");
+                    return new WallpaperAttachResult(WallpaperAttachMode.ClassicWorkerW, siblingWorkerW, IntPtr.Zero, siblingWorkerW);
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Fall through cleanly to HWND_BOTTOM desktop-anchored mode
+            LogService.Warn($"Winter live wallpaper WorkerW attach warning: {ex.Message}");
         }
 
-        SendToDesktopBottom(hwnd);
-        return false;
+        // Path C: Universal fallback — top-level borderless non-activating window anchored at desktop bottom
+        int fbEx = GetWindowLong(hwnd, GWL_EXSTYLE);
+        SetWindowLong(hwnd, GWL_EXSTYLE, (fbEx & ~WS_EX_LAYERED) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        int pw = Math.Max(320, GetSystemMetrics(SM_CXSCREEN));
+        int ph = Math.Max(240, GetSystemMetrics(SM_CYSCREEN));
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, pw, ph, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+        LogService.Info("Winter live wallpaper anchored via HWND_BOTTOM fallback.");
+        return new WallpaperAttachResult(WallpaperAttachMode.FallbackBottom, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
     }
 
-    /// <summary>
-    /// Positions a WorkerW-parented wallpaper window squarely onto the primary monitor
-    /// even on multi-monitor layouts where secondary displays sit at negative X/Y coordinates.
-    /// </summary>
-    public static void AlignWallpaperToPrimaryMonitor(IntPtr hwnd)
+    public static void MaintainWallpaperPlacement(IntPtr hwnd, WallpaperAttachResult attach)
     {
         if (hwnd == IntPtr.Zero) return;
-        IntPtr parent = GetParent(hwnd);
-        int primaryW = GetSystemMetrics(SM_CXSCREEN);
-        int primaryH = GetSystemMetrics(SM_CYSCREEN);
-        if (primaryW <= 0 || primaryH <= 0) return;
 
-        int relX = 0;
-        int relY = 0;
-        if (parent != IntPtr.Zero && GetWindowRect(parent, out RECT pr))
+        switch (attach.Mode)
         {
-            relX = -pr.Left;
-            relY = -pr.Top;
-        }
+            case WallpaperAttachMode.RaisedProgman:
+                if (attach.ParentHwnd != IntPtr.Zero && IsWindow(attach.ParentHwnd))
+                {
+                    var (relX, relY, w, h) = ComputePrimaryRectInParent(attach.ParentHwnd);
+                    IntPtr insertAfter = (attach.ShellDefViewHwnd != IntPtr.Zero && IsWindow(attach.ShellDefViewHwnd))
+                        ? attach.ShellDefViewHwnd
+                        : IntPtr.Zero;
+                    SetWindowPos(hwnd, insertAfter, relX, relY, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    if (attach.WorkerWHwnd != IntPtr.Zero && IsWindow(attach.WorkerWHwnd))
+                        SetWindowPos(attach.WorkerWHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
+                break;
 
-        SetWindowPos(hwnd, IntPtr.Zero, relX, relY, primaryW, primaryH, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            case WallpaperAttachMode.ClassicWorkerW:
+                if (attach.ParentHwnd != IntPtr.Zero && IsWindow(attach.ParentHwnd))
+                {
+                    var (relX, relY, w, h) = ComputePrimaryRectInParent(attach.ParentHwnd);
+                    SetWindowPos(hwnd, IntPtr.Zero, relX, relY, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                }
+                break;
+
+            case WallpaperAttachMode.FallbackBottom:
+                SendToDesktopBottom(hwnd);
+                break;
+        }
     }
 
-    public static void DetachFromDesktopWallpaperLayer(IntPtr hwnd)
+    public static void DetachFromDesktopWallpaperLayer(IntPtr hwnd, WallpaperAttachResult attach)
     {
         if (hwnd == IntPtr.Zero) return;
-        try { SetParent(hwnd, IntPtr.Zero); } catch { }
+        try
+        {
+            if (attach.Mode is WallpaperAttachMode.RaisedProgman or WallpaperAttachMode.ClassicWorkerW)
+            {
+                SetParent(hwnd, IntPtr.Zero);
+                int st = GetWindowLong(hwnd, GWL_STYLE);
+                SetWindowLong(hwnd, GWL_STYLE, (st & ~WS_CHILD) | WS_POPUP);
+            }
+            if (attach.ParentHwnd != IntPtr.Zero && IsWindow(attach.ParentHwnd))
+            {
+                InvalidateRect(attach.ParentHwnd, IntPtr.Zero, true);
+            }
+            IntPtr progman = FindWindow("Progman", null);
+            if (progman != IntPtr.Zero)
+            {
+                InvalidateRect(progman, IntPtr.Zero, true);
+            }
+        }
+        catch { }
     }
 
     public static void SendToDesktopBottom(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return;
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    private static (int RelX, int RelY, int Width, int Height) ComputePrimaryRectInParent(IntPtr parent)
+    {
+        int primaryW = Math.Max(320, GetSystemMetrics(SM_CXSCREEN));
+        int primaryH = Math.Max(240, GetSystemMetrics(SM_CYSCREEN));
+        int relX = 0;
+        int relY = 0;
+
+        if (parent != IntPtr.Zero && GetWindowRect(parent, out RECT pr))
+        {
+            relX = -pr.Left;
+            relY = -pr.Top;
+        }
+
+        return (relX, relY, primaryW, primaryH);
     }
 
     /// <summary>
@@ -222,7 +373,8 @@ internal static class WinterDesktopNative
         double screenWidthDip,
         double screenHeightDip,
         IntPtr overlayHwnd,
-        IntPtr wallpaperHwnd)
+        IntPtr wallpaperHwnd,
+        IntPtr toolbarHwnd = default)
     {
         var result = new List<DesktopWindowRect>(16);
         var sb = new StringBuilder(128);
@@ -230,7 +382,7 @@ internal static class WinterDesktopNative
 
         EnumWindows((hwnd, _) =>
         {
-            if (hwnd == overlayHwnd || hwnd == wallpaperHwnd)
+            if (hwnd == overlayHwnd || hwnd == wallpaperHwnd || (toolbarHwnd != IntPtr.Zero && hwnd == toolbarHwnd))
                 return true;
 
             if (!IsWindowVisible(hwnd) || IsIconic(hwnd))

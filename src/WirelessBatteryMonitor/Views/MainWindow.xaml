@@ -808,11 +808,46 @@
                                         Style="{StaticResource FluentButtonStyle}"
                                         Padding="12,6" Margin="0,0,8,6"
                                         Command="{Binding SpawnSnowmanCommand}"/>
-                                <Button Content="🧹 Смахнуть все сугробы"
+                                <Button Content="✨ Убрать весь снег сразу"
                                         Style="{StaticResource FluentButtonStyle}"
                                         Padding="12,6" Margin="0,0,0,6"
                                         Command="{Binding ClearSnowCommand}"/>
                             </WrapPanel>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Cursor tool: Варежка / Снежки / Лопата -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Инструмент: Варежка, Снежки и Лопата" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Варежка и Лопата работают прозрачно поверх окон; в режиме «Снежки» катайте шары и ставьте друг на друга → снеговик (ПКМ / Esc — выход)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Width="228"
+                                          Style="{StaticResource FluentComboBoxStyle}"
+                                          ItemsSource="{Binding WinterCursorToolChoices}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding WinterCursorTool, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Floating compact winter mini-toolbar -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Мини-панель инструментов на рабочем столе" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Компактная плавающая панель (Варежка · Снежки · Лопата · Убрать всё) для переключения в 1 клик" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterShowToolbar, Mode=TwoWay}"/>
+                            </Grid>
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}"/>
 

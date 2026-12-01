@@ -200,11 +200,17 @@ public partial class App : System.Windows.Application
         _mainViewModel.WinterSettingsChanged += (_, _) =>
         {
             _winterDesktopService.ApplyCurrentSettings();
-            _trayIconService?.SetWinterModeChecked(_settingsService.Current.Winter.Enabled);
+            _trayIconService?.SetWinterState(_settingsService.Current.Winter.Enabled, _settingsService.Current.Winter.CursorTool);
         };
         _mainViewModel.TriggerSnowplowRequested += (_, _) => _winterDesktopService.TriggerSnowplowNow();
         _mainViewModel.SpawnSnowmanRequested += (_, _) => _winterDesktopService.SpawnSnowmanNow();
         _mainViewModel.ClearSnowRequested += (_, _) => _winterDesktopService.ClearAllSnow();
+
+        _winterDesktopService.SettingsExternallyChanged += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            _mainViewModel.RefreshWinterStateFromSettings();
+            _trayIconService?.SetWinterState(_settingsService.Current.Winter.Enabled, _settingsService.Current.Winter.CursorTool);
+        });
 
         _rightClickQrService.SetEnabled(_settingsService.Current.EnableRightClickQrMenu);
 
@@ -220,6 +226,9 @@ public partial class App : System.Windows.Application
         _trayIconService.ToggleAudioWidgetRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowAudioWidgetInTaskbar = enabled);
         _trayIconService.ToggleNetworkSpeedRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowNetworkSpeedInTaskbar = enabled);
         _trayIconService.ToggleWinterModeRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.WinterEnabled = enabled);
+        _trayIconService.WinterToolSelected += (_, tool) => _winterDesktopService.SetCursorTool(tool);
+        _trayIconService.ClearAllSnowRequested += (_, _) => _winterDesktopService.ClearAllSnow();
+        _trayIconService.TriggerSnowplowRequested += (_, _) => _winterDesktopService.TriggerSnowplowNow();
         _trayIconService.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
 
         _flyoutWindow.OpenMainWindowRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: false);

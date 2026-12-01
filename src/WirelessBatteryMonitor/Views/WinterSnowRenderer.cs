@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -6,6 +7,7 @@ using WirelessBatteryMonitor.Services.Winter;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
+using FlowDirection = System.Windows.FlowDirection;
 using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
 
@@ -86,6 +88,34 @@ public sealed class WinterSnowRenderer : FrameworkElement
     private static readonly SolidColorBrush PenguinBeak = FreezeBrush(Color.FromRgb(251, 146, 60));
     private static readonly SolidColorBrush PenguinHat = FreezeBrush(Color.FromRgb(59, 130, 246));
 
+    // Snowball, Mitten, Shovel, Snap Ring & Clear-All Wave brushes (100% pre-frozen!)
+    private static readonly RadialGradientBrush SnowballSphereBrush = FreezeSnowballSphere();
+    private static readonly SolidColorBrush SnowballSpeckBrush = FreezeBrush(Color.FromArgb(125, 168, 198, 232));
+    private static readonly Pen SnowballRimPen = FreezePen(Color.FromArgb(165, 178, 206, 238), 1.15);
+    private static readonly Pen SnapCyanPen = FreezeDashedPen(Color.FromArgb(225, 56, 210, 255), 2.0);
+    private static readonly Pen SnapGoldPen = FreezeDashedPen(Color.FromArgb(245, 255, 214, 88), 2.2);
+    private static readonly SolidColorBrush SnapCyanFill = FreezeBrush(Color.FromArgb(44, 56, 210, 255));
+    private static readonly SolidColorBrush SnapGoldFill = FreezeBrush(Color.FromArgb(56, 255, 214, 88));
+
+    private static readonly SolidColorBrush MittenRedBrush = FreezeBrush(Color.FromRgb(220, 56, 66));
+    private static readonly SolidColorBrush MittenDarkRedBrush = FreezeBrush(Color.FromRgb(166, 32, 42));
+    private static readonly SolidColorBrush MittenCuffBrush = FreezeBrush(Color.FromRgb(246, 249, 255));
+    private static readonly Pen MittenOutlinePen = FreezePen(Color.FromRgb(128, 24, 34), 1.4);
+    private static readonly Pen MittenStitchPen = FreezePen(Color.FromArgb(215, 255, 255, 255), 1.2);
+
+    private static readonly SolidColorBrush ShovelWoodBrush = FreezeBrush(Color.FromRgb(162, 108, 62));
+    private static readonly Pen ShovelHandlePen = FreezePen(Color.FromRgb(118, 72, 36), 1.4);
+    private static readonly LinearGradientBrush ShovelBladeBrush = FreezeLinear(
+        Color.FromRgb(124, 198, 248), Color.FromRgb(42, 122, 196), new Point(0, 0), new Point(1, 1));
+    private static readonly Pen ShovelBladePen = FreezePen(Color.FromRgb(28, 84, 144), 1.6);
+    private static readonly Pen ShovelHighlightPen = FreezePen(Color.FromArgb(210, 236, 248, 255), 1.8);
+
+    private static readonly LinearGradientBrush ClearWaveBrush = FreezeClearWave();
+    private static readonly SolidColorBrush SculptBannerBg = FreezeBrush(Color.FromArgb(212, 16, 24, 44));
+    private static readonly Pen SculptBannerBorder = FreezePen(Color.FromArgb(165, 96, 186, 255), 1.2);
+    private static readonly Typeface UiTypeface = new("Segoe UI");
+    private static readonly FormattedText SculptHintText = BuildSculptHintText();
+
     private WinterSnowEngine? _engine;
     private WinterDesktopSettings _settings = new();
     private BitmapSource? _customPlowSprite;
@@ -151,9 +181,32 @@ public sealed class WinterSnowRenderer : FrameworkElement
         if (_settings.AccumulateOnWindows)
             DrawSnowdriftSurface(dc, engine.TaskbarSurface);
 
+        // 4.5. Physical Snowballs (resting, rolling, 2-ball stacks) & magnetic stacking hint!
+        var snowballs = engine.Snowballs;
+        for (int i = 0; i < snowballs.Count; i++)
+        {
+            var sb = snowballs[i];
+            if (!sb.IsHeld)
+                DrawSnowball(dc, sb);
+        }
+
+        if (engine.SnapTargetSnowball is not null && engine.ActiveHeldSnowball is not null)
+        {
+            DrawSnapTargetHint(dc, engine.SnapTargetSnowball, engine.ActiveHeldSnowball, t);
+        }
+
+        if (engine.ActiveHeldSnowball is not null)
+        {
+            DrawSnowball(dc, engine.ActiveHeldSnowball);
+        }
+
         // 5. Animated Snowplow vehicle clearing bottom snowbank
         if (_settings.EnableSnowplow && engine.Plow.IsActive)
             DrawSnowplow(dc, engine.Plow, engine.TaskbarTopY, _settings.PlowVehicle);
+
+        // 5.5. Sparkling full-screen clear wave ("Убрать всё сразу")
+        if (engine.ClearWaveProgress >= 0)
+            DrawClearWave(dc, engine.ClearWaveProgress, engine.ScreenWidth, engine.ScreenHeight);
 
         // 6. Mid & Near snowflakes (foreground parallax)
         for (int i = 0; i < flakes.Length; i++)
@@ -174,6 +227,18 @@ public sealed class WinterSnowRenderer : FrameworkElement
 
             double r = p.Radius * (p.IsSmoke ? 1.0 : Math.Clamp(p.Life + 0.25, 0.3, 1.0));
             dc.DrawEllipse(p.IsSmoke ? SmokePuffBrush : FlakeNearBrush, null, new Point(p.X, p.Y), r, r);
+        }
+
+        // 8. Animated Cursor Tool visual (Варежка / Лопата — appears cleanly near snowdrifts!)
+        if (engine.CursorVisualAlpha > 0.04)
+        {
+            DrawCursorToolVisual(dc, engine, _settings.CursorTool);
+        }
+
+        // 9. Compact interactive Snowball Sculpting hint pill (only when Snowball tool is active!)
+        if (_settings.CursorTool == WinterCursorTool.Snowball)
+        {
+            DrawSnowballModeBanner(dc, engine.ScreenWidth);
         }
     }
 
@@ -589,6 +654,175 @@ public sealed class WinterSnowRenderer : FrameworkElement
         blade.Freeze();
         dc.DrawGeometry(BladeSteel, BladeEdgePen, blade);
     }
+
+    private static void DrawSnowball(DrawingContext dc, SnowballEntity sb)
+    {
+        // Soft ground shadow underneath resting snowball
+        if (!sb.IsHeld && sb.SurfaceKey != 0)
+        {
+            dc.DrawEllipse(SnowShadowBrush, null, new Point(sb.X, sb.Y + sb.Radius * 0.85), sb.Radius * 0.95, 2.8);
+        }
+
+        DrawSingleBallSphere(dc, sb.X, sb.Y, sb.Radius, sb.RollAngle);
+
+        // If 2 snowballs have been stacked, draw the 2nd sphere seated neatly on top!
+        if (sb.StackCount >= 2 && sb.SecondRadius > 2.0)
+        {
+            double secondY = sb.Y - sb.Radius - sb.SecondRadius * 0.68;
+            DrawSingleBallSphere(dc, sb.X, secondY, sb.SecondRadius, sb.RollAngle * 0.5);
+        }
+    }
+
+    private static void DrawSingleBallSphere(DrawingContext dc, double cx, double cy, double r, double rollAngle)
+    {
+        dc.DrawEllipse(SnowballSphereBrush, SnowballRimPen, new Point(cx, cy), r, r * 0.95);
+
+        // Two subtle rotating frost speckles so rolling feels tactile and physical!
+        double s1x = cx + Math.Cos(rollAngle) * r * 0.44;
+        double s1y = cy + Math.Sin(rollAngle) * r * 0.42;
+        double s2x = cx + Math.Cos(rollAngle + 2.3) * r * 0.36;
+        double s2y = cy + Math.Sin(rollAngle + 2.3) * r * 0.34;
+        dc.DrawEllipse(SnowballSpeckBrush, null, new Point(s1x, s1y), Math.Max(1.1, r * 0.14), Math.Max(1.1, r * 0.14));
+        dc.DrawEllipse(SnowballSpeckBrush, null, new Point(s2x, s2y), Math.Max(0.9, r * 0.11), Math.Max(0.9, r * 0.11));
+    }
+
+    private static void DrawSnapTargetHint(DrawingContext dc, SnowballEntity target, SnowballEntity held, double t)
+    {
+        bool completesSnowman = target.StackCount >= 2;
+        double pulse = 1.0 + Math.Sin(t * 7.5) * 0.08;
+        double ringR = Math.Clamp(held.Radius, 6.5, 13.5) * pulse;
+        double cy = target.TopY - ringR * 0.72;
+
+        dc.DrawEllipse(
+            completesSnowman ? SnapGoldFill : SnapCyanFill,
+            completesSnowman ? SnapGoldPen : SnapCyanPen,
+            new Point(target.X, cy), ringR, ringR);
+    }
+
+    private static void DrawClearWave(DrawingContext dc, double progress, double w, double h)
+    {
+        double waveCenter = progress * (w + 140.0) - 40.0;
+        double bandW = 140.0;
+        dc.DrawRectangle(ClearWaveBrush, null, new Rect(waveCenter - bandW * 0.5, 0, bandW, h));
+    }
+
+    private static void DrawCursorToolVisual(DrawingContext dc, WinterSnowEngine engine, WinterCursorTool tool)
+    {
+        double alpha = Math.Clamp(engine.CursorVisualAlpha, 0.0, 1.0);
+        if (alpha <= 0.04) return;
+
+        double cx = engine.CursorVisualX;
+        double cy = engine.CursorVisualY;
+
+        if (tool == WinterCursorTool.Snowball)
+        {
+            // Subtle glowing sculpting ring around cursor when not dragging a ball
+            if (engine.ActiveHeldSnowball is null)
+            {
+                dc.PushOpacity(0.75 * alpha);
+                dc.DrawEllipse(SnapCyanFill, SnapCyanPen, new Point(cx, cy), 11.0, 11.0);
+                dc.Pop();
+            }
+            return;
+        }
+
+        dc.PushOpacity(alpha);
+        dc.PushTransform(new RotateTransform(engine.CursorVisualAngle * (180.0 / Math.PI), cx, cy));
+        if (tool == WinterCursorTool.Shovel)
+            DrawShovelCursor(dc, cx, cy);
+        else
+            DrawMittenCursor(dc, cx, cy);
+        dc.Pop();
+        dc.Pop();
+    }
+
+    private static void DrawMittenCursor(DrawingContext dc, double x, double y)
+    {
+        // Cozy knitted crimson winter mitten with fluffy white cuff & snowflake stitch!
+        // Thumb
+        dc.DrawRoundedRectangle(MittenDarkRedBrush, MittenOutlinePen, new Rect(x - 16, y - 5, 10, 8), 4, 4);
+        // Main mitten palm
+        dc.DrawRoundedRectangle(MittenRedBrush, MittenOutlinePen, new Rect(x - 9, y - 16, 19, 25), 9, 9);
+        // Tiny white knitted snowflake stitch on back of mitten
+        dc.DrawLine(MittenStitchPen, new Point(x - 3, y - 6), new Point(x + 4, y - 6));
+        dc.DrawLine(MittenStitchPen, new Point(x + 0.5, y - 9.5), new Point(x + 0.5, y - 2.5));
+        dc.DrawLine(MittenStitchPen, new Point(x - 2, y - 8.5), new Point(x + 3, y - 3.5));
+        dc.DrawLine(MittenStitchPen, new Point(x - 2, y - 3.5), new Point(x + 3, y - 8.5));
+        // Fluffy white ribbed cuff
+        dc.DrawRoundedRectangle(MittenCuffBrush, SnowEdgePen, new Rect(x - 10.5, y + 6, 22, 8.5), 4, 4);
+    }
+
+    private static void DrawShovelCursor(DrawingContext dc, double x, double y)
+    {
+        // Wooden handle & D-grip
+        dc.DrawRoundedRectangle(ShovelWoodBrush, ShovelHandlePen, new Rect(x - 2.6, y - 32, 5.2, 24), 2, 2);
+        dc.DrawRoundedRectangle(MittenDarkRedBrush, ShovelHandlePen, new Rect(x - 7.5, y - 37, 15, 6.5), 3, 3);
+        // Wide curved snow-scoop blade
+        dc.DrawRoundedRectangle(ShovelBladeBrush, ShovelBladePen, new Rect(x - 17, y - 9, 34, 21), 5, 5);
+        // Crisp frosty metallic highlight along scooping lip
+        dc.DrawLine(ShovelHighlightPen, new Point(x - 13, y + 8.5), new Point(x + 13, y + 8.5));
+    }
+
+    private static void DrawSnowballModeBanner(DrawingContext dc, double screenW)
+    {
+        double padX = 16.0;
+        double padY = 7.0;
+        double bw = SculptHintText.Width + padX * 2;
+        double bh = SculptHintText.Height + padY * 2;
+        double bx = (screenW - bw) * 0.5;
+        double by = 14.0;
+
+        dc.DrawRoundedRectangle(SculptBannerBg, SculptBannerBorder, new Rect(bx, by, bw, bh), 14, 14);
+        dc.DrawText(SculptHintText, new Point(bx + padX, by + padY));
+    }
+
+    private static RadialGradientBrush FreezeSnowballSphere()
+    {
+        var g = new RadialGradientBrush
+        {
+            GradientOrigin = new Point(0.32, 0.28),
+            Center = new Point(0.45, 0.45),
+            RadiusX = 0.65,
+            RadiusY = 0.65
+        };
+        g.GradientStops.Add(new GradientStop(Color.FromRgb(255, 255, 255), 0.0));
+        g.GradientStops.Add(new GradientStop(Color.FromRgb(236, 245, 255), 0.58));
+        g.GradientStops.Add(new GradientStop(Color.FromRgb(198, 220, 246), 1.0));
+        g.Freeze();
+        return g;
+    }
+
+    private static Pen FreezeDashedPen(Color c, double thickness)
+    {
+        var p = new Pen(FreezeBrush(c), thickness)
+        {
+            DashStyle = DashStyles.Dash,
+            DashCap = PenLineCap.Round
+        };
+        p.Freeze();
+        return p;
+    }
+
+    private static LinearGradientBrush FreezeClearWave()
+    {
+        var g = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(0, 186, 230, 255), 0.0));
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(88, 214, 242, 255), 0.45));
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(145, 255, 255, 255), 0.72));
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0));
+        g.Freeze();
+        return g;
+    }
+
+    private static FormattedText BuildSculptHintText() =>
+        new(
+            "⛄ Режим снежков: катайте шары по сугробам и ставьте друг на друга (3 шара = снеговик)  •  ПКМ или Esc — выход",
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            UiTypeface,
+            12.5,
+            Brushes.White,
+            1.0);
 
     private static SolidColorBrush FreezeBrush(Color c)
     {

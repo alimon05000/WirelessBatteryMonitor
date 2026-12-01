@@ -1,20 +1,46 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Native;
 using WirelessBatteryMonitor.Services.Winter;
+using Brushes = System.Windows.Media.Brushes;
+using Color = System.Windows.Media.Color;
+using Cursors = System.Windows.Input.Cursors;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using Point = System.Windows.Point;
 
 namespace WirelessBatteryMonitor.Views;
 
 public partial class WinterSnowOverlayWindow : Window
 {
+    private static readonly SolidColorBrush InteractiveHitBrush = CreateHitBrush();
+
+    private WinterSnowEngine? _engine;
+    private bool _interactiveMode;
+    private bool _draggingSnowball;
+    private Point _lastDragPos;
+
     public IntPtr Hwnd { get; private set; }
+
+    public event EventHandler? ExitSnowballModeRequested;
 
     public WinterSnowOverlayWindow()
     {
         InitializeComponent();
         SyncToPrimaryScreen();
+
+        MouseLeftButtonDown += OnOverlayMouseLeftButtonDown;
+        MouseMove += OnOverlayMouseMove;
+        MouseLeftButtonUp += OnOverlayMouseLeftButtonUp;
+        MouseRightButtonDown += (_, _) =>
+        {
+            if (_interactiveMode) ExitSnowballModeRequested?.Invoke(this, EventArgs.Empty);
+        };
+        PreviewKeyDown += OnOverlayPreviewKeyDown;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -46,6 +72,7 @@ public partial class WinterSnowOverlayWindow : Window
 
     public void AttachRenderer(WinterSnowEngine engine, WinterDesktopSettings settings, BitmapSource? customSprite)
     {
+        _engine = engine;
         SnowRenderer.Attach(engine, settings, customSprite);
     }
 
@@ -54,8 +81,93 @@ public partial class WinterSnowOverlayWindow : Window
         SnowRenderer.UpdateCustomSprite(customSprite);
     }
 
+    public void SetInteractiveSnowballMode(bool enabled)
+    {
+        if (_interactiveMode == enabled)
+            return;
+
+        _interactiveMode = enabled;
+        if (enabled)
+        {
+            IsHitTestVisible = true;
+            Background = InteractiveHitBrush;
+            Cursor = Cursors.Hand;
+            if (Hwnd != IntPtr.Zero)
+                WinterDesktopNative.SetOverlayClickThrough(Hwnd, clickThrough: false);
+            Activate();
+            Focus();
+        }
+        else
+        {
+            if (_draggingSnowball)
+            {
+                _draggingSnowball = false;
+                ReleaseMouseCapture();
+                _engine?.CancelSnowballDrag();
+            }
+            Background = Brushes.Transparent;
+            IsHitTestVisible = false;
+            Cursor = Cursors.Arrow;
+            if (Hwnd != IntPtr.Zero)
+                WinterDesktopNative.SetOverlayClickThrough(Hwnd, clickThrough: true);
+        }
+    }
+
     public void RedrawFrame()
     {
         SnowRenderer.InvalidateVisual();
+    }
+
+    private void OnOverlayMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_interactiveMode || _engine is null) return;
+
+        var p = e.GetPosition(this);
+        _lastDragPos = p;
+        _draggingSnowball = true;
+        CaptureMouse();
+        _engine.BeginSnowballDrag(p.X, p.Y);
+        SnowRenderer.InvalidateVisual();
+        e.Handled = true;
+    }
+
+    private void OnOverlayMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_interactiveMode || !_draggingSnowball || _engine is null) return;
+
+        var p = e.GetPosition(this);
+        double dx = p.X - _lastDragPos.X;
+        double dy = p.Y - _lastDragPos.Y;
+        _lastDragPos = p;
+        _engine.UpdateSnowballDrag(p.X, p.Y, dx, dy);
+        SnowRenderer.InvalidateVisual();
+    }
+
+    private void OnOverlayMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_interactiveMode || !_draggingSnowball || _engine is null) return;
+
+        var p = e.GetPosition(this);
+        _draggingSnowball = false;
+        ReleaseMouseCapture();
+        _engine.ReleaseSnowballDrag(p.X, p.Y);
+        SnowRenderer.InvalidateVisual();
+        e.Handled = true;
+    }
+
+    private void OnOverlayPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_interactiveMode && e.Key == Key.Escape)
+        {
+            ExitSnowballModeRequested?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
+        }
+    }
+
+    private static SolidColorBrush CreateHitBrush()
+    {
+        var b = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+        b.Freeze();
+        return b;
     }
 }

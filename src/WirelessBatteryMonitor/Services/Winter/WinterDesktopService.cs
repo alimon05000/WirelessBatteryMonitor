@@ -10,9 +10,10 @@ namespace WirelessBatteryMonitor.Services.Winter;
 /// <summary>
 /// Orchestrates the optional Winter Desktop Mode ("Зима на рабочем столе"):
 /// - Zero hooks, zero mouse stutter (reads cursor passively via GetCursorPos inside 30 FPS render tick)
+/// - Supports Варежка (Mitten), Лопата (Shovel), and interactive Снежки (roll &amp; stack snowballs -> snowmen!)
+/// - Full Windows 11 24H2/25H2 RaisedDesktop + Classic WorkerW Live Winter Wallpaper support
 /// - Zero background cost when disabled (windows &amp; timers are completely destroyed when off!)
 /// - Automatically pauses in fullscreen games &amp; videos (0% game FPS impact)
-/// - Runs EnumWindows on a background task every 450 ms so UI thread never blocks
 /// </summary>
 public sealed class WinterDesktopService : IDisposable
 {
@@ -21,6 +22,7 @@ public sealed class WinterDesktopService : IDisposable
 
     private WinterSnowOverlayWindow? _overlayWindow;
     private WinterWallpaperWindow? _wallpaperWindow;
+    private WinterToolbarWindow? _toolbarWindow;
     private WinterSnowEngine? _engine;
     private DispatcherTimer? _frameTimer;
     private DispatcherTimer? _windowScanTimer;
@@ -36,16 +38,41 @@ public sealed class WinterDesktopService : IDisposable
     private BitmapSource? _customSprite;
     private bool _disposed;
 
+    public event EventHandler? SettingsExternallyChanged;
+
     public WinterDesktopService(SettingsService settingsService, Dispatcher dispatcher)
     {
         _settingsService = settingsService;
         _dispatcher = dispatcher;
+
+        // Never boot Windows locked into interactive Snowball capture mode; always start click-through!
+        if (_settingsService.Current.Winter.CursorTool == WinterCursorTool.Snowball)
+        {
+            _settingsService.Update(s => s.Winter.CursorTool = WinterCursorTool.Mitten);
+        }
     }
 
     public void ApplyCurrentSettings()
     {
         if (_disposed) return;
         _dispatcher.BeginInvoke(ApplySettingsOnUiThread);
+    }
+
+    public void SetCursorTool(WinterCursorTool tool)
+    {
+        if (_disposed) return;
+        _dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+            _settingsService.Update(s =>
+            {
+                s.Winter.CursorTool = tool;
+                if (!s.Winter.Enabled)
+                    s.Winter.Enabled = true;
+            });
+            ApplySettingsOnUiThread();
+            SettingsExternallyChanged?.Invoke(this, EventArgs.Empty);
+        });
     }
 
     public void TriggerSnowplowNow()
@@ -71,7 +98,7 @@ public sealed class WinterDesktopService : IDisposable
     public void ClearAllSnow()
     {
         if (_disposed) return;
-        _dispatcher.BeginInvoke(() => _engine?.ClearAllSnow());
+        _dispatcher.BeginInvoke(() => _engine?.ClearAllSnowWithWave());
     }
 
     private void ApplySettingsOnUiThread()
@@ -107,7 +134,7 @@ public sealed class WinterDesktopService : IDisposable
             return;
         }
 
-        // Manage Live Wallpaper window independently of snow overlay
+        // 1. Manage Live Wallpaper window (Windows 11 24H2/25H2 RaisedDesktop + Classic WorkerW)
         if (_activeSettings.WallpaperScene != WinterWallpaperScene.None)
         {
             if (_wallpaperWindow is null)
@@ -124,10 +151,11 @@ public sealed class WinterDesktopService : IDisposable
             _wallpaperWindow = null;
         }
 
-        // Ensure click-through snow overlay is active
+        // 2. Ensure snow overlay is active
         if (_overlayWindow is null)
         {
             _overlayWindow = new WinterSnowOverlayWindow();
+            _overlayWindow.ExitSnowballModeRequested += OnExitSnowballModeRequested;
             _overlayWindow.Show();
         }
 
@@ -145,7 +173,41 @@ public sealed class WinterDesktopService : IDisposable
 
         _engine.ApplyIntensity(_activeSettings.Intensity);
         _overlayWindow.AttachRenderer(_engine, _activeSettings, _customSprite);
+        _overlayWindow.SetInteractiveSnowballMode(!_pausedForFullscreen && _activeSettings.CursorTool == WinterCursorTool.Snowball);
 
+        // 3. Manage optional compact floating Winter Mini-Toolbar (Варежка / Снежки / Лопата / Убрать всё)
+        if (_activeSettings.ShowWinterToolbar)
+        {
+            if (_toolbarWindow is null)
+            {
+                _toolbarWindow = new WinterToolbarWindow();
+                _toolbarWindow.ToolSelected += (_, tool) => SetCursorTool(tool);
+                _toolbarWindow.ClearAllRequested += (_, _) => ClearAllSnow();
+                _toolbarWindow.SnowplowRequested += (_, _) => TriggerSnowplowNow();
+                _toolbarWindow.HideToolbarRequested += (_, _) =>
+                {
+                    _settingsService.Update(s => s.Winter.ShowWinterToolbar = false);
+                    ApplySettingsOnUiThread();
+                    SettingsExternallyChanged?.Invoke(this, EventArgs.Empty);
+                };
+                _toolbarWindow.Show();
+            }
+            _toolbarWindow.UpdateActiveTool(_activeSettings.CursorTool);
+
+            // Keep mini-toolbar clickable ABOVE the snow overlay even during interactive Snowball mode!
+            if (_activeSettings.CursorTool == WinterCursorTool.Snowball && !_pausedForFullscreen)
+            {
+                _toolbarWindow.Topmost = false;
+                _toolbarWindow.Topmost = true;
+            }
+        }
+        else if (_toolbarWindow is not null)
+        {
+            try { _toolbarWindow.Close(); } catch { }
+            _toolbarWindow = null;
+        }
+
+        // 4. Start 30 FPS render tick & 450 ms background EnumWindows scanner
         if (_frameTimer is null)
         {
             _lastFrameTick = Stopwatch.GetTimestamp();
@@ -169,6 +231,15 @@ public sealed class WinterDesktopService : IDisposable
         }
     }
 
+    private void OnExitSnowballModeRequested(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        if (_settingsService.Current.Winter.CursorTool == WinterCursorTool.Snowball)
+        {
+            SetCursorTool(WinterCursorTool.Mitten);
+        }
+    }
+
     private void OnFrameTick(object? sender, EventArgs e)
     {
         if (_disposed || _engine is null || _overlayWindow is null)
@@ -184,7 +255,8 @@ public sealed class WinterDesktopService : IDisposable
         // Passive cursor read (ZERO hooks, NEVER delays or stutters mouse movement!)
         bool hasCursor = false;
         double cx = 0, cy = 0;
-        if (_activeSettings.CursorSweepEnabled && WinterDesktopNative.GetCursorPos(out var pt))
+        if ((_activeSettings.CursorSweepEnabled || _activeSettings.CursorTool == WinterCursorTool.Snowball) &&
+            WinterDesktopNative.GetCursorPos(out var pt))
         {
             double invScale = _dpiScale > 0.1 ? 1.0 / _dpiScale : 1.0;
             cx = pt.X * invScale;
@@ -212,6 +284,7 @@ public sealed class WinterDesktopService : IDisposable
 
         IntPtr overlayHwnd = _overlayWindow.Hwnd;
         IntPtr wallpaperHwnd = _wallpaperWindow?.Hwnd ?? IntPtr.Zero;
+        IntPtr toolbarHwnd = _toolbarWindow?.Hwnd ?? IntPtr.Zero;
         double scale = _dpiScale;
         double sw = _engine.ScreenWidth;
         double sh = _engine.ScreenHeight;
@@ -224,7 +297,7 @@ public sealed class WinterDesktopService : IDisposable
             {
                 bool fullscreen = pauseFullscreen && TaskbarNative.IsFullscreenAppActive(overlayHwnd);
                 List<DesktopWindowRect>? rects = (!fullscreen && needWindows)
-                    ? WinterDesktopNative.EnumerateVisibleWindowRects(scale, sw, sh, overlayHwnd, wallpaperHwnd)
+                    ? WinterDesktopNative.EnumerateVisibleWindowRects(scale, sw, sh, overlayHwnd, wallpaperHwnd, toolbarHwnd)
                     : null;
 
                 _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
@@ -236,21 +309,34 @@ public sealed class WinterDesktopService : IDisposable
                         _pausedForFullscreen = fullscreen;
                         if (fullscreen)
                         {
+                            // Auto-exit Snowball capture mode if user launches a fullscreen game!
+                            if (_activeSettings.CursorTool == WinterCursorTool.Snowball)
+                            {
+                                _activeSettings.CursorTool = WinterCursorTool.Mitten;
+                                _settingsService.Update(s => s.Winter.CursorTool = WinterCursorTool.Mitten);
+                                _overlayWindow.SetInteractiveSnowballMode(false);
+                                _toolbarWindow?.UpdateActiveTool(WinterCursorTool.Mitten);
+                                SettingsExternallyChanged?.Invoke(this, EventArgs.Empty);
+                            }
+
                             if (_overlayWindow.IsVisible) _overlayWindow.Hide();
                             if (_wallpaperWindow is { IsVisible: true }) _wallpaperWindow.Hide();
+                            if (_toolbarWindow is { IsVisible: true }) _toolbarWindow.Hide();
                         }
                         else
                         {
                             if (!_overlayWindow.IsVisible) _overlayWindow.Show();
                             if (_wallpaperWindow is not null && _activeSettings.WallpaperScene != WinterWallpaperScene.None && !_wallpaperWindow.IsVisible)
                                 _wallpaperWindow.Show();
+                            if (_toolbarWindow is not null && _activeSettings.ShowWinterToolbar && !_toolbarWindow.IsVisible)
+                                _toolbarWindow.Show();
                             _lastFrameTick = Stopwatch.GetTimestamp();
                         }
                     }
 
                     if (!fullscreen)
                     {
-                        _wallpaperWindow?.KeepBehindAppsIfFallback();
+                        _wallpaperWindow?.MaintainLayering();
                         if (rects is not null)
                             _engine.SyncDesktopWindows(rects);
                     }
@@ -281,9 +367,21 @@ public sealed class WinterDesktopService : IDisposable
             _windowScanTimer = null;
         }
 
+        if (_toolbarWindow is not null)
+        {
+            try { _toolbarWindow.Close(); } catch { }
+            _toolbarWindow = null;
+        }
+
         if (_overlayWindow is not null)
         {
-            try { _overlayWindow.Close(); } catch { }
+            try
+            {
+                _overlayWindow.ExitSnowballModeRequested -= OnExitSnowballModeRequested;
+                _overlayWindow.SetInteractiveSnowballMode(false);
+                _overlayWindow.Close();
+            }
+            catch { }
             _overlayWindow = null;
         }
 

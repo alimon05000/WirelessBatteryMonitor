@@ -135,6 +135,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         new("Зимнее крыльцо", WinterWallpaperScene.WinterPorch)
     ];
 
+    public IReadOnlyList<ChoiceItem<WinterCursorTool>> WinterCursorToolChoices { get; } =
+    [
+        new("🧤 Варежка (смахивать снег)", WinterCursorTool.Mitten),
+        new("⛄ Снежки (катать и лепить)", WinterCursorTool.Snowball),
+        new("🧹 Лопата (широкая уборка)", WinterCursorTool.Shovel)
+    ];
+
     public DeviceControlViewModel? DeviceControl { get; set; }
     public AudioCenterViewModel? AudioCenter { get; set; }
     public NotesManagerViewModel? NotesManager { get; set; }
@@ -423,9 +430,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Новое по желанию — «Зима на рабочем столе» (Настройки / меню трея): снег ложится мягкими сугробами на открытые окна и панель задач, смахивается курсором и лепится в снеговиков (0% влияния на мышь, автопауза в играх).\n" +
-        "• Гирлянды на окнах (мерцание / бегущая волна / тёплый свет), 5 снегоуборщиков внизу экрана (Трактор, Ретро-трактор, Снегоход, Пингвин с лопатой или Своя картинка с автоудалением фона) и живые зимние обои («Домик в зимнем лесу» и «Зимнее крыльцо» без изменения обоев Windows).\n" +
-        "• Также в приложении: наушники MCHOSE V9 Turbo+ / V9 Pro / S9 / X9, полная линейка MCHOSE, калибровка стиков любых геймпадов, QR-код по ПКМ и заметки поверх окон.";
+        "• Снежки и снеговики ⛄: включайте инструмент «Снежки» (на мини-панели, в Настройках или трее), катайте растущие снежные шары по сугробам и ставьте их друг на друга — из 3 шаров прямо на окне или панели задач получается снеговик!\n" +
+        "• Варежка и лопата 🧤🧹: мягкая варежка и широкая лопата для смахивания сугробов курсором (без хуков мыши — 0% лагов), кнопка «Убрать всё сразу» со снежной волной и компактная мини-панель инструментов.\n" +
+        "• Исправлены живые зимние обои на Windows 11 24H2 / 25H2 (Домик в зимнем лесу и Зимнее крыльцо теперь надёжно отображаются за иконками рабочего стола, не трогая ваши системные обои).";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -437,7 +444,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Зимнее обновление (включается в Настройках): снег на окнах и панели задач, гирлянды, снеговики, 5 снегоуборщиков со своим фото и живые зимние обои!");
+                "Снежки и снеговики (катай и ставь шары друг на друга), Варежка и Лопата + уборка всего снега сразу и фикс живых обоев для Windows 11 24H2/25H2!");
         }
     }
 
@@ -864,6 +871,37 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged();
             WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    public WinterCursorTool WinterCursorTool
+    {
+        get => _settingsService.Current.Winter.CursorTool;
+        set
+        {
+            if (_settingsService.Current.Winter.CursorTool == value) return;
+            _settingsService.Update(s => s.Winter.CursorTool = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool WinterShowToolbar
+    {
+        get => _settingsService.Current.Winter.ShowWinterToolbar;
+        set
+        {
+            if (_settingsService.Current.Winter.ShowWinterToolbar == value) return;
+            _settingsService.Update(s => s.Winter.ShowWinterToolbar = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void RefreshWinterStateFromSettings()
+    {
+        OnPropertyChanged(nameof(WinterEnabled));
+        OnPropertyChanged(nameof(WinterCursorTool));
+        OnPropertyChanged(nameof(WinterShowToolbar));
     }
 
     public bool WinterEnableGarlands

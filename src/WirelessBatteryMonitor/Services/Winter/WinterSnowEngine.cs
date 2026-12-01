@@ -151,6 +151,27 @@ public sealed class WindowSnowman
     public int ScarfVariant { get; set; }     // 0 = red, 1 = blue, 2 = emerald
 }
 
+public sealed class SnowballEntity
+{
+    public int Id { get; set; }
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Vx { get; set; }
+    public double Vy { get; set; }
+    public double Radius { get; set; } = 7.0;
+    public double RollAngle { get; set; }
+    public bool IsHeld { get; set; }
+    public bool IsRollingOnSnow { get; set; }
+    public long SurfaceKey { get; set; } // 0 = airborne/held, TaskbarSurfaceKey or window HandleKey = resting
+    public double RelativeX { get; set; }
+    public int StackCount { get; set; } = 1; // 1 = single ball, 2 = 2-ball stack waiting for 3rd ball (head) -> snowman!
+    public double SecondRadius { get; set; }
+
+    public double TopY => StackCount >= 2
+        ? Y - Radius - SecondRadius * 1.65
+        : Y - Radius;
+}
+
 public sealed class SnowplowState
 {
     public bool IsActive { get; set; }
@@ -172,8 +193,9 @@ public sealed class WinterSnowEngine
 {
     public const long TaskbarSurfaceKey = -1001L;
     public const int MaxFlakes = 320;
-    public const int MaxBurstParticles = 180;
-    public const int MaxSnowmen = 4;
+    public const int MaxBurstParticles = 240;
+    public const int MaxSnowmen = 8;
+    public const int MaxSnowballs = 16;
 
     private readonly Random _rng;
     private readonly SnowflakeParticle[] _flakes = new SnowflakeParticle[MaxFlakes];
@@ -181,12 +203,15 @@ public sealed class WinterSnowEngine
     private readonly Dictionary<long, SnowdriftSurface> _windowSurfaces = new();
     private readonly List<SnowdriftSurface> _orderedWindowSurfaces = new();
     private readonly List<WindowSnowman> _snowmen = new();
+    private readonly List<SnowballEntity> _snowballs = new();
 
     private int _activeFlakeCount = 180;
     private int _burstCursor;
+    private int _nextSnowballId = 1;
     private double _lastCursorX = double.NaN;
     private double _lastCursorY = double.NaN;
     private double _elapsedTime;
+    private double _clearWaveLastX = -1.0;
 
     public double ScreenWidth { get; private set; }
     public double ScreenHeight { get; private set; }
@@ -200,6 +225,18 @@ public sealed class WinterSnowEngine
     public ReadOnlySpan<SnowBurstParticle> BurstParticles => _bursts;
     public IReadOnlyList<SnowdriftSurface> WindowSurfaces => _orderedWindowSurfaces;
     public IReadOnlyList<WindowSnowman> Snowmen => _snowmen;
+    public IReadOnlyList<SnowballEntity> Snowballs => _snowballs;
+    public SnowballEntity? ActiveHeldSnowball { get; private set; }
+    public SnowballEntity? SnapTargetSnowball { get; private set; }
+
+    // Animated cursor tool visual (Варежка / Лопата) — fades in smoothly ONLY when near snowdrifts!
+    public double CursorVisualX { get; private set; }
+    public double CursorVisualY { get; private set; }
+    public double CursorVisualAngle { get; private set; }
+    public double CursorVisualAlpha { get; private set; }
+
+    // Shimmering full-screen sweep wave ("Убрать всё сразу"): -1 = idle, 0..1 = sweeping left to right
+    public double ClearWaveProgress { get; private set; } = -1.0;
 
     public WinterSnowEngine(double screenWidth, double screenHeight, double taskbarTopY, int? seed = null)
     {
@@ -284,12 +321,20 @@ public sealed class WinterSnowEngine
             _orderedWindowSurfaces.Add(surface);
         }
 
-        // Prune closed/minimized windows and any snowmen attached to them
+        // Prune closed/minimized windows and release any snowmen/snowballs attached to them
         var toRemove = _windowSurfaces.Keys.Where(k => !seen.Contains(k)).ToList();
         foreach (var k in toRemove)
         {
             _windowSurfaces.Remove(k);
             _snowmen.RemoveAll(s => s.SurfaceKey == k);
+            for (int i = 0; i < _snowballs.Count; i++)
+            {
+                if (_snowballs[i].SurfaceKey == k)
+                {
+                    _snowballs[i].SurfaceKey = 0; // Gently fall to lower window or taskbar
+                    _snowballs[i].Vy = 12;
+                }
+            }
         }
     }
 
@@ -339,7 +384,239 @@ public sealed class WinterSnowEngine
         foreach (var s in _windowSurfaces.Values)
             s.Clear();
         _snowmen.Clear();
+        _snowballs.Clear();
+        ActiveHeldSnowball = null;
+        SnapTargetSnowball = null;
         Plow.IsActive = false;
+        ClearWaveProgress = -1.0;
+        _clearWaveLastX = -1.0;
+    }
+
+    /// <summary>
+    /// Sweeps away all snowdrifts, loose snowballs, and snowmen across the whole screen
+    /// in a crisp, joyful left-to-right sparkling wind wave ("Убрать всё сразу").
+    /// </summary>
+    public void ClearAllSnowWithWave()
+    {
+        ActiveHeldSnowball = null;
+        SnapTargetSnowball = null;
+        ClearWaveProgress = 0.0;
+        _clearWaveLastX = -20.0;
+    }
+
+    /// <summary>
+    /// Interactive Snowball mode ("Снежки и снеговики"): press LMB to either pick up an existing
+    /// snowball or start rolling a fresh snowball right on a snowdrift or anywhere on screen!
+    /// </summary>
+    public SnowballEntity BeginSnowballDrag(double x, double y)
+    {
+        // First check if clicking near an existing resting snowball to pick it up & carry
+        for (int i = _snowballs.Count - 1; i >= 0; i--)
+        {
+            var sb = _snowballs[i];
+            if (sb.IsHeld) continue;
+
+            double centerY = sb.StackCount >= 2 ? (sb.Y + sb.TopY) * 0.5 : sb.Y;
+            double hitRadius = Math.Max(sb.Radius, sb.SecondRadius) + 18.0;
+            if (Math.Abs(x - sb.X) <= hitRadius && Math.Abs(y - centerY) <= hitRadius + (sb.StackCount >= 2 ? sb.SecondRadius : 0))
+            {
+                if (sb.StackCount >= 2)
+                {
+                    // Lift the top ball off a 2-ball stack cleanly!
+                    double topR = sb.SecondRadius > 3 ? sb.SecondRadius : 7.5;
+                    sb.StackCount = 1;
+                    sb.SecondRadius = 0;
+
+                    var lifted = new SnowballEntity
+                    {
+                        Id = _nextSnowballId++,
+                        X = x,
+                        Y = y,
+                        Radius = topR,
+                        IsHeld = true,
+                        SurfaceKey = 0
+                    };
+                    AddSnowballCapped(lifted);
+                    ActiveHeldSnowball = lifted;
+                    UpdateSnapTarget(lifted);
+                    SpawnSnowBurst(x, y, count: 6, baseVx: 0, baseVy: -35);
+                    return lifted;
+                }
+
+                sb.IsHeld = true;
+                sb.IsRollingOnSnow = false;
+                sb.SurfaceKey = 0;
+                sb.Vx = 0;
+                sb.Vy = 0;
+                ActiveHeldSnowball = sb;
+                UpdateSnapTarget(sb);
+                SpawnSnowBurst(sb.X, sb.Y, count: 6, baseVx: 0, baseVy: -30);
+                return sb;
+            }
+        }
+
+        // Otherwise start rolling a fresh snowball!
+        var fresh = new SnowballEntity
+        {
+            Id = _nextSnowballId++,
+            X = x,
+            Y = y,
+            Radius = 6.2,
+            IsHeld = true,
+            IsRollingOnSnow = FindNearbySnowSurface(x, y, out _) is not null,
+            SurfaceKey = 0
+        };
+        AddSnowballCapped(fresh);
+        ActiveHeldSnowball = fresh;
+        UpdateSnapTarget(fresh);
+        SpawnSnowBurst(x, y, count: 5, baseVx: 0, baseVy: -25);
+        return fresh;
+    }
+
+    /// <summary>
+    /// Moves the currently held snowball with the mouse: rolling along snowdrifts carves a trail
+    /// and grows the ball smoothly from 6px up to 15.5px; bringing it near another ball shows snap highlight!
+    /// </summary>
+    public void UpdateSnowballDrag(double x, double y, double dx, double dy)
+    {
+        var ball = ActiveHeldSnowball;
+        if (ball is null) return;
+
+        double dist = Math.Sqrt(dx * dx + dy * dy);
+        ball.X = x;
+        ball.Y = y;
+        ball.Vx = Math.Clamp(dx * 22.0, -480, 480);
+        ball.Vy = Math.Clamp(dy * 22.0, -480, 480);
+        ball.RollAngle += dist / Math.Max(4.0, ball.Radius);
+
+        // Rolling near a window or taskbar snowdrift gathers snow & grows the snowball!
+        var surf = FindNearbySnowSurface(x, y, out double snowHeight);
+        if (surf is not null && dist >= 1.2)
+        {
+            ball.IsRollingOnSnow = true;
+            float carved = CarveForSnowball(surf, x, Math.Max(14.0, ball.Radius * 1.4));
+            double growth = (carved > 0.2f ? 0.045 * dist + carved * 0.14 : 0.022 * dist);
+            ball.Radius = Math.Min(15.5, ball.Radius + growth);
+            if (dist > 3.0 && _rng.NextDouble() < 0.55)
+            {
+                SpawnSnowBurst(x, surf.Top - 4, count: 2, baseVx: -dx * 2.2, baseVy: -32);
+            }
+        }
+        else
+        {
+            ball.IsRollingOnSnow = false;
+            // Even rolling across open snowy desktop gently packs snow up to medium size
+            if (dist >= 2.5 && ball.Radius < 12.0 && snowHeight >= 0)
+            {
+                ball.Radius = Math.Min(12.0, ball.Radius + dist * 0.008);
+            }
+        }
+
+        UpdateSnapTarget(ball);
+    }
+
+    /// <summary>
+    /// Drops or tosses the held snowball:
+    /// - If released over another snowball -> stacks cleanly (2 balls -> 3rd ball completes a Snowman!)
+    /// - If released on a window edge or taskbar -> settles right there
+    /// - If flicked in air -> arcs with gravity and lands/stacks naturally!
+    /// </summary>
+    public bool ReleaseSnowballDrag(double x, double y)
+    {
+        var ball = ActiveHeldSnowball;
+        if (ball is null) return false;
+
+        ball.X = x;
+        ball.Y = y;
+        ball.IsHeld = false;
+        ball.IsRollingOnSnow = false;
+
+        UpdateSnapTarget(ball);
+        var snap = SnapTargetSnowball;
+
+        ActiveHeldSnowball = null;
+        SnapTargetSnowball = null;
+
+        if (snap is not null)
+        {
+            return StackSnowballOnto(ball, snap);
+        }
+
+        // Check if placed gently right onto a window edge or taskbar
+        double throwSpeed = Math.Sqrt(ball.Vx * ball.Vx + ball.Vy * ball.Vy);
+        var surf = FindNearbySnowSurface(x, y, out _);
+        if (surf is not null && throwSpeed < 240.0)
+        {
+            AnchorSnowballToSurface(ball, surf, x);
+            ball.Vx *= 0.25;
+            ball.Vy = 0;
+            SpawnSnowBurst(ball.X, surf.Top - 4, count: 5, baseVx: 0, baseVy: -28);
+            return false;
+        }
+
+        // Airborne toss with gravity
+        ball.SurfaceKey = 0;
+        return false;
+    }
+
+    public void CancelSnowballDrag()
+    {
+        if (ActiveHeldSnowball is not null)
+        {
+            ReleaseSnowballDrag(ActiveHeldSnowball.X, ActiveHeldSnowball.Y);
+        }
+        SnapTargetSnowball = null;
+    }
+
+    /// <summary>
+    /// Seeds a showcase with snowballs, a 2-ball snowman stack + magnetic snap hint, and cursor visual for QA.
+    /// </summary>
+    public void SeedSnowballInteractivePreview(WinterCursorTool tool, double cursorX, double cursorY)
+    {
+        CursorVisualX = cursorX;
+        CursorVisualY = cursorY;
+        CursorVisualAlpha = 1.0;
+        CursorVisualAngle = -0.25;
+
+        if (tool == WinterCursorTool.Snowball)
+        {
+            var stackBase = new SnowballEntity
+            {
+                Id = _nextSnowballId++,
+                SurfaceKey = TaskbarSurfaceKey,
+                RelativeX = ScreenWidth * 0.62,
+                X = ScreenWidth * 0.62,
+                Y = TaskbarTopY - 13.5,
+                Radius = 13.5,
+                StackCount = 2,
+                SecondRadius = 10.0
+            };
+            _snowballs.Add(stackBase);
+
+            var looseBall = new SnowballEntity
+            {
+                Id = _nextSnowballId++,
+                SurfaceKey = TaskbarSurfaceKey,
+                RelativeX = ScreenWidth * 0.52,
+                X = ScreenWidth * 0.52,
+                Y = TaskbarTopY - 9.5,
+                Radius = 9.5,
+                StackCount = 1
+            };
+            _snowballs.Add(looseBall);
+
+            var heldHead = new SnowballEntity
+            {
+                Id = _nextSnowballId++,
+                X = stackBase.X + 8,
+                Y = stackBase.TopY - 12,
+                Radius = 7.4,
+                IsHeld = true
+            };
+            _snowballs.Add(heldHead);
+            ActiveHeldSnowball = heldHead;
+            SnapTargetSnowball = stackBase;
+        }
     }
 
     /// <summary>
@@ -454,35 +731,48 @@ public sealed class WinterSnowEngine
             }
         }
 
-        // 2. Passive cursor snow brushing + rolling snowmen (ZERO Win32 hooks!)
-        if (settings.CursorSweepEnabled && cursorValid && !double.IsNaN(_lastCursorX))
-        {
-            double dx = cursorX - _lastCursorX;
-            double dy = cursorY - _lastCursorY;
-            double speed = Math.Sqrt(dx * dx + dy * dy);
-            if (speed >= 3.5 && speed <= 420.0)
-            {
-                ProcessCursorSweep(cursorX, cursorY, dx, dy, speed);
-            }
-        }
-
+        // 2. Passive cursor snow brushing (Варежка / Лопата) & animated tool visual (ZERO Win32 hooks!)
         if (cursorValid)
         {
+            double dx = double.IsNaN(_lastCursorX) ? 0 : cursorX - _lastCursorX;
+            double dy = double.IsNaN(_lastCursorY) ? 0 : cursorY - _lastCursorY;
+            double speed = Math.Sqrt(dx * dx + dy * dy);
+
+            UpdateCursorToolVisual(dt, settings, cursorX, cursorY, dx, dy, speed);
+
+            if (settings.CursorSweepEnabled &&
+                settings.CursorTool != WinterCursorTool.Snowball &&
+                !double.IsNaN(_lastCursorX) &&
+                speed >= 3.5 && speed <= 460.0)
+            {
+                ProcessCursorSweep(cursorX, cursorY, dx, dy, speed, settings.CursorTool);
+            }
+
             _lastCursorX = cursorX;
             _lastCursorY = cursorY;
         }
+        else
+        {
+            CursorVisualAlpha = Math.Max(0.0, CursorVisualAlpha - dt * 5.0);
+        }
 
-        // 3. Animate window snowmen pop-in
+        // 3. Update physical snowballs (gravity, rolling on window edges/taskbar, automatic landing stack!)
+        UpdateSnowballs(dt);
+
+        // 4. Animate window snowmen pop-in
         for (int i = 0; i < _snowmen.Count; i++)
         {
             if (_snowmen[i].SpawnProgress < 1.0)
                 _snowmen[i].SpawnProgress = Math.Min(1.0, _snowmen[i].SpawnProgress + dt * 3.8);
         }
 
-        // 4. Autonomous Snowplow cleaner along bottom taskbar drift
+        // 5. Shimmering full-screen snow clear wave ("Убрать всё сразу")
+        UpdateClearWave(dt);
+
+        // 6. Autonomous Snowplow cleaner along bottom taskbar drift
         UpdateSnowplow(dt, settings);
 
-        // 5. Update flying snow burst & smoke particles
+        // 7. Update flying snow burst & smoke particles
         for (int i = 0; i < _bursts.Length; i++)
         {
             ref var p = ref _bursts[i];
@@ -509,19 +799,406 @@ public sealed class WinterSnowEngine
         }
     }
 
-    private void ProcessCursorSweep(double cx, double cy, double dx, double dy, double speed)
+    private void UpdateCursorToolVisual(double dt, WinterDesktopSettings settings, double cx, double cy, double dx, double dy, double speed)
     {
+        CursorVisualX = cx;
+        CursorVisualY = cy;
+
+        if (speed >= 2.0)
+        {
+            double targetAngle = Math.Clamp(dx * 0.028, -0.58, 0.58);
+            CursorVisualAngle += (targetAngle - CursorVisualAngle) * Math.Min(1.0, dt * 14.0);
+        }
+        else
+        {
+            CursorVisualAngle *= Math.Max(0.0, 1.0 - dt * 6.0);
+        }
+
+        bool showTool = false;
+        if (settings.CursorTool == WinterCursorTool.Snowball)
+        {
+            showTool = true;
+        }
+        else if (settings.CursorSweepEnabled)
+        {
+            // Show Варежка or Лопата smoothly ONLY when near a snowdrift so it never clutters regular work!
+            var near = FindNearbySnowSurface(cx, cy, out double h, verticalMargin: 44.0);
+            showTool = near is not null && (h > 1.0 || settings.CursorTool == WinterCursorTool.Shovel);
+        }
+
+        double targetAlpha = showTool ? 1.0 : 0.0;
+        double rate = showTool ? 10.0 : 5.5;
+        CursorVisualAlpha += (targetAlpha - CursorVisualAlpha) * Math.Min(1.0, dt * rate);
+    }
+
+    private void UpdateClearWave(double dt)
+    {
+        if (ClearWaveProgress < 0) return;
+
+        ClearWaveProgress += dt * 1.75; // Sweeps whole monitor cleanly in ~0.57 seconds
+        double waveX = ClearWaveProgress * (ScreenWidth + 140.0) - 40.0;
+
+        ClearSurfaceRangeWithWave(TaskbarSurface, _clearWaveLastX, waveX);
+        for (int i = 0; i < _orderedWindowSurfaces.Count; i++)
+        {
+            ClearSurfaceRangeWithWave(_orderedWindowSurfaces[i], _clearWaveLastX, waveX);
+        }
+
+        for (int i = _snowmen.Count - 1; i >= 0; i--)
+        {
+            var surf = ResolveSurface(_snowmen[i].SurfaceKey);
+            double sx = surf is not null ? surf.Left + _snowmen[i].RelativeX : 0;
+            if (sx <= waveX)
+            {
+                SpawnSnowBurst(sx, (surf?.Top ?? TaskbarTopY) - 14, count: 14, baseVx: 145, baseVy: -75);
+                _snowmen.RemoveAt(i);
+            }
+        }
+
+        for (int i = _snowballs.Count - 1; i >= 0; i--)
+        {
+            if (_snowballs[i].X <= waveX)
+            {
+                SpawnSnowBurst(_snowballs[i].X, _snowballs[i].Y, count: 10, baseVx: 155, baseVy: -70);
+                _snowballs.RemoveAt(i);
+            }
+        }
+
+        _clearWaveLastX = waveX;
+        if (ClearWaveProgress >= 1.08)
+        {
+            ClearAllSnow();
+        }
+    }
+
+    private void ClearSurfaceRangeWithWave(SnowdriftSurface surf, double fromX, double toX)
+    {
+        if (toX < surf.Left || fromX > surf.Right) return;
+        int b0 = Math.Max(0, surf.WorldXToBin(Math.Max(surf.Left, fromX)));
+        int b1 = Math.Min(surf.BinCount - 1, surf.WorldXToBin(Math.Min(surf.Right, toX)));
+        int puffs = 0;
+        for (int b = b0; b <= b1; b++)
+        {
+            if (surf.Heights[b] > 0.8f)
+            {
+                surf.Heights[b] = 0;
+                if (puffs < 4 && (b % 3 == 0))
+                {
+                    SpawnSnowBurst(surf.BinToWorldX(b), surf.Top - 5, count: 3, baseVx: 150 + _rng.NextDouble() * 60, baseVy: -55 - _rng.NextDouble() * 45);
+                    puffs++;
+                }
+            }
+        }
+    }
+
+    private void UpdateSnowballs(double dt)
+    {
+        for (int i = _snowballs.Count - 1; i >= 0; i--)
+        {
+            var sb = _snowballs[i];
+            if (sb.IsHeld) continue;
+
+            if (sb.SurfaceKey != 0)
+            {
+                var surf = ResolveSurface(sb.SurfaceKey);
+                if (surf is null)
+                {
+                    sb.SurfaceKey = 0;
+                    continue;
+                }
+
+                // Follow moved windows & gently damp horizontal roll
+                if (Math.Abs(sb.Vx) > 2.0)
+                {
+                    sb.RelativeX += sb.Vx * dt;
+                    sb.RollAngle += (sb.Vx * dt) / Math.Max(4.0, sb.Radius);
+                    sb.Vx *= Math.Pow(0.18, dt);
+
+                    // Roll off window edge -> fall gracefully!
+                    if (!surf.IsTaskbar && (sb.RelativeX < 2 || sb.RelativeX > surf.Width - 2))
+                    {
+                        sb.X = surf.Left + sb.RelativeX;
+                        sb.Y = surf.Top - sb.Radius;
+                        sb.SurfaceKey = 0;
+                        continue;
+                    }
+
+                    sb.RelativeX = Math.Clamp(sb.RelativeX, sb.Radius, Math.Max(sb.Radius, surf.Width - sb.Radius));
+                }
+                else
+                {
+                    sb.Vx = 0;
+                }
+
+                sb.X = surf.Left + sb.RelativeX;
+                int bin = surf.WorldXToBin(sb.X);
+                double driftH = bin >= 0 ? Math.Min(surf.Heights[bin], 8.0) : 0;
+                sb.Y = surf.Top - driftH * 0.35 - sb.Radius + 1.5;
+
+                // Snowplow sweeps taskbar snowballs cleanly into snow spray!
+                if (surf.IsTaskbar && Plow.IsActive && Math.Abs(sb.X - (Plow.X + 48.0)) < 18)
+                {
+                    SpawnSnowBurst(sb.X, sb.Y, count: 14, baseVx: 95, baseVy: -80);
+                    _snowballs.RemoveAt(i);
+                }
+                continue;
+            }
+
+            // Airborne physics with smooth winter gravity
+            double prevY = sb.Y;
+            sb.Vy += 640.0 * dt;
+            sb.X += sb.Vx * dt;
+            sb.Y += sb.Vy * dt;
+            sb.RollAngle += (sb.Vx * dt) / Math.Max(4.0, sb.Radius);
+
+            // Bounce softly off screen side edges
+            if (sb.X < sb.Radius)
+            {
+                sb.X = sb.Radius;
+                sb.Vx = Math.Abs(sb.Vx) * 0.45;
+            }
+            else if (sb.X > ScreenWidth - sb.Radius)
+            {
+                sb.X = ScreenWidth - sb.Radius;
+                sb.Vx = -Math.Abs(sb.Vx) * 0.45;
+            }
+
+            // Check if falling directly onto another resting snowball -> automatic stacking!
+            if (sb.Vy > 0)
+            {
+                SnowballEntity? landTarget = null;
+                for (int j = 0; j < _snowballs.Count; j++)
+                {
+                    if (j == i) continue;
+                    var other = _snowballs[j];
+                    if (other.IsHeld || other.SurfaceKey == 0) continue;
+
+                    double topY = other.TopY;
+                    if (Math.Abs(sb.X - other.X) <= other.Radius + sb.Radius * 0.85 &&
+                        prevY + sb.Radius <= topY + 12 &&
+                        sb.Y + sb.Radius >= topY - 4)
+                    {
+                        landTarget = other;
+                        break;
+                    }
+                }
+
+                if (landTarget is not null)
+                {
+                    StackSnowballOnto(sb, landTarget);
+                    continue;
+                }
+            }
+
+            // Check landing on visible window top edges
+            bool landed = false;
+            if (sb.Vy > 0)
+            {
+                for (int w = 0; w < _orderedWindowSurfaces.Count; w++)
+                {
+                    var surf = _orderedWindowSurfaces[w];
+                    if (sb.X < surf.Left + 4 || sb.X > surf.Right - 4) continue;
+                    int bin = surf.WorldXToBin(sb.X);
+                    if (bin < 0 || surf.Occluded[bin]) continue;
+
+                    if (prevY + sb.Radius <= surf.Top + 6 && sb.Y + sb.Radius >= surf.Top - 2)
+                    {
+                        if (sb.Vy > 360)
+                        {
+                            // High-speed snowball splats joyfully into a big snow burst + deposits snow!
+                            SpawnSnowBurst(sb.X, surf.Top - 6, count: 16, baseVx: sb.Vx * 0.35, baseVy: -85);
+                            surf.DepositAt(sb.X, 4.5f);
+                            _snowballs.RemoveAt(i);
+                        }
+                        else
+                        {
+                            AnchorSnowballToSurface(sb, surf, sb.X);
+                            sb.Vx *= 0.45;
+                            sb.Vy = 0;
+                            SpawnSnowBurst(sb.X, surf.Top - 4, count: 6, baseVx: sb.Vx * 0.2, baseVy: -35);
+                        }
+                        landed = true;
+                        break;
+                    }
+                }
+            }
+
+            // Check landing on taskbar
+            if (!landed && sb.Y + sb.Radius >= TaskbarTopY)
+            {
+                if (sb.Vy > 410)
+                {
+                    SpawnSnowBurst(sb.X, TaskbarTopY - 8, count: 16, baseVx: sb.Vx * 0.35, baseVy: -85);
+                    TaskbarSurface.DepositAt(sb.X, 5.0f);
+                    _snowballs.RemoveAt(i);
+                }
+                else
+                {
+                    AnchorSnowballToSurface(sb, TaskbarSurface, sb.X);
+                    sb.Vx *= 0.45;
+                    sb.Vy = 0;
+                    SpawnSnowBurst(sb.X, TaskbarTopY - 4, count: 6, baseVx: sb.Vx * 0.2, baseVy: -35);
+                }
+            }
+        }
+    }
+
+    private bool StackSnowballOnto(SnowballEntity dropped, SnowballEntity target)
+    {
+        var surf = ResolveSurface(target.SurfaceKey) ?? TaskbarSurface;
+        double wx = surf.Left + target.RelativeX;
+
+        if (target.StackCount == 1)
+        {
+            // Order sizes naturally: bigger ball on bottom, smaller ball on top!
+            double rBottom = Math.Max(target.Radius, dropped.Radius);
+            double rMid = Math.Min(target.Radius, dropped.Radius);
+            if (rMid > rBottom * 0.92) rMid = Math.Max(6.5, rBottom * 0.78);
+
+            target.Radius = rBottom;
+            target.SecondRadius = rMid;
+            target.StackCount = 2;
+            _snowballs.Remove(dropped);
+
+            SpawnSnowBurst(wx, target.TopY, count: 12, baseVx: 0, baseVy: -55);
+            return false;
+        }
+
+        // 3rd ball placed onto a 2-ball stack -> POOF! Transforms into a complete Snowman!
+        double scale = Math.Clamp(target.Radius / 10.5, 0.85, 1.38);
+        _snowballs.Remove(dropped);
+        _snowballs.Remove(target);
+
+        if (_snowmen.Count >= MaxSnowmen)
+            _snowmen.RemoveAt(0);
+
+        for (int dx = -16; dx <= 16; dx += 6)
+            surf.DepositAt(wx + dx, 4.5f);
+
+        _snowmen.Add(new WindowSnowman
+        {
+            SurfaceKey = surf.HandleKey,
+            RelativeX = Math.Clamp(target.RelativeX, 24, Math.Max(26, surf.Width - 24)),
+            Scale = scale,
+            SpawnProgress = 0.08,
+            ScarfVariant = _rng.Next(3)
+        });
+
+        SpawnSnowBurst(wx, surf.Top - 22 * scale, count: 28, baseVx: 0, baseVy: -85);
+        return true;
+    }
+
+    private void UpdateSnapTarget(SnowballEntity held)
+    {
+        SnowballEntity? best = null;
+        double bestDist = double.MaxValue;
+
+        for (int i = 0; i < _snowballs.Count; i++)
+        {
+            var other = _snowballs[i];
+            if (ReferenceEquals(other, held) || other.IsHeld || other.SurfaceKey == 0)
+                continue;
+
+            double dx = held.X - other.X;
+            double dy = held.Y - (other.TopY - held.Radius * 0.7);
+            double dist = Math.Sqrt(dx * dx + dy * dy);
+            double snapRange = other.Radius + held.Radius + 28.0;
+
+            if (dist <= snapRange && dist < bestDist)
+            {
+                bestDist = dist;
+                best = other;
+            }
+        }
+
+        SnapTargetSnowball = best;
+    }
+
+    private SnowdriftSurface? FindNearbySnowSurface(double x, double y, out double heightAtX, double verticalMargin = 30.0)
+    {
+        heightAtX = 0;
+
+        for (int w = 0; w < _orderedWindowSurfaces.Count; w++)
+        {
+            var surf = _orderedWindowSurfaces[w];
+            if (x < surf.Left - 14 || x > surf.Right + 14) continue;
+            if (y < surf.Top - surf.MaxHeightPx - verticalMargin || y > surf.Top + verticalMargin * 0.75) continue;
+
+            int bin = surf.WorldXToBin(Math.Clamp(x, surf.Left, surf.Right));
+            if (bin >= 0 && !surf.Occluded[bin])
+            {
+                heightAtX = surf.Heights[bin];
+                return surf;
+            }
+        }
+
+        if (y >= TaskbarTopY - TaskbarSurface.MaxHeightPx - verticalMargin && y <= TaskbarTopY + verticalMargin)
+        {
+            int tb = TaskbarSurface.WorldXToBin(Math.Clamp(x, 0, ScreenWidth));
+            heightAtX = tb >= 0 ? TaskbarSurface.Heights[tb] : 0;
+            return TaskbarSurface;
+        }
+
+        return null;
+    }
+
+    private static float CarveForSnowball(SnowdriftSurface surf, double x, double radiusPx)
+    {
+        int centerBin = surf.WorldXToBin(Math.Clamp(x, surf.Left, surf.Right));
+        if (centerBin < 0) return 0;
+
+        int bins = Math.Max(2, (int)(radiusPx / SnowdriftSurface.BinWidthPx));
+        float carved = 0;
+        for (int o = -bins; o <= bins; o++)
+        {
+            int idx = centerBin + o;
+            if (idx < 0 || idx >= surf.BinCount || surf.Occluded[idx]) continue;
+            float h = surf.Heights[idx];
+            if (h <= 0.4f) continue;
+            float take = Math.Min(h, 1.4f * (1f - Math.Abs(o) / (float)(bins + 1)));
+            surf.Heights[idx] = Math.Max(0, h - take);
+            carved += take;
+        }
+        return carved;
+    }
+
+    private static void AnchorSnowballToSurface(SnowballEntity ball, SnowdriftSurface surf, double worldX)
+    {
+        ball.SurfaceKey = surf.HandleKey;
+        ball.RelativeX = Math.Clamp(worldX - surf.Left, ball.Radius, Math.Max(ball.Radius, surf.Width - ball.Radius));
+        ball.X = surf.Left + ball.RelativeX;
+        int bin = surf.WorldXToBin(ball.X);
+        double driftH = bin >= 0 ? Math.Min(surf.Heights[bin], 8.0) : 0;
+        ball.Y = surf.Top - driftH * 0.35 - ball.Radius + 1.5;
+    }
+
+    private void AddSnowballCapped(SnowballEntity ball)
+    {
+        if (_snowballs.Count >= MaxSnowballs)
+        {
+            int idx = _snowballs.FindIndex(s => !s.IsHeld);
+            if (idx >= 0) _snowballs.RemoveAt(idx);
+        }
+        _snowballs.Add(ball);
+    }
+
+    private void ProcessCursorSweep(double cx, double cy, double dx, double dy, double speed, WinterCursorTool tool)
+    {
+        bool isShovel = tool == WinterCursorTool.Shovel;
+
         // Sweep taskbar drift
-        SweepSurface(TaskbarSurface, cx, cy, dx, dy, speed);
+        SweepSurface(TaskbarSurface, cx, cy, dx, dy, speed, isShovel);
 
         // Sweep window drifts
         for (int w = 0; w < _orderedWindowSurfaces.Count; w++)
         {
-            SweepSurface(_orderedWindowSurfaces[w], cx, cy, dx, dy, speed);
+            SweepSurface(_orderedWindowSurfaces[w], cx, cy, dx, dy, speed, isShovel);
         }
 
-        // Fast swipe directly across a snowman scatters it back into joyful snow puffs!
-        if (speed > 34.0)
+        // Fast swipe (or any shovel sweep!) scatters snowmen & nudges loose snowballs
+        double scatterSpeed = isShovel ? 12.0 : 34.0;
+        double hitPad = isShovel ? 36.0 : 18.0;
+        if (speed > scatterSpeed)
         {
             for (int i = _snowmen.Count - 1; i >= 0; i--)
             {
@@ -531,20 +1208,35 @@ public sealed class WinterSnowEngine
 
                 double sx = surf.Left + sm.RelativeX;
                 double sy = surf.Top - 16 * sm.Scale;
-                if (Math.Abs(cx - sx) <= 18 && Math.Abs(cy - sy) <= 22)
+                if (Math.Abs(cx - sx) <= hitPad && Math.Abs(cy - sy) <= 28)
                 {
                     SpawnSnowBurst(sx, sy, count: 16, baseVx: dx * 3.2, baseVy: -75);
                     _snowmen.RemoveAt(i);
                 }
             }
+
+            if (isShovel)
+            {
+                for (int i = _snowballs.Count - 1; i >= 0; i--)
+                {
+                    var sb = _snowballs[i];
+                    if (sb.IsHeld) continue;
+                    if (Math.Abs(cx - sb.X) <= hitPad && Math.Abs(cy - sb.Y) <= 28)
+                    {
+                        SpawnSnowBurst(sb.X, sb.Y, count: 12, baseVx: dx * 3.8, baseVy: -85);
+                        _snowballs.RemoveAt(i);
+                    }
+                }
+            }
         }
     }
 
-    private void SweepSurface(SnowdriftSurface surf, double cx, double cy, double dx, double dy, double speed)
+    private void SweepSurface(SnowdriftSurface surf, double cx, double cy, double dx, double dy, double speed, bool isShovel)
     {
-        if (cx < surf.Left - 24 || cx > surf.Right + 24)
+        double marginX = isShovel ? 46 : 24;
+        if (cx < surf.Left - marginX || cx > surf.Right + marginX)
             return;
-        if (cy < surf.Top - surf.MaxHeightPx - 22 || cy > surf.Top + 18)
+        if (cy < surf.Top - surf.MaxHeightPx - 26 || cy > surf.Top + 22)
             return;
 
         int centerBin = surf.WorldXToBin(Math.Clamp(cx, surf.Left, surf.Right));
@@ -552,7 +1244,9 @@ public sealed class WinterSnowEngine
             return;
 
         float carvedTotal = 0f;
-        int radiusBins = 4;
+        int radiusBins = isShovel ? 12 : 4; // Shovel scoops a massive 72px swath in one pass!
+        float powerMul = isShovel ? 2.1f : 1.0f;
+
         for (int offset = -radiusBins; offset <= radiusBins; offset++)
         {
             int idx = centerBin + offset;
@@ -562,33 +1256,52 @@ public sealed class WinterSnowEngine
             float h = surf.Heights[idx];
             if (h <= 0.4f) continue;
 
-            float falloff = 1.0f - (Math.Abs(offset) / (float)(radiusBins + 1));
-            float remove = Math.Min(h, (float)(speed * 0.14 * falloff) + 1.2f * falloff);
+            float falloff = isShovel
+                ? Math.Clamp(1.18f - (Math.Abs(offset) / (float)(radiusBins + 1)) * 0.75f, 0.25f, 1.0f)
+                : 1.0f - (Math.Abs(offset) / (float)(radiusBins + 1));
+
+            float remove = Math.Min(h, (float)(speed * 0.15 * powerMul * falloff) + 1.4f * powerMul * falloff);
             surf.Heights[idx] = Math.Max(0f, h - remove);
             carvedTotal += remove;
         }
 
         if (carvedTotal > 0.6f)
         {
-            int count = Math.Clamp((int)(carvedTotal * 0.9), 2, 10);
-            SpawnSnowBurst(cx, surf.Top - 6, count, baseVx: Math.Clamp(dx * 3.5, -180, 180), baseVy: Math.Clamp(dy * 1.5 - 55, -160, -20));
+            int count = Math.Clamp((int)(carvedTotal * (isShovel ? 1.15 : 0.9)), 2, isShovel ? 18 : 10);
+            SpawnSnowBurst(cx, surf.Top - 6, count,
+                baseVx: Math.Clamp(dx * (isShovel ? 4.6 : 3.5), -240, 240),
+                baseVy: Math.Clamp(dy * 1.5 - (isShovel ? 85 : 55), -190, -24));
 
-            // Gentle rolling sweeps build a surprise mini-snowman on window edges!
-            if (!surf.IsTaskbar && speed < 26.0 && surf.Width >= 180 && _snowmen.Count < MaxSnowmen &&
-                !_snowmen.Any(m => m.SurfaceKey == surf.HandleKey))
+            // In Mitten mode, gentle sweeps along deep window snow roll a real physical snowball!
+            if (!isShovel && speed < 26.0 && surf.Width >= 180)
             {
                 surf.RolledSnowScore += carvedTotal;
-                if (surf.RolledSnowScore >= 46.0)
+                if (surf.RolledSnowScore >= 44.0)
                 {
                     surf.RolledSnowScore = 0;
-                    _snowmen.Add(new WindowSnowman
+                    double spawnX = Math.Clamp(cx, surf.Left + 26, surf.Right - 26);
+
+                    // If another ball is right next to it, stack onto it automatically!
+                    var nearby = _snowballs.FirstOrDefault(s =>
+                        !s.IsHeld && s.SurfaceKey == surf.HandleKey && Math.Abs(s.X - spawnX) <= 32);
+
+                    var rolled = new SnowballEntity
                     {
-                        SurfaceKey = surf.HandleKey,
-                        RelativeX = Math.Clamp(cx - surf.Left, 32, surf.Width - 32),
-                        Scale = 0.92,
-                        SpawnProgress = 0.05,
-                        ScarfVariant = _rng.Next(3)
-                    });
+                        Id = _nextSnowballId++,
+                        Radius = 8.2 + _rng.NextDouble() * 3.0,
+                        Vx = Math.Clamp(dx * 3.0, -55, 55)
+                    };
+                    AnchorSnowballToSurface(rolled, surf, spawnX);
+                    AddSnowballCapped(rolled);
+
+                    if (nearby is not null)
+                    {
+                        StackSnowballOnto(rolled, nearby);
+                    }
+                    else
+                    {
+                        SpawnSnowBurst(rolled.X, rolled.Y, count: 8, baseVx: 0, baseVy: -42);
+                    }
                 }
             }
         }

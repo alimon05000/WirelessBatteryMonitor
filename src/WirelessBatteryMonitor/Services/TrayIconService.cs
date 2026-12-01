@@ -19,6 +19,10 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _audioWidgetItem;
     private readonly ToolStripMenuItem _networkSpeedItem;
     private readonly ToolStripMenuItem _winterModeItem;
+    private readonly ToolStripMenuItem _winterToolsMenu;
+    private readonly ToolStripMenuItem _winterMittenItem;
+    private readonly ToolStripMenuItem _winterSnowballItem;
+    private readonly ToolStripMenuItem _winterShovelItem;
     private readonly ToolStripMenuItem _profilesMenuItem;
     private Icon? _currentDynamicIcon;
     private string _lastTooltip = string.Empty;
@@ -36,6 +40,9 @@ public sealed class TrayIconService : IDisposable
     public event EventHandler<bool>? ToggleAudioWidgetRequested;
     public event EventHandler<bool>? ToggleNetworkSpeedRequested;
     public event EventHandler<bool>? ToggleWinterModeRequested;
+    public event EventHandler<WinterCursorTool>? WinterToolSelected;
+    public event EventHandler? ClearAllSnowRequested;
+    public event EventHandler? TriggerSnowplowRequested;
     public event EventHandler<string>? ProfileSelected;
     public event EventHandler? ExitRequested;
 
@@ -91,6 +98,32 @@ public sealed class TrayIconService : IDisposable
         };
         _winterModeItem.Click += (_, _) => ToggleWinterModeRequested?.Invoke(this, _winterModeItem.Checked);
 
+        _winterToolsMenu = new ToolStripMenuItem("Зимние инструменты 🧤")
+        {
+            Visible = winterModeEnabled
+        };
+        _winterMittenItem = new ToolStripMenuItem("🧤 Варежка (смахивать снег)") { Checked = true };
+        _winterMittenItem.Click += (_, _) => WinterToolSelected?.Invoke(this, WinterCursorTool.Mitten);
+
+        _winterSnowballItem = new ToolStripMenuItem("⛄ Снежки (катать и лепить снеговика)");
+        _winterSnowballItem.Click += (_, _) => WinterToolSelected?.Invoke(this, WinterCursorTool.Snowball);
+
+        _winterShovelItem = new ToolStripMenuItem("🧹 Лопата (быстрая уборка сугробов)");
+        _winterShovelItem.Click += (_, _) => WinterToolSelected?.Invoke(this, WinterCursorTool.Shovel);
+
+        var clearSnowItem = new ToolStripMenuItem("✨ Убрать весь снег сразу");
+        clearSnowItem.Click += (_, _) => ClearAllSnowRequested?.Invoke(this, EventArgs.Empty);
+
+        var plowItem = new ToolStripMenuItem("🚜 Вызвать снегоуборщик");
+        plowItem.Click += (_, _) => TriggerSnowplowRequested?.Invoke(this, EventArgs.Empty);
+
+        _winterToolsMenu.DropDownItems.Add(_winterMittenItem);
+        _winterToolsMenu.DropDownItems.Add(_winterSnowballItem);
+        _winterToolsMenu.DropDownItems.Add(_winterShovelItem);
+        _winterToolsMenu.DropDownItems.Add(new ToolStripSeparator());
+        _winterToolsMenu.DropDownItems.Add(clearSnowItem);
+        _winterToolsMenu.DropDownItems.Add(plowItem);
+
         _profilesMenuItem = new ToolStripMenuItem("Профиль");
 
         var refreshItem = new ToolStripMenuItem("Обновить устройства");
@@ -112,6 +145,7 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(_audioWidgetItem);
         menu.Items.Add(_networkSpeedItem);
         menu.Items.Add(_winterModeItem);
+        menu.Items.Add(_winterToolsMenu);
         menu.Items.Add(refreshItem);
         menu.Items.Add(settingsItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -166,6 +200,16 @@ public sealed class TrayIconService : IDisposable
             _lastIconKey = iconKey;
             UpdateDynamicIcon(lowestPct, connected.Count, anyCharging, isTaskbarDark);
         }
+    }
+
+    public void SetWinterState(bool enabled, WinterCursorTool tool)
+    {
+        if (_disposed) return;
+        _winterModeItem.Checked = enabled;
+        _winterToolsMenu.Visible = enabled;
+        _winterMittenItem.Checked = tool == WinterCursorTool.Mitten;
+        _winterSnowballItem.Checked = tool == WinterCursorTool.Snowball;
+        _winterShovelItem.Checked = tool == WinterCursorTool.Shovel;
     }
 
     public void SetWinterModeChecked(bool enabled)

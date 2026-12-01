@@ -30,11 +30,19 @@ public enum WinterWallpaperScene
     WinterPorch = 2
 }
 
+public enum WinterCursorTool
+{
+    Mitten = 0,
+    Snowball = 1,
+    Shovel = 2
+}
+
 /// <summary>
 /// Optional Winter Desktop experience ("Зима на рабочем столе"):
-/// falling snow accumulating on real windows &amp; taskbar, passive cursor snow brushing,
-/// window snowmen, festive window garlands, 5 snowplow cleaners (including custom photo with auto BG removal),
-/// and non-destructive live winter wallpaper scenes. Disabled by default; zero overhead when off.
+/// falling snow accumulating on real windows &amp; taskbar, Mitten/Shovel cursor sweeping,
+/// rollable stackable snowballs -> snowmen, festive window garlands, 5 snowplow cleaners
+/// (including custom photo with auto BG removal), and non-destructive live winter wallpaper scenes.
+/// Disabled by default; zero overhead when off.
 /// </summary>
 public sealed class WinterDesktopSettings
 {
@@ -42,6 +50,8 @@ public sealed class WinterDesktopSettings
     public SnowIntensity Intensity { get; set; } = SnowIntensity.Medium;
     public bool AccumulateOnWindows { get; set; } = true;
     public bool CursorSweepEnabled { get; set; } = true;
+    public WinterCursorTool CursorTool { get; set; } = WinterCursorTool.Mitten;
+    public bool ShowWinterToolbar { get; set; } = true;
     public bool EnableGarlands { get; set; } = true;
     public GarlandMode GarlandStyle { get; set; } = GarlandMode.Twinkle;
     public bool EnableSnowplow { get; set; } = true;

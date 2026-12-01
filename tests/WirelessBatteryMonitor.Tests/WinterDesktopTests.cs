@@ -173,4 +173,80 @@ public sealed class WinterDesktopTests
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public void WinterSnowEngine_RollingSnowballsAndStackingThreeBallsBuildsSnowman()
+    {
+        var engine = new WinterSnowEngine(1280, 720, 680, seed: 12);
+        for (int x = 100; x <= 700; x += 6)
+            engine.TaskbarSurface.DepositAt(x, 20f);
+
+        // 1. Roll first big snowball along taskbar snowdrift and drop at X=320
+        var b1 = engine.BeginSnowballDrag(220, 672);
+        double initialR = b1.Radius;
+        for (int step = 0; step < 10; step++)
+            engine.UpdateSnowballDrag(220 + (step + 1) * 10, 672, 10, 0);
+        Assert.True(b1.Radius > initialR + 3.0, $"Snowball should grow while rolling on snow ({initialR} -> {b1.Radius})");
+        bool built1 = engine.ReleaseSnowballDrag(320, 672);
+        Assert.False(built1);
+        Assert.Single(engine.Snowballs);
+        Assert.Equal(1, engine.Snowballs[0].StackCount);
+
+        // 2. Roll second snowball and place it right on top of the first -> becomes a 2-ball stack!
+        var b2 = engine.BeginSnowballDrag(480, 672);
+        for (int step = 0; step < 6; step++)
+            engine.UpdateSnowballDrag(480 - (step + 1) * 10, 672, -10, 0);
+        engine.UpdateSnowballDrag(320, b1.TopY - 8, 0, -4);
+        Assert.NotNull(engine.SnapTargetSnowball);
+        bool built2 = engine.ReleaseSnowballDrag(320, b1.TopY - 8);
+        Assert.False(built2);
+        Assert.Single(engine.Snowballs);
+        Assert.Equal(2, engine.Snowballs[0].StackCount);
+
+        // 3. Roll third snowball (head) and stack onto the 2-ball stack -> POOF! Complete Snowman!
+        var b3 = engine.BeginSnowballDrag(520, 672);
+        engine.UpdateSnowballDrag(320, engine.Snowballs[0].TopY - 6, 0, -4);
+        Assert.NotNull(engine.SnapTargetSnowball);
+        bool builtSnowman = engine.ReleaseSnowballDrag(320, engine.Snowballs[0].TopY - 6);
+
+        Assert.True(builtSnowman);
+        Assert.Empty(engine.Snowballs);
+        Assert.Single(engine.Snowmen);
+    }
+
+    [Fact]
+    public void WinterSnowEngine_ShovelClearsWiderSwathAndClearWaveWipesAllSnow()
+    {
+        var engineMitten = new WinterSnowEngine(1000, 600, 560, seed: 5);
+        var engineShovel = new WinterSnowEngine(1000, 600, 560, seed: 5);
+        for (int x = 100; x <= 600; x += 6)
+        {
+            engineMitten.TaskbarSurface.DepositAt(x, 20f);
+            engineShovel.TaskbarSurface.DepositAt(x, 20f);
+        }
+
+        var mittenCfg = new WinterDesktopSettings { Enabled = true, CursorSweepEnabled = true, CursorTool = WinterCursorTool.Mitten, EnableSnowplow = false };
+        var shovelCfg = new WinterDesktopSettings { Enabled = true, CursorSweepEnabled = true, CursorTool = WinterCursorTool.Shovel, EnableSnowplow = false };
+
+        engineMitten.Step(0.033, mittenCfg, 300, 555, true);
+        engineMitten.Step(0.033, mittenCfg, 340, 555, true);
+
+        engineShovel.Step(0.033, shovelCfg, 300, 555, true);
+        engineShovel.Step(0.033, shovelCfg, 340, 555, true);
+
+        // Shovel must clear significantly more snow than Mitten in a single sweep!
+        Assert.True(engineShovel.TaskbarSurface.GetAverageHeight() < engineMitten.TaskbarSurface.GetAverageHeight());
+
+        // Trigger "Убрать всё сразу" wave and advance ~0.8s -> all snowdrifts, snowballs, and snowmen are gone!
+        engineShovel.SpawnSnowmanOnBestSurface();
+        engineShovel.ClearAllSnowWithWave();
+        var waveCfg = new WinterDesktopSettings { Enabled = true, AccumulateOnWindows = false, EnableSnowplow = false };
+        for (int i = 0; i < 30; i++)
+            engineShovel.Step(0.033, waveCfg, 0, 0, false);
+
+        Assert.Equal(0.0, engineShovel.TaskbarSurface.GetAverageHeight());
+        Assert.Empty(engineShovel.Snowmen);
+        Assert.Empty(engineShovel.Snowballs);
+        Assert.True(engineShovel.ClearWaveProgress < 0);
+    }
 }
