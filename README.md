@@ -42,7 +42,7 @@
 
 ## Установка
 
-1. Запустите готовый установщик **`dist\WirelessBatteryMonitor-Setup-1.6.0.exe`**.
+1. Запустите готовый установщик **`dist\WirelessBatteryMonitor-Setup-1.6.1.exe`**.
 2. Следуйте инструкциям мастера установки (можно выбрать создание ярлыка на рабочем столе и автозапуск вместе с Windows).
 3. Удаление выполняется стандартным способом через **Параметры Windows → Приложения → Установленные приложения** (или Панель управления).
 
@@ -56,4 +56,4 @@
 .\build.ps1
 ```
 
-Готовые файлы (`WirelessBatteryMonitor.exe` и `WirelessBatteryMonitor-Setup-1.6.0.exe`) будут собраны в папке `dist\`.
+Готовые файлы (`WirelessBatteryMonitor.exe` и `WirelessBatteryMonitor-Setup-1.6.1.exe`) будут собраны в папке `dist\`.

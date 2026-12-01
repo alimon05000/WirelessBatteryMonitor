@@ -63,6 +63,7 @@ public partial class MainWindow : Window
                 or DeviceNotificationNative.DBT_DEVICEREMOVECOMPLETE
                 or DeviceNotificationNative.DBT_DEVNODES_CHANGED)
             {
+                HidNative.InvalidateDeviceCache();
                 _monitorService.TriggerImmediateRefresh(debounceMs: 450);
             }
         }

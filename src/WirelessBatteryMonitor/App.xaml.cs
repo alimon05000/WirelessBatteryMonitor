@@ -171,6 +171,8 @@ public partial class App : System.Windows.Application
         _globalHotkeyService.ToggleAllNotesHotkeyPressed += (_, _) => _floatingNotesManager.ToggleAllDesktopNotesVisibility();
 
         _rightClickQrService.IsPointInsideQrPill = (x, y) => _qrContextPillWindow?.ContainsScreenPoint(x, y) ?? false;
+        _qrContextPillWindow.IsVisibleChanged += (_, _) =>
+            _rightClickQrService.NotifyPillVisibilityChanged(_qrContextPillWindow.IsVisible);
         _rightClickQrService.ShowRightClickQrPillRequested += (_, args) =>
             _qrContextPillWindow.ShowNearCursor(args.ScreenX, args.ScreenY, args.PreCapturedText);
         _rightClickQrService.DismissRightClickQrPillRequested += (_, _) => _qrContextPillWindow.HidePill();
@@ -316,8 +318,9 @@ public partial class App : System.Windows.Application
             await monitor.RefreshNowAsync();
 
             var devices = monitor.CurrentDevices;
-            var vendorHids = Native.HidNative.EnumerateHidDevices()
-                .Where(h => h.VendorId != 0 && h.UsagePage >= 0xFF00)
+            var allHids = Native.HidNative.EnumerateHidDevices();
+            var vendorHids = allHids
+                .Where(h => h.VendorId != 0 && (h.UsagePage >= 0xFF00 || (h.UsagePage == 0x01 && h.Usage is 0x04 or 0x05)))
                 .Select(h => new
                 {
                     vid = $"0x{h.VendorId:X4}",

@@ -481,15 +481,34 @@ public static class RadioDongleParsers
 
     public static ParsedBattery Parse8BitDoInputReport(ReadOnlySpan<byte> resp)
     {
-        // Standard 8BitDo wireless state packet (Report ID 0x01): byte 11 = battery 0..100 (per SDL_hidapi_8bitdo)
-        if (resp.Length < 12 || resp[0] != 0x01)
+        if (resp.Length < 12)
             return default;
 
-        byte pct = resp[11];
-        if (pct == 0 || pct > 100)
-            return default;
+        // 1. SDL_hidapi_8bitdo enhanced state packet (Report ID 0x04 USB/2.4G, 0x01 BT, or 0x03):
+        //    byte[14]: bit 7 = charging, bits 0..6 = battery percent (1..100; 100 = full).
+        if (resp.Length >= 15 && resp[0] is 0x04 or 0x01 or 0x03)
+        {
+            byte raw = resp[14];
+            bool charging = (raw & 0x80) != 0;
+            int pct = raw & 0x7F;
+            if (pct >= 1 && pct <= 100)
+            {
+                var st = pct == 100
+                    ? BatteryStatus.Full
+                    : (charging ? BatteryStatus.Charging : BatteryStatus.Discharging);
+                return new ParsedBattery(pct, st, true);
+            }
+        }
 
-        return new ParsedBattery(pct, BatteryStatus.Discharging, true);
+        // 2. Legacy 12-byte 8BitDo Report ID 0x01: byte[11] = battery 1..100
+        if (resp[0] == 0x01)
+        {
+            byte pct = resp[11];
+            if (pct >= 1 && pct <= 100)
+                return new ParsedBattery(pct, BatteryStatus.Discharging, true);
+        }
+
+        return default;
     }
 
     // === ASUS ROG / TUF WIRELESS PROTOCOL (VID 0x0B05 — Harpe Ace, Keris, Gladius, Chakram, Azoth, Omni) ===
@@ -617,8 +636,11 @@ public static class RadioDongleParsers
         (vid == HyperXHpVid && pid is 0x05B7 or 0x0696 or 0x098D or 0x0995 or 0x0B92);
 
     public static bool IsKnown8BitDoWirelessPid(ushort vid, ushort pid) => vid == EightBitDoVid && pid is
+        0x202F or
+        0x3016 or 0x3017 or 0x3018 or 0x3019 or 0x301A or 0x301B or 0x301C or 0x301D or 0x301E or 0x301F or 0x3020 or 0x3026 or
         0x3106 or 0x3107 or 0x3109 or 0x310A or 0x310B or
-        0x6006 or 0x6007 or 0x6009 or 0x6011 or 0x6012 or 0x6013 or 0x6106 or 0x6109;
+        0x6000 or 0x6001 or 0x6003 or 0x6006 or 0x6007 or 0x6009 or 0x6011 or 0x6012 or 0x6013 or
+        0x6100 or 0x6101 or 0x6106 or 0x6109;
 
     public static bool IsKnownMchoseWirelessPid(ushort vid, ushort pid) =>
         vid is MchoseRealtekVid or MchoseKeyboardVid ||

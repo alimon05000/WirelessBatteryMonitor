@@ -19,6 +19,10 @@ public partial class TaskbarStripWindow : Window
     private IntPtr _winEventHook;
     private TaskbarNative.WinEventDelegate? _winEventDelegate;
     private bool _isClosing;
+    private bool _cachedAutoHide;
+    private long _lastAutoHideCheckMs;
+    private double _lastLeft = double.NaN;
+    private double _lastTop = double.NaN;
 
     public event EventHandler? StripClicked;
     public event EventHandler? AudioPillClicked;
@@ -35,14 +39,14 @@ public partial class TaskbarStripWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
 
-        _viewModel.TaskbarLayoutChanged += (_, _) => Dispatcher.BeginInvoke(UpdatePositionAndVisibility);
-        SizeChanged += (_, _) => UpdatePositionAndVisibility();
+        _viewModel.TaskbarLayoutChanged += (_, _) => Dispatcher.BeginInvoke(() => UpdatePositionAndVisibility(forceTopmost: true));
+        SizeChanged += (_, _) => UpdatePositionAndVisibility(forceTopmost: true);
 
         _positionTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(600)
+            Interval = TimeSpan.FromMilliseconds(2000)
         };
-        _positionTimer.Tick += (_, _) => UpdatePositionAndVisibility();
+        _positionTimer.Tick += (_, _) => UpdatePositionAndVisibility(forceTopmost: false);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -63,7 +67,7 @@ public partial class TaskbarStripWindow : Window
             TaskbarNative.WINEVENT_OUTOFCONTEXT);
 
         _positionTimer.Start();
-        UpdatePositionAndVisibility();
+        UpdatePositionAndVisibility(forceTopmost: true);
     }
 
     private void OnForegroundChanged(
@@ -76,10 +80,10 @@ public partial class TaskbarStripWindow : Window
         uint dwmsEventTime)
     {
         if (_isClosing) return;
-        Dispatcher.BeginInvoke(UpdatePositionAndVisibility);
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => UpdatePositionAndVisibility(forceTopmost: true));
     }
 
-    public void UpdatePositionAndVisibility()
+    public void UpdatePositionAndVisibility(bool forceTopmost = true)
     {
         if (_isClosing) return;
 
@@ -106,23 +110,34 @@ public partial class TaskbarStripWindow : Window
         if (!TaskbarNative.GetWindowRect(taskbarHwnd, out var tbRect) || tbRect.Width <= 0 || tbRect.Height <= 0)
             return;
 
-        // Check if taskbar is currently hidden off-screen (auto-hide mode)
-        IntPtr monitor = TaskbarNative.MonitorFromWindow(taskbarHwnd, TaskbarNative.MONITOR_DEFAULTTONEAREST);
-        var mi = new TaskbarNative.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<TaskbarNative.MONITORINFO>() };
-        if (TaskbarNative.GetMonitorInfo(monitor, ref mi) && TaskbarNative.IsTaskbarAutoHide())
+        // Cache SHAppBarMessage auto-hide check for 10s to avoid frequent cross-process RPC to explorer.exe
+        long nowMs = Environment.TickCount64;
+        if (nowMs - _lastAutoHideCheckMs > 10_000)
         {
-            // When auto-hide bottom taskbar is collapsed, only ~2px remain visible on screen
-            int visibleHeight = Math.Min(tbRect.Bottom, mi.rcMonitor.Bottom) - Math.Max(tbRect.Top, mi.rcMonitor.Top);
-            if (visibleHeight < 20)
+            _cachedAutoHide = TaskbarNative.IsTaskbarAutoHide();
+            _lastAutoHideCheckMs = nowMs;
+        }
+
+        if (_cachedAutoHide)
+        {
+            IntPtr monitor = TaskbarNative.MonitorFromWindow(taskbarHwnd, TaskbarNative.MONITOR_DEFAULTTONEAREST);
+            var mi = new TaskbarNative.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<TaskbarNative.MONITORINFO>() };
+            if (TaskbarNative.GetMonitorInfo(monitor, ref mi))
             {
-                if (IsVisible) Hide();
-                return;
+                int visibleHeight = Math.Min(tbRect.Bottom, mi.rcMonitor.Bottom) - Math.Max(tbRect.Top, mi.rcMonitor.Top);
+                if (visibleHeight < 20)
+                {
+                    if (IsVisible) Hide();
+                    return;
+                }
             }
         }
 
+        bool becameVisible = false;
         if (!IsVisible)
         {
             Show();
+            becameVisible = true;
         }
 
         // Convert physical taskbar pixels to WPF DIPs for current monitor DPI
@@ -162,11 +177,22 @@ public partial class TaskbarStripWindow : Window
         // Clamp safely inside taskbar bounds
         desiredLeft = Math.Clamp(desiredLeft, tbLeft + 8, Math.Max(tbLeft + 8, tbRight - width - 8));
 
-        if (Math.Abs(Left - desiredLeft) > 0.5) Left = desiredLeft;
-        if (Math.Abs(Top - desiredTop) > 0.5) Top = desiredTop;
+        bool moved = false;
+        if (Math.Abs(Left - desiredLeft) > 0.5 || double.IsNaN(_lastLeft))
+        {
+            Left = desiredLeft;
+            _lastLeft = desiredLeft;
+            moved = true;
+        }
+        if (Math.Abs(Top - desiredTop) > 0.5 || double.IsNaN(_lastTop))
+        {
+            Top = desiredTop;
+            _lastTop = desiredTop;
+            moved = true;
+        }
 
-        // Gently keep above Shell_TrayWnd without stealing focus
-        if (_hwnd != IntPtr.Zero)
+        // Only call SetWindowPos when Z-order/visibility/geometry actually needs refreshing (avoids DWM churn!)
+        if (_hwnd != IntPtr.Zero && (forceTopmost || becameVisible || moved))
         {
             TaskbarNative.SetWindowPos(
                 _hwnd,

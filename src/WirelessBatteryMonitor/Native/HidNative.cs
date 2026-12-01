@@ -314,6 +314,46 @@ internal static class HidNative
         return paths;
     }
 
+    private static readonly object _hidCacheLock = new();
+    private static List<HidDeviceInfo>? _cachedHidDevices;
+    private static long _hidCacheTicksMs;
+
+    /// <summary>
+    /// Invalidates the shared HID device enumeration cache (called on WM_DEVICECHANGE, sleep resume, or manual refresh).
+    /// </summary>
+    public static void InvalidateDeviceCache()
+    {
+        lock (_hidCacheLock)
+        {
+            _cachedHidDevices = null;
+            _hidCacheTicksMs = 0;
+        }
+    }
+
+    /// <summary>
+    /// Returns a shared cached snapshot of HID devices to avoid repeatedly sending synchronous USB
+    /// GET_DESCRIPTOR string control transfers to high-polling gaming mice/keyboards on every background poll!
+    /// </summary>
+    public static List<HidDeviceInfo> GetCachedHidDevices(int maxAgeSeconds = 120)
+    {
+        long now = Environment.TickCount64;
+        lock (_hidCacheLock)
+        {
+            if (_cachedHidDevices is not null && (now - _hidCacheTicksMs) < maxAgeSeconds * 1000L)
+            {
+                return _cachedHidDevices;
+            }
+        }
+
+        var fresh = EnumerateHidDevices();
+        lock (_hidCacheLock)
+        {
+            _cachedHidDevices = fresh;
+            _hidCacheTicksMs = Environment.TickCount64;
+            return fresh;
+        }
+    }
+
     public static List<HidDeviceInfo> EnumerateHidDevices()
     {
         var list = new List<HidDeviceInfo>();

@@ -19,6 +19,7 @@ namespace WirelessBatteryMonitor.Services.Providers;
 internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 {
     private readonly Dictionary<string, CachedRadioReading> _idleCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _lastProbeAttemptMs = new(StringComparer.OrdinalIgnoreCase);
 
     public string Name => "2.4 GHz Radio Dongles";
 
@@ -28,7 +29,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
     private async Task<IReadOnlyList<DeviceReading>> PollInternalAsync(CancellationToken ct)
     {
         var results = new List<DeviceReading>();
-        var hidDevices = await Task.Run(HidNative.EnumerateHidDevices, ct);
+        var hidDevices = await Task.Run(() => HidNative.GetCachedHidDevices(), ct);
 
         // Group HID collections by physical USB ContainerId (or VID:PID:Serial)
         var groups = hidDevices
@@ -63,6 +64,24 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             ParsedBattery battery = default;
             string providerLabel = "Радиоканал 2.4 ГГц";
 
+            // Rate-limit active RF feature/output queries to 25s per dongle (prevents 1K-8K gaming mouse micro-stutter
+            // and stops sleeping docks from being probed every few seconds!)
+            long nowMs = Environment.TickCount64;
+            bool recentlyProbed = _lastProbeAttemptMs.TryGetValue(fallbackId, out long lastProbe) &&
+                                  (nowMs - lastProbe) < 25_000;
+
+            if (recentlyProbed)
+            {
+                if (_idleCache.TryGetValue(fallbackId, out var freshCached) &&
+                    freshCached.LastSeenUtc > DateTimeOffset.UtcNow.AddMinutes(-10))
+                {
+                    battery = freshCached.Battery;
+                    providerLabel = freshCached.ProviderLabel;
+                }
+            }
+            else
+            {
+                _lastProbeAttemptMs[fallbackId] = nowMs;
             // === Step 1: Brand-specific verified read-only HID protocols ===
             if (primary.VendorId == RadioDongleParsers.RazerVid)
             {
@@ -129,6 +148,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             {
                 battery = cached.Battery;
                 providerLabel = cached.ProviderLabel;
+            }
             }
 
             results.Add(new DeviceReading
@@ -291,10 +311,11 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 
     private static async Task<ParsedBattery> TryRead8BitDoBatteryAsync(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
     {
-        // 1. Vendor config channel (UsagePage 0xFF7A / 0xFFA0 / >= 0xFF00)
+        // 1. Vendor config channel (UsagePage 0xFF7A / 0xFFA0 / >= 0xFF00, or any bidirectional >= 19-byte endpoint)
         var vendorIfaces = interfaces
-            .Where(x => x.UsagePage >= 0xFF00 && x.OutputReportLength >= 8 && x.InputReportLength >= 19)
+            .Where(x => x.OutputReportLength >= 8 && x.InputReportLength >= 19)
             .OrderByDescending(x => x.UsagePage is 0xFF7A or 0xFFA0)
+            .ThenByDescending(x => x.UsagePage >= 0xFF00)
             .Take(3);
 
         foreach (var iface in vendorIfaces)
@@ -317,9 +338,12 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             }
         }
 
-        // 2. Standard 8BitDo wireless state input report (Report ID 0x01, byte 11)
+        // 2. SDL_hidapi_8bitdo wireless state input reports:
+        //    - Enhanced Report ID 0x04 / 0x01 / 0x03 (>= 15 bytes, byte[14]: bit 7 = charging, bits 0..6 = %)
+        //    - Legacy Report ID 0x01 (>= 12 bytes, byte[11] = %)
         var gamepadIfaces = interfaces
             .Where(x => x.UsagePage == 0x01 && x.Usage is 0x04 or 0x05 && x.InputReportLength >= 12)
+            .OrderByDescending(x => x.InputReportLength >= 34)
             .Take(2);
 
         foreach (var iface in gamepadIfaces)
@@ -338,22 +362,36 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
     {
         try
         {
-            // Try non-blocking HidD_GetInputReport first
+            // Try non-blocking HidD_GetInputReport for BOTH Enhanced 0x04 and Standard 0x01 first
             using (var h = HidNative.CreateFile(iface.DevicePath, 0, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero))
             {
                 if (!h.IsInvalid)
                 {
-                    var buf = new byte[iface.InputReportLength];
-                    buf[0] = 0x01;
-                    if (HidNative.HidD_GetInputReport(h, buf, (uint)buf.Length))
+                    // On Ultimate 2/3 & Pro 2/3, reading Feature Report 0x06 or 0x30 wakes SDL enhanced telemetry (read-only!)
+                    if (iface.FeatureReportLength >= 14)
                     {
-                        var parsed = RadioDongleParsers.Parse8BitDoInputReport(buf);
-                        if (parsed.IsValid) return parsed;
+                        foreach (byte featId in new byte[] { 0x06, 0x30 })
+                        {
+                            var featBuf = new byte[iface.FeatureReportLength];
+                            featBuf[0] = featId;
+                            HidNative.HidD_GetFeature(h, featBuf, (uint)featBuf.Length);
+                        }
+                    }
+
+                    foreach (byte repId in new byte[] { 0x04, 0x01, 0x03 })
+                    {
+                        var buf = new byte[iface.InputReportLength];
+                        buf[0] = repId;
+                        if (HidNative.HidD_GetInputReport(h, buf, (uint)buf.Length))
+                        {
+                            var parsed = RadioDongleParsers.Parse8BitDoInputReport(buf);
+                            if (parsed.IsValid) return parsed;
+                        }
                     }
                 }
             }
 
-            // Brief overlapped passive read (140ms) to catch active wireless input report without blocking
+            // Brief overlapped passive read (140ms) to catch active wireless input report (0x04 / 0x01 / 0x03) without blocking
             using var rh = HidNative.CreateFile(iface.DevicePath, HidNative.GENERIC_READ, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE, IntPtr.Zero, HidNative.OPEN_EXISTING, HidNative.FILE_FLAG_OVERLAPPED, IntPtr.Zero);
             if (rh.IsInvalid) return default;
 
@@ -362,9 +400,16 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             cts.CancelAfter(140);
 
             var buf2 = new byte[iface.InputReportLength];
-            int n = await rStream.ReadAsync(buf2, 0, buf2.Length, cts.Token);
-            if (n >= 12)
-                return RadioDongleParsers.Parse8BitDoInputReport(buf2.AsSpan(0, n));
+            for (int attempt = 0; attempt < 3 && !cts.IsCancellationRequested; attempt++)
+            {
+                int n = await rStream.ReadAsync(buf2, 0, buf2.Length, cts.Token);
+                if (n >= 12)
+                {
+                    var parsed = RadioDongleParsers.Parse8BitDoInputReport(buf2.AsSpan(0, n));
+                    if (parsed.IsValid)
+                        return parsed;
+                }
+            }
         }
         catch
         {

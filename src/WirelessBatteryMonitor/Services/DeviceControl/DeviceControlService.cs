@@ -18,8 +18,10 @@ public sealed class DeviceControlService : IDisposable
     private readonly InputRemapService _remapService;
     private readonly LampArrayRgbBackend _lampBackend = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private readonly Dictionary<string, DeviceControlCapabilities> _probedCapsCache = new(StringComparer.OrdinalIgnoreCase);
 
     private List<ConfigurableDevice> _devices = new();
+    private string _lastWirelessTopologySignature = string.Empty;
     private bool _disposed;
 
     public event EventHandler<IReadOnlyList<ConfigurableDevice>>? ConfigurableDevicesChanged;
@@ -66,7 +68,7 @@ public sealed class DeviceControlService : IDisposable
         try
         {
             var wirelessList = _monitorService.CurrentDevices;
-            var hidDevices = await Task.Run(HidNative.EnumerateHidDevices, ct);
+            var hidDevices = await Task.Run(() => HidNative.GetCachedHidDevices(), ct);
             var lampDevices = await LampArrayRgbBackend.DiscoverAsync(ct);
 
             var result = new List<ConfigurableDevice>();
@@ -400,15 +402,64 @@ public sealed class DeviceControlService : IDisposable
         }
     }
 
-    private static async Task ProbeLiveHardwareCapabilitiesAsync(ConfigurableDevice cd, CancellationToken ct)
+    private async Task ProbeLiveHardwareCapabilitiesAsync(ConfigurableDevice cd, CancellationToken ct)
     {
         if (!cd.IsConnected)
             return;
 
         if (!string.IsNullOrWhiteSpace(cd.HidPath) && cd.LogitechDeviceIndex.HasValue)
         {
+            string cacheKey = $"{cd.Id}|{cd.HidPath}";
+            if (_probedCapsCache.TryGetValue(cacheKey, out var cached))
+            {
+                CopyProbedLogitechCapabilities(cached, cd.Capabilities);
+                return;
+            }
+
             await LogitechHidppControlBackend.ProbeCapabilitiesAsync(cd, cd.HidPath, cd.LogitechDeviceIndex.Value, ct);
+            if (cd.Capabilities.SupportsHardwareDpi || cd.Capabilities.SupportsHardwarePollingRate || cd.Capabilities.SupportsHardwareRgb)
+            {
+                _probedCapsCache[cacheKey] = SnapshotLogitechCapabilities(cd.Capabilities);
+            }
         }
+    }
+
+    private static DeviceControlCapabilities SnapshotLogitechCapabilities(DeviceControlCapabilities src) => new()
+    {
+        SupportsHardwareDpi = src.SupportsHardwareDpi,
+        MinDpi = src.MinDpi,
+        MaxDpi = src.MaxDpi,
+        DpiStep = src.DpiStep,
+        DiscreteDpiValues = new List<int>(src.DiscreteDpiValues),
+        CurrentHardwareDpi = src.CurrentHardwareDpi,
+        SupportsHardwarePollingRate = src.SupportsHardwarePollingRate,
+        SupportedPollingRatesHz = new List<int>(src.SupportedPollingRatesHz),
+        CurrentPollingRateHz = src.CurrentPollingRateHz,
+        SupportsHardwareRgb = src.SupportsHardwareRgb,
+        SupportsRgbEffects = src.SupportsRgbEffects,
+        RgbBackendLabel = src.RgbBackendLabel,
+        HardwareBackendName = src.HardwareBackendName
+    };
+
+    private static void CopyProbedLogitechCapabilities(DeviceControlCapabilities src, DeviceControlCapabilities dst)
+    {
+        dst.SupportsHardwareDpi = src.SupportsHardwareDpi;
+        dst.MinDpi = src.MinDpi;
+        dst.MaxDpi = src.MaxDpi;
+        dst.DpiStep = src.DpiStep;
+        dst.DiscreteDpiValues = new List<int>(src.DiscreteDpiValues);
+        dst.CurrentHardwareDpi = src.CurrentHardwareDpi;
+        dst.SupportsHardwarePollingRate = src.SupportsHardwarePollingRate;
+        dst.SupportedPollingRatesHz = new List<int>(src.SupportedPollingRatesHz);
+        dst.CurrentPollingRateHz = src.CurrentPollingRateHz;
+        if (src.SupportsHardwareRgb)
+        {
+            dst.SupportsHardwareRgb = true;
+            dst.SupportsRgbEffects = src.SupportsRgbEffects;
+            dst.RgbBackendLabel = src.RgbBackendLabel;
+        }
+        if (!string.IsNullOrEmpty(src.HardwareBackendName))
+            dst.HardwareBackendName = src.HardwareBackendName;
     }
 
     // === Profile CRUD & Instant Switching ===
@@ -715,6 +766,16 @@ public sealed class DeviceControlService : IDisposable
 
     private void OnWirelessDevicesUpdated(object? sender, IReadOnlyList<WirelessDevice> devices)
     {
+        // Only rebuild configurable devices & probe hardware when the set of connected devices actually changes —
+        // NEVER hammer USB/Logitech mice or rebuild DeviceControl UI on routine battery percentage updates!
+        string sig = string.Join("|", devices
+            .OrderBy(d => d.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(d => $"{d.Id}:{(d.IsConnected ? 1 : 0)}"));
+
+        if (string.Equals(sig, _lastWirelessTopologySignature, StringComparison.Ordinal))
+            return;
+
+        _lastWirelessTopologySignature = sig;
         _ = RefreshConfigurableDevicesAsync();
     }
 

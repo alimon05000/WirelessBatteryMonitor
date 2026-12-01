@@ -120,4 +120,13 @@ public class QrAndNotesToolsTests
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public void RightClickQrService_RawInputStructsMatchWin32Layout()
+    {
+        int expectedHeader = IntPtr.Size == 8 ? 24 : 16;
+        Assert.Equal(expectedHeader, System.Runtime.InteropServices.Marshal.SizeOf<RightClickQrService.RAWINPUTHEADER>());
+        Assert.Equal(24, System.Runtime.InteropServices.Marshal.SizeOf<RightClickQrService.RAWMOUSE>());
+        Assert.Equal(expectedHeader + 24, System.Runtime.InteropServices.Marshal.SizeOf<RightClickQrService.RAWINPUT_MOUSE>());
+    }
 }

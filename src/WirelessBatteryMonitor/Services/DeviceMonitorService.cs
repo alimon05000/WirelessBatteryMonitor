@@ -303,6 +303,7 @@ public sealed class DeviceMonitorService : IDisposable
             _isSuspended = false;
             LogService.Info("System resumed from sleep; re-initializing Bluetooth radio monitor and refreshing devices.");
             _bluetoothRadio = null; // Force re-bind after sleep
+            Native.HidNative.InvalidateDeviceCache();
             _ = Task.Run(async () =>
             {
                 try

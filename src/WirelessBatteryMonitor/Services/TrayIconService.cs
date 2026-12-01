@@ -20,6 +20,8 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _networkSpeedItem;
     private readonly ToolStripMenuItem _profilesMenuItem;
     private Icon? _currentDynamicIcon;
+    private string _lastTooltip = string.Empty;
+    private (int? LowestPct, int ConnectedCount, bool AnyCharging, bool IsDark)? _lastIconKey;
     private bool _disposed;
 
     public event EventHandler? LeftClick;
@@ -136,14 +138,24 @@ public sealed class TrayIconService : IDisposable
         var connected = devices.Where(d => d.IsConnected).ToList();
         var withBattery = connected.Where(d => d.BatteryPercent.HasValue).ToList();
 
-        // Build concise hover tooltip (Windows NotifyIcon.Text limit is 127 chars)
-        _notifyIcon.Text = BuildTooltipText(connected);
+        // Build concise hover tooltip (only send Shell_NotifyIcon IPC when text actually changed!)
+        string tooltip = BuildTooltipText(connected);
+        if (!string.Equals(tooltip, _lastTooltip, StringComparison.Ordinal))
+        {
+            _lastTooltip = tooltip;
+            _notifyIcon.Text = tooltip;
+        }
 
-        // Render crisp icon showing lowest battery percentage (most actionable indicator)
+        // Render crisp icon only when state actually changed (avoids GDI churn & explorer.exe IPC!)
         int? lowestPct = withBattery.Count > 0 ? withBattery.Min(d => d.BatteryPercent!.Value) : null;
         bool anyCharging = withBattery.Any(d => d.IsCharging);
+        var iconKey = (lowestPct, connected.Count, anyCharging, isTaskbarDark);
 
-        UpdateDynamicIcon(lowestPct, connected.Count, anyCharging, isTaskbarDark);
+        if (_lastIconKey != iconKey)
+        {
+            _lastIconKey = iconKey;
+            UpdateDynamicIcon(lowestPct, connected.Count, anyCharging, isTaskbarDark);
+        }
     }
 
     public void UpdateProfilesMenu(IReadOnlyList<UserProfile> profiles, string? activeProfileId)

@@ -385,9 +385,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Калибровка стиков любых геймпадов в разделе «Управление» — работает по беспроводному подключению (Bluetooth / 2.4 ГГц) и по USB для PlayStation, Xbox, 8BitDo, Switch и любых HID/XInput контроллеров.\n" +
-        "• Живые радары обоих стиков и триггеров (60 Гц), тест дрифта и округлости 360°, пошаговая калибровка центра и радиуса с записью в системные параметры Windows и настройкой мёртвых зон.\n" +
-        "• Для PlayStation DualShock 4 / DualSense по USB также доступна аппаратная калибровка в ОЗУ и запись во Flash-память контроллера + тест вибрации для Xbox и PlayStation.";
+        "• Срочная оптимизация плавности мыши (1000–8000 Гц): блокирующий хук WH_MOUSE_LL полностью заменён на неблокирующий Win32 Raw Input в отдельном потоке — курсор больше никогда не подвисает и не дёргается.\n" +
+        "• Аудиоцентр переведён на фоновый поток, добавлено кэширование HID-шины и бережный опрос 2.4 ГГц / Logitech-донглов + оптимизирована панель в Taskbar (~0% нагрузки в фоне).\n" +
+        "• Расширена поддержка 8BitDo Ultimate (SDL-отчёты 0x04 / 0x01 / 0x30) + сохранена калибровка стиков любых геймпадов (PS, Xbox, 8BitDo) по Bluetooth, 2.4 ГГц и USB.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -399,7 +399,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Калибровка стиков любых геймпадов (PS, Xbox, 8BitDo и др.) по Bluetooth, 2.4 ГГц и USB: живые радары, тест дрифта и округлости 360°, мёртвые зоны и аппаратная калибровка Sony.");
+                "Исправлены подвисания и рывки мыши (Raw Input вместо WH_MOUSE_LL, фоновый аудиоцентр, кэш HID и Taskbar) + улучшена поддержка 8BitDo Ultimate.");
         }
     }
 

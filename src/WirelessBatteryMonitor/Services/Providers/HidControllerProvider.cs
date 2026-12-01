@@ -19,7 +19,7 @@ internal sealed class HidControllerProvider : IDeviceProvider
     private static List<DeviceReading> PollSync(CancellationToken cancellationToken)
     {
         var results = new List<DeviceReading>();
-        var hidDevices = HidNative.EnumerateHidDevices();
+        var hidDevices = HidNative.GetCachedHidDevices();
 
         foreach (var dev in hidDevices)
         {

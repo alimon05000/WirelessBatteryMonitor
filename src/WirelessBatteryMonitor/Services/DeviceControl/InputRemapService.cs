@@ -137,34 +137,39 @@ public sealed class InputRemapService : IDisposable
     {
         if (nCode >= 0)
         {
-            var data = Marshal.PtrToStructure<InputControlNative.MSLLHOOKSTRUCT>(lParam);
-            if (data.dwExtraInfo != InputControlNative.InjectedMagic &&
-                (data.flags & InputControlNative.LLMHF_INJECTED) == 0)
+            // Fast-path skip WM_MOUSEMOVE / LButton / RButton / Wheel BEFORE any struct marshaling!
+            int msg = wParam.ToInt32();
+            if (msg is InputControlNative.WM_MBUTTONDOWN or InputControlNative.WM_MBUTTONUP
+                or InputControlNative.WM_XBUTTONDOWN or InputControlNative.WM_XBUTTONUP)
             {
-                int msg = wParam.ToInt32();
-                MouseRemapSource? source = null;
-                bool isDown = false;
-                bool isUp = false;
+                var data = Marshal.PtrToStructure<InputControlNative.MSLLHOOKSTRUCT>(lParam);
+                if (data.dwExtraInfo != InputControlNative.InjectedMagic &&
+                    (data.flags & InputControlNative.LLMHF_INJECTED) == 0)
+                {
+                    MouseRemapSource? source = null;
+                    bool isDown = false;
+                    bool isUp = false;
 
-                if (msg is InputControlNative.WM_MBUTTONDOWN or InputControlNative.WM_MBUTTONUP)
-                {
-                    source = MouseRemapSource.MiddleButton;
-                    isDown = msg == InputControlNative.WM_MBUTTONDOWN;
-                    isUp = msg == InputControlNative.WM_MBUTTONUP;
-                }
-                else if (msg is InputControlNative.WM_XBUTTONDOWN or InputControlNative.WM_XBUTTONUP)
-                {
-                    int xButton = (int)((data.mouseData >> 16) & 0xFFFF);
-                    if (xButton == 1) source = MouseRemapSource.XButton1;
-                    else if (xButton == 2) source = MouseRemapSource.XButton2;
-                    isDown = msg == InputControlNative.WM_XBUTTONDOWN;
-                    isUp = msg == InputControlNative.WM_XBUTTONUP;
-                }
+                    if (msg is InputControlNative.WM_MBUTTONDOWN or InputControlNative.WM_MBUTTONUP)
+                    {
+                        source = MouseRemapSource.MiddleButton;
+                        isDown = msg == InputControlNative.WM_MBUTTONDOWN;
+                        isUp = msg == InputControlNative.WM_MBUTTONUP;
+                    }
+                    else
+                    {
+                        int xButton = (int)((data.mouseData >> 16) & 0xFFFF);
+                        if (xButton == 1) source = MouseRemapSource.XButton1;
+                        else if (xButton == 2) source = MouseRemapSource.XButton2;
+                        isDown = msg == InputControlNative.WM_XBUTTONDOWN;
+                        isUp = msg == InputControlNative.WM_XBUTTONUP;
+                    }
 
-                if (source.HasValue && _activeMouseMap.TryGetValue(source.Value, out var rule))
-                {
-                    ExecuteRemapAction(rule.ActionKind, rule.TargetVirtualKey, isDown, isUp);
-                    return new IntPtr(1); // Swallow original mouse button
+                    if (source.HasValue && _activeMouseMap.TryGetValue(source.Value, out var rule))
+                    {
+                        ExecuteRemapAction(rule.ActionKind, rule.TargetVirtualKey, isDown, isUp);
+                        return new IntPtr(1); // Swallow original mouse button
+                    }
                 }
             }
         }

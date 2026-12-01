@@ -27,7 +27,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
     private async Task<IReadOnlyList<DeviceReading>> PollInternalAsync(CancellationToken cancellationToken)
     {
         var results = new List<DeviceReading>();
-        var hidDevices = await Task.Run(HidNative.EnumerateHidDevices, cancellationToken);
+        var hidDevices = await Task.Run(() => HidNative.GetCachedHidDevices(), cancellationToken);
 
         // Pick the 20-byte Long HID++ 2.0 interface (UsagePage 0xFF00 / 0xFF43 / 0xFFA0) per physical receiver/headset/device
         var candidates = hidDevices
@@ -109,25 +109,93 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
 
         // For 1-to-1 LIGHTSPEED or multi-device Unifying/Bolt receivers, probe slots 1..6; direct devices use 0xFF.
         byte[] indicesToProbe = isReceiver ? [1, 2, 3, 4, 5, 6] : [0xFF, 1];
+        bool isSingleSlot = isReceiver && IsSingleDeviceLightspeedPid(iface.ProductId);
 
         foreach (byte devIdx in indicesToProbe)
         {
             if (cancellationToken.IsCancellationRequested)
                 break;
 
+            string slotId = $"logitech:{receiverKey}:slot{devIdx}";
+
+            // Fast-path: if we already queried this mouse/keyboard recently (< 25s ago), return cached reading
+            // with ZERO RF packets sent to the wireless receiver (prevents gaming mouse micro-stutter!).
+            if (_slotCache.TryGetValue(slotId, out var freshCache) &&
+                freshCache.LastBatteryPercent.HasValue &&
+                (DateTimeOffset.UtcNow - freshCache.LastSeenUtc).TotalSeconds < 25.0)
+            {
+                results.Add(new DeviceReading
+                {
+                    ProviderName = "Logitech HID++ 2.0",
+                    FallbackId = slotId,
+                    ContainerId = iface.ContainerId,
+                    VendorId = iface.VendorId,
+                    ProductId = iface.ProductId,
+                    Name = freshCache.Name,
+                    NamePriority = 95,
+                    DeviceType = freshCache.Type,
+                    ConnectionType = ConnectionType.Radio24Ghz,
+                    BatteryPercent = freshCache.LastBatteryPercent,
+                    BatteryStatus = freshCache.LastBatteryStatus,
+                    BatteryConfidence = 95,
+                    IsConnected = true,
+                    IsMultiSlotReceiverChild = isReceiver
+                });
+
+                if (devIdx == 0xFF || isSingleSlot)
+                    break;
+                continue;
+            }
+
+            // Ultra-light 1-packet battery refresh when we already cached device Name, Type, and Battery Feature Index!
+            if (_slotCache.TryGetValue(slotId, out var known) && known.BatteryFeatureIdx.HasValue)
+            {
+                var fastBatt = await QueryBatteryFastAsync(readStream, writeStream, devIdx, known.BatteryFeatureIdx.Value, known.BatteryKind, cancellationToken);
+                if (fastBatt.IsValid)
+                {
+                    _slotCache[slotId] = known with
+                    {
+                        LastBatteryPercent = fastBatt.Percent,
+                        LastBatteryStatus = fastBatt.Status,
+                        LastSeenUtc = DateTimeOffset.UtcNow
+                    };
+
+                    results.Add(new DeviceReading
+                    {
+                        ProviderName = "Logitech HID++ 2.0",
+                        FallbackId = slotId,
+                        ContainerId = iface.ContainerId,
+                        VendorId = iface.VendorId,
+                        ProductId = iface.ProductId,
+                        Name = known.Name,
+                        NamePriority = 95,
+                        DeviceType = known.Type,
+                        ConnectionType = ConnectionType.Radio24Ghz,
+                        BatteryPercent = fastBatt.Percent,
+                        BatteryStatus = fastBatt.Status,
+                        BatteryConfidence = 95,
+                        IsConnected = true,
+                        IsMultiSlotReceiverChild = isReceiver
+                    });
+
+                    if (devIdx == 0xFF || isSingleSlot)
+                        break;
+                    continue;
+                }
+            }
+
             var ping = await SendHidpp2RequestAsync(readStream, writeStream, devIdx, featureIdx: 0x00, funcId: 0x01, args: [0x00, 0x00, 0xAA], timeoutMs: 220, cancellationToken);
             if (!ping.Success)
             {
                 // Error 0x09 = invalid device index; or if slot 2 times out on a single-slot LIGHTSPEED dongle, stop probing empty slots
-                if (devIdx >= 2 && (ping.Hidpp1ErrorCode == 0x09 || IsSingleDeviceLightspeedPid(iface.ProductId)))
+                if (devIdx >= 2 && (ping.Hidpp1ErrorCode == 0x09 || isSingleSlot))
                     break;
 
                 // If slot was previously seen in this session:
                 // - On brief RF idle sleep (error 0x08) within 15 minutes while receiver is still plugged in,
                 //   preserve the last valid battery reading so the taskbar pill doesn't flicker while watching video.
                 // - Otherwise honestly report it as disconnected with unknown battery.
-                string staleKey = $"logitech:{receiverKey}:slot{devIdx}";
-                if (_slotCache.TryGetValue(staleKey, out var cached))
+                if (_slotCache.TryGetValue(slotId, out var cached))
                 {
                     bool briefIdleSleep = ping.Hidpp1ErrorCode == 0x08 &&
                                           cached.LastSeenUtc > DateTimeOffset.UtcNow.AddMinutes(-15);
@@ -135,7 +203,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
                     results.Add(new DeviceReading
                     {
                         ProviderName = "Logitech HID++ 2.0",
-                        FallbackId = staleKey,
+                        FallbackId = slotId,
                         ContainerId = iface.ContainerId,
                         VendorId = iface.VendorId,
                         ProductId = iface.ProductId,
@@ -154,16 +222,28 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
                 continue;
             }
 
-            string slotId = $"logitech:{receiverKey}:slot{devIdx}";
-            var (devName, devType) = await ReadDeviceNameAndTypeAsync(readStream, writeStream, devIdx, iface.ProductName, cancellationToken);
-            ParsedBattery battery = await QueryBatteryAsync(readStream, writeStream, devIdx, cancellationToken);
+            string devName;
+            DeviceType devType;
+            if (_slotCache.TryGetValue(slotId, out var existingMeta))
+            {
+                devName = existingMeta.Name;
+                devType = existingMeta.Type;
+            }
+            else
+            {
+                (devName, devType) = await ReadDeviceNameAndTypeAsync(readStream, writeStream, devIdx, iface.ProductName, cancellationToken);
+            }
+
+            var (battery, battFeatIdx, battKind) = await QueryBatteryWithMetaAsync(readStream, writeStream, devIdx, cancellationToken);
 
             _slotCache[slotId] = new CachedLogitechDevice(
                 devName,
                 devType,
                 battery.IsValid ? battery.Percent : null,
                 battery.IsValid ? battery.Status : BatteryStatus.Unknown,
-                DateTimeOffset.UtcNow);
+                DateTimeOffset.UtcNow,
+                battFeatIdx,
+                battKind);
 
             results.Add(new DeviceReading
             {
@@ -183,7 +263,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
                 IsMultiSlotReceiverChild = isReceiver
             });
 
-            if (devIdx == 0xFF || IsSingleDeviceLightspeedPid(iface.ProductId))
+            if (devIdx == 0xFF || isSingleSlot)
                 break;
         }
     }
@@ -241,7 +321,38 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
         return (name, type);
     }
 
-    private static async Task<ParsedBattery> QueryBatteryAsync(FileStream readStream, FileStream writeStream, byte devIdx, CancellationToken ct)
+    private enum LogitechBatteryFeatureKind : byte
+    {
+        None = 0,
+        Unified1004 = 1,
+        Status1000 = 2,
+        Voltage1001 = 3
+    }
+
+    private static async Task<ParsedBattery> QueryBatteryFastAsync(
+        FileStream readStream,
+        FileStream writeStream,
+        byte devIdx,
+        byte featIdx,
+        LogitechBatteryFeatureKind kind,
+        CancellationToken ct)
+    {
+        byte funcId = kind == LogitechBatteryFeatureKind.Unified1004 ? (byte)0x01 : (byte)0x00;
+        var resp = await SendHidpp2RequestAsync(readStream, writeStream, devIdx, featIdx, funcId, args: [], timeoutMs: 220, ct);
+        if (!resp.Success)
+            return default;
+
+        return kind switch
+        {
+            LogitechBatteryFeatureKind.Unified1004 => LogitechHidppParser.ParseUnifiedBattery(resp.Parameters),
+            LogitechBatteryFeatureKind.Status1000 => LogitechHidppParser.ParseBatteryStatus(resp.Parameters),
+            LogitechBatteryFeatureKind.Voltage1001 => LogitechHidppParser.ParseBatteryVoltage(resp.Parameters),
+            _ => default
+        };
+    }
+
+    private static async Task<(ParsedBattery Battery, byte? FeatureIdx, LogitechBatteryFeatureKind Kind)> QueryBatteryWithMetaAsync(
+        FileStream readStream, FileStream writeStream, byte devIdx, CancellationToken ct)
     {
         // 1. Unified Battery (0x1004)
         byte? unifiedIdx = await ResolveFeatureIndexAsync(readStream, writeStream, devIdx, LogitechHidppParser.FeatureUnifiedBattery, ct);
@@ -251,7 +362,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
             if (resp.Success)
             {
                 var parsed = LogitechHidppParser.ParseUnifiedBattery(resp.Parameters);
-                if (parsed.IsValid) return parsed;
+                if (parsed.IsValid) return (parsed, unifiedIdx, LogitechBatteryFeatureKind.Unified1004);
             }
         }
 
@@ -263,7 +374,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
             if (resp.Success)
             {
                 var parsed = LogitechHidppParser.ParseBatteryStatus(resp.Parameters);
-                if (parsed.IsValid) return parsed;
+                if (parsed.IsValid) return (parsed, statusIdx, LogitechBatteryFeatureKind.Status1000);
             }
         }
 
@@ -275,11 +386,11 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
             if (resp.Success)
             {
                 var parsed = LogitechHidppParser.ParseBatteryVoltage(resp.Parameters);
-                if (parsed.IsValid) return parsed;
+                if (parsed.IsValid) return (parsed, voltageIdx, LogitechBatteryFeatureKind.Voltage1001);
             }
         }
 
-        return default;
+        return (default, null, LogitechBatteryFeatureKind.None);
     }
 
     private static async Task<byte?> ResolveFeatureIndexAsync(FileStream readStream, FileStream writeStream, byte devIdx, ushort featureId, CancellationToken ct)
@@ -391,5 +502,7 @@ internal sealed class LogitechHidppProvider : IDeviceProvider
         DeviceType Type,
         int? LastBatteryPercent,
         BatteryStatus LastBatteryStatus,
-        DateTimeOffset LastSeenUtc);
+        DateTimeOffset LastSeenUtc,
+        byte? BatteryFeatureIdx,
+        LogitechBatteryFeatureKind BatteryKind);
 }

@@ -18,20 +18,50 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
     private const ushort UsageAbsoluteSoc = 0x65;
     private const ushort UsageRemainingCapacity = 0x66;
 
+    // Cache paths confirmed to lack a standard HID battery descriptor so we never repeatedly open mouse/keyboard handles!
+    private readonly HashSet<string> _nonBatteryPaths = new(StringComparer.OrdinalIgnoreCase);
+    private List<HidNative.HidDeviceInfo>? _lastSnapshotRef;
+
     public string Name => "Standard HID Battery";
 
     public Task<IReadOnlyList<DeviceReading>> PollAsync(CancellationToken cancellationToken)
         => Task.Run<IReadOnlyList<DeviceReading>>(() => PollSync(cancellationToken), cancellationToken);
 
-    private static List<DeviceReading> PollSync(CancellationToken cancellationToken)
+    private List<DeviceReading> PollSync(CancellationToken cancellationToken)
     {
         var results = new List<DeviceReading>();
-        var devices = HidNative.EnumerateHidDevices();
+        var devices = HidNative.GetCachedHidDevices();
+        if (!ReferenceEquals(devices, _lastSnapshotRef))
+        {
+            _nonBatteryPaths.Clear();
+            _lastSnapshotRef = devices;
+        }
 
         foreach (var dev in devices)
         {
             if (cancellationToken.IsCancellationRequested)
                 break;
+
+            // NEVER open standard mouse/keyboard tracking collections or brands handled by dedicated providers!
+            if (dev.UsagePage == 0x01 && dev.Usage is 0x02 or 0x06)
+                continue;
+
+            if (dev.VendorId is Parsers.LogitechHidppParser.LogitechVendorId
+                or Parsers.RadioDongleParsers.LamzuAuroraVid1
+                or Parsers.RadioDongleParsers.LamzuAuroraVid2
+                or 0x3554 // CompX / AULA 2.4G
+                or Parsers.RadioDongleParsers.RazerVid
+                or Parsers.RadioDongleParsers.SteelSeriesVid
+                or Parsers.RadioDongleParsers.CorsairVid
+                or Parsers.RadioDongleParsers.HyperXKingstonVid
+                or Parsers.RadioDongleParsers.HyperXHpVid
+                or Parsers.RadioDongleParsers.EightBitDoVid
+                or Parsers.RadioDongleParsers.MchoseRealtekVid
+                or Parsers.RadioDongleParsers.MchoseG3Vid
+                or Parsers.RadioDongleParsers.MchoseKeyboardVid)
+            {
+                continue;
+            }
 
             // Skip known PlayStation/Switch gamepads (handled by HidControllerProvider) and UPS/ACPI internal batteries
             if (Parsers.PlayStationReportParser.IsDualShock4(dev.VendorId, dev.ProductId) ||
@@ -44,7 +74,13 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
             if (dev.UsagePage == 0x84) // Usually desktop UPS, skip unless explicitly Battery System peripheral
                 continue;
 
-            int? pct = TryReadStandardHidBatteryPercent(dev);
+            if (_nonBatteryPaths.Contains(dev.DevicePath))
+                continue;
+
+            int? pct = TryReadStandardHidBatteryPercent(dev, out bool hasBatteryUsage);
+            if (!hasBatteryUsage)
+                _nonBatteryPaths.Add(dev.DevicePath);
+
             if (!pct.HasValue)
                 continue;
 
@@ -81,8 +117,9 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
         return results;
     }
 
-    private static int? TryReadStandardHidBatteryPercent(HidNative.HidDeviceInfo dev)
+    private static int? TryReadStandardHidBatteryPercent(HidNative.HidDeviceInfo dev, out bool hasBatteryUsage)
     {
+        hasBatteryUsage = false;
         try
         {
             using var handle = HidNative.CreateFile(
@@ -106,12 +143,14 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
                     return null;
 
                 // Check Feature ValueCaps first (clean, non-blocking HidD_GetFeature)
-                int? featurePct = TryReadFromReportType(handle, preparsed, caps.NumberFeatureValueCaps, caps.FeatureReportByteLength, HidNative.HIDP_REPORT_TYPE.HidP_Feature);
+                int? featurePct = TryReadFromReportType(handle, preparsed, caps.NumberFeatureValueCaps, caps.FeatureReportByteLength, HidNative.HIDP_REPORT_TYPE.HidP_Feature, out bool featHasUsage);
+                if (featHasUsage) hasBatteryUsage = true;
                 if (featurePct.HasValue)
                     return featurePct;
 
                 // Check Input ValueCaps via HidD_GetInputReport
-                int? inputPct = TryReadFromReportType(handle, preparsed, caps.NumberInputValueCaps, caps.InputReportByteLength, HidNative.HIDP_REPORT_TYPE.HidP_Input);
+                int? inputPct = TryReadFromReportType(handle, preparsed, caps.NumberInputValueCaps, caps.InputReportByteLength, HidNative.HIDP_REPORT_TYPE.HidP_Input, out bool inHasUsage);
+                if (inHasUsage) hasBatteryUsage = true;
                 if (inputPct.HasValue)
                     return inputPct;
             }
@@ -133,8 +172,10 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
         IntPtr preparsed,
         ushort valueCapsCount,
         ushort reportLength,
-        HidNative.HIDP_REPORT_TYPE reportType)
+        HidNative.HIDP_REPORT_TYPE reportType,
+        out bool foundBatteryUsage)
     {
+        foundBatteryUsage = false;
         if (valueCapsCount == 0 || reportLength == 0)
             return null;
 
@@ -155,6 +196,8 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
 
             if (!isBatteryUsage)
                 continue;
+
+            foundBatteryUsage = true;
 
             var report = new byte[reportLength];
             report[0] = vc.ReportID;

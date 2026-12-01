@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -8,6 +9,13 @@ using System.Windows.Media.Imaging;
 using WirelessBatteryMonitor.Native;
 
 namespace WirelessBatteryMonitor.Services.Audio;
+
+public readonly record struct AudioLightMasterSnapshot(
+    int MasterVolumePercent,
+    bool IsMasterMuted,
+    bool IsMicMuted,
+    bool HasPlaybackDevice,
+    bool HasCaptureDevice);
 
 public sealed record AudioEndpointInfo(
     string Id,
@@ -43,7 +51,72 @@ public sealed record AudioCenterSnapshot(
 /// </summary>
 public sealed class AudioCenterService
 {
-    private readonly Dictionary<string, BitmapSource?> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+    private sealed record CachedProcMeta(string ProcKey, string DisplayName, string? ExePath, long CachedAtMs);
+
+    private readonly ConcurrentDictionary<string, BitmapSource?> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<uint, CachedProcMeta> _procCache = new();
+
+    /// <summary>
+    /// Ultra-lightweight background check for the Taskbar audio pill (no session enumeration, no process lookups, no disk I/O).
+    /// Safe to run on any background thread.
+    /// </summary>
+    public AudioLightMasterSnapshot CaptureLightMasterSnapshot()
+    {
+        int masterVol = 100;
+        bool masterMuted = false;
+        bool micMuted = false;
+        bool hasOut = false;
+        bool hasIn = false;
+
+        CoreAudioNative.IMMDeviceEnumerator? enumerator = null;
+        try
+        {
+            enumerator = (CoreAudioNative.IMMDeviceEnumerator)new CoreAudioNative.MMDeviceEnumeratorComObject();
+
+            if (enumerator.GetDefaultAudioEndpoint(CoreAudioNative.EDataFlow_eRender, CoreAudioNative.ERole_eConsole, out var outDev) == 0 && outDev is not null)
+            {
+                hasOut = true;
+                try
+                {
+                    Guid iid = typeof(CoreAudioNative.IAudioEndpointVolume).GUID;
+                    if (outDev.Activate(ref iid, CoreAudioNative.CLSCTX_ALL, IntPtr.Zero, out var obj) == 0 && obj is CoreAudioNative.IAudioEndpointVolume vol)
+                    {
+                        try
+                        {
+                            if (vol.GetMasterVolumeLevelScalar(out float scalar) == 0)
+                                masterVol = Math.Clamp((int)Math.Round(scalar * 100f), 0, 100);
+                            vol.GetMute(out masterMuted);
+                        }
+                        finally { Marshal.ReleaseComObject(vol); }
+                    }
+                }
+                finally { Marshal.ReleaseComObject(outDev); }
+            }
+
+            if (enumerator.GetDefaultAudioEndpoint(CoreAudioNative.EDataFlow_eCapture, CoreAudioNative.ERole_eConsole, out var inDev) == 0 && inDev is not null)
+            {
+                hasIn = true;
+                try
+                {
+                    Guid iid = typeof(CoreAudioNative.IAudioEndpointVolume).GUID;
+                    if (inDev.Activate(ref iid, CoreAudioNative.CLSCTX_ALL, IntPtr.Zero, out var obj) == 0 && obj is CoreAudioNative.IAudioEndpointVolume vol)
+                    {
+                        try { vol.GetMute(out micMuted); }
+                        finally { Marshal.ReleaseComObject(vol); }
+                    }
+                }
+                finally { Marshal.ReleaseComObject(inDev); }
+            }
+        }
+        catch { }
+        finally
+        {
+            if (enumerator is not null)
+                Marshal.ReleaseComObject(enumerator);
+        }
+
+        return new AudioLightMasterSnapshot(masterVol, masterMuted, micMuted, hasOut, hasIn);
+    }
 
     public AudioCenterSnapshot CaptureSnapshot()
     {
@@ -284,7 +357,7 @@ public sealed class AudioCenterService
                     if (rawSession is not CoreAudioNative.IAudioSessionControl2 session)
                         continue;
 
-                    string key = ComputeSessionKey(session, out _, out _, out _);
+                    string key = ComputeSessionKey(session, out _, out _, out _, out _);
                     if (string.Equals(key, sessionKey, StringComparison.OrdinalIgnoreCase) &&
                         rawSession is CoreAudioNative.ISimpleAudioVolume vol)
                     {
@@ -451,13 +524,7 @@ public sealed class AudioCenterService
                     if (state == CoreAudioNative.AudioSessionStateExpired)
                         continue;
 
-                    string key = ComputeSessionKey(session, out uint pid, out bool isSystem, out string displayName);
-                    string? exePath = null;
-
-                    if (!isSystem && pid > 0)
-                    {
-                        TryResolveProcessInfo(pid, ref displayName, out exePath);
-                    }
+                    string key = ComputeSessionKey(session, out uint pid, out bool isSystem, out string displayName, out string? exePath);
 
                     int volPct = 100;
                     bool muted = false;
@@ -522,11 +589,13 @@ public sealed class AudioCenterService
         CoreAudioNative.IAudioSessionControl2 session,
         out uint pid,
         out bool isSystemSounds,
-        out string fallbackName)
+        out string fallbackName,
+        out string? exePath)
     {
         isSystemSounds = session.IsSystemSoundsSession() == 0;
         session.GetProcessId(out pid);
         session.GetDisplayName(out string rawDisplay);
+        exePath = null;
 
         if (isSystemSounds || pid == 0)
         {
@@ -535,7 +604,18 @@ public sealed class AudioCenterService
             return "sys:sounds";
         }
 
-        // Group sessions belonging to the same executable (e.g., multiple Chrome/Edge audio processes) cleanly!
+        long now = Environment.TickCount64;
+        if (_procCache.TryGetValue(pid, out var cached) && now - cached.CachedAtMs < 30_000)
+        {
+            fallbackName = cached.DisplayName;
+            exePath = cached.ExePath;
+            return cached.ProcKey;
+        }
+
+        // Prevent unbounded cache growth across long sessions
+        if (_procCache.Count > 128)
+            _procCache.Clear();
+
         string procKey = $"pid:{pid}";
         fallbackName = !string.IsNullOrWhiteSpace(rawDisplay) && !rawDisplay.StartsWith('@')
             ? rawDisplay.Trim()
@@ -544,25 +624,13 @@ public sealed class AudioCenterService
         try
         {
             using var proc = Process.GetProcessById((int)pid);
-            if (!string.IsNullOrWhiteSpace(proc.ProcessName))
-            {
-                procKey = $"app:{proc.ProcessName.ToLowerInvariant()}";
-                if (string.IsNullOrWhiteSpace(rawDisplay) || rawDisplay.StartsWith('@'))
-                    fallbackName = proc.ProcessName;
-            }
-        }
-        catch { }
-
-        return procKey;
-    }
-
-    private static void TryResolveProcessInfo(uint pid, ref string displayName, out string? exePath)
-    {
-        exePath = null;
-        try
-        {
-            using var proc = Process.GetProcessById((int)pid);
             string procName = proc.ProcessName;
+            if (!string.IsNullOrWhiteSpace(procName))
+            {
+                procKey = $"app:{procName.ToLowerInvariant()}";
+                if (string.IsNullOrWhiteSpace(rawDisplay) || rawDisplay.StartsWith('@'))
+                    fallbackName = FriendlyProcessName(procName);
+            }
 
             try
             {
@@ -571,25 +639,21 @@ public sealed class AudioCenterService
                 {
                     var vi = FileVersionInfo.GetVersionInfo(exePath);
                     if (!string.IsNullOrWhiteSpace(vi.FileDescription))
-                        displayName = vi.FileDescription.Trim();
+                        fallbackName = vi.FileDescription.Trim();
                     else if (!string.IsNullOrWhiteSpace(vi.ProductName))
-                        displayName = vi.ProductName.Trim();
+                        fallbackName = vi.ProductName.Trim();
                 }
             }
             catch
             {
-                // Protected/elevated process: fall back cleanly to process name
                 if (!string.IsNullOrWhiteSpace(procName))
-                    displayName = FriendlyProcessName(procName);
+                    fallbackName = FriendlyProcessName(procName);
             }
+        }
+        catch { }
 
-            if (string.IsNullOrWhiteSpace(displayName) || displayName.StartsWith('@'))
-                displayName = FriendlyProcessName(procName);
-        }
-        catch
-        {
-            // Process exited concurrently
-        }
+        _procCache[pid] = new CachedProcMeta(procKey, fallbackName, exePath, now);
+        return procKey;
     }
 
     private static string FriendlyProcessName(string raw) => raw.ToLowerInvariant() switch

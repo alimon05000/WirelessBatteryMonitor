@@ -273,6 +273,21 @@ public class RadioDongleTests
         var p2 = RadioDongleParsers.Parse8BitDoInputReport(inputResp);
         Assert.True(p2.IsValid);
         Assert.Equal(61, p2.Percent);
+
+        // SDL_hidapi_8bitdo enhanced Report ID 0x04 (34 bytes): byte[14] bit 7 = charging, bits 0..6 = %
+        var sdlResp = new byte[34];
+        sdlResp[0] = 0x04;
+        sdlResp[14] = (byte)(0x80 | 82); // 82% Charging
+        var p3 = RadioDongleParsers.Parse8BitDoInputReport(sdlResp);
+        Assert.True(p3.IsValid);
+        Assert.Equal(82, p3.Percent);
+        Assert.Equal(BatteryStatus.Charging, p3.Status);
+
+        sdlResp[14] = 100; // 100% Full
+        var p4 = RadioDongleParsers.Parse8BitDoInputReport(sdlResp);
+        Assert.True(p4.IsValid);
+        Assert.Equal(100, p4.Percent);
+        Assert.Equal(BatteryStatus.Full, p4.Status);
     }
 
     [Fact]

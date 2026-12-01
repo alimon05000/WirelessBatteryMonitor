@@ -165,6 +165,8 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
 
     private bool _suppressWrite;
     private bool _isFastMeterActive;
+    private int _refreshInFlight;
+    private bool _disposed;
 
     private AudioEndpointItemViewModel? _selectedPlayback;
     private AudioEndpointItemViewModel? _selectedCapture;
@@ -317,36 +319,105 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
 
         _pollTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
         {
-            Interval = TimeSpan.FromMilliseconds(1500)
+            Interval = TimeSpan.FromMilliseconds(2500)
         };
-        _pollTimer.Tick += (_, _) => RefreshNow();
+        _pollTimer.Tick += (_, _) => QueueBackgroundRefresh(fullSnapshot: _isFastMeterActive);
         _pollTimer.Start();
 
-        RefreshNow();
+        QueueBackgroundRefresh(fullSnapshot: true);
     }
 
     /// <summary>
-    /// Boosts refresh cadence (150ms) when Audio tab or Flyout is open so live peak meters feel fluid,
-    /// then drops back to 1.5s background sync when closed so CPU stays near 0%.
+    /// Boosts refresh cadence (220ms) when Audio tab or Flyout is open so live peak meters feel fluid,
+    /// then drops back to ultra-light 2.5s master-volume-only sync on a background thread when closed (0% UI load).
     /// </summary>
     public void SetFastMeterMode(bool enabled)
     {
         if (_isFastMeterActive == enabled) return;
         _isFastMeterActive = enabled;
-        _pollTimer.Interval = enabled ? TimeSpan.FromMilliseconds(150) : TimeSpan.FromMilliseconds(1500);
-        if (enabled) RefreshNow();
+        _pollTimer.Interval = enabled ? TimeSpan.FromMilliseconds(220) : TimeSpan.FromMilliseconds(2500);
+        if (enabled) QueueBackgroundRefresh(fullSnapshot: true);
     }
 
     public void AdjustMasterVolumeByWheel(int deltaPercent)
     {
-        if (_audioService.AdjustDefaultPlaybackVolume(deltaPercent))
-            RefreshNow();
+        Task.Run(() =>
+        {
+            if (_audioService.AdjustDefaultPlaybackVolume(deltaPercent))
+                QueueBackgroundRefresh(fullSnapshot: _isFastMeterActive);
+        });
     }
 
     public void RefreshNow()
     {
-        var snap = _audioService.CaptureSnapshot();
-        ApplySnapshot(snap);
+        QueueBackgroundRefresh(fullSnapshot: true);
+    }
+
+    private void QueueBackgroundRefresh(bool fullSnapshot)
+    {
+        if (_disposed) return;
+        if (Interlocked.CompareExchange(ref _refreshInFlight, 1, 0) != 0)
+            return;
+
+        Task.Run(() =>
+        {
+            try
+            {
+                if (_disposed) return;
+
+                if (fullSnapshot)
+                {
+                    var snap = _audioService.CaptureSnapshot();
+                    if (!_disposed)
+                    {
+                        _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+                        {
+                            if (!_disposed) ApplySnapshot(snap);
+                        });
+                    }
+                }
+                else
+                {
+                    var light = _audioService.CaptureLightMasterSnapshot();
+                    if (!_disposed &&
+                        (light.MasterVolumePercent != _masterVolume ||
+                         light.IsMasterMuted != _isMasterMuted ||
+                         light.IsMicMuted != _isMicMuted))
+                    {
+                        _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+                        {
+                            if (!_disposed) ApplyLightMasterSnapshot(light);
+                        });
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                Interlocked.Exchange(ref _refreshInFlight, 0);
+            }
+        });
+    }
+
+    private void ApplyLightMasterSnapshot(AudioLightMasterSnapshot light)
+    {
+        _suppressWrite = true;
+        try
+        {
+            if (light.HasPlaybackDevice)
+            {
+                MasterVolume = light.MasterVolumePercent;
+                IsMasterMuted = light.IsMasterMuted;
+            }
+            if (light.HasCaptureDevice)
+            {
+                IsMicMuted = light.IsMicMuted;
+            }
+        }
+        finally
+        {
+            _suppressWrite = false;
+        }
     }
 
     private void ApplySnapshot(AudioCenterSnapshot snap)
@@ -455,6 +526,7 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _pollTimer.Stop();
     }
 }
