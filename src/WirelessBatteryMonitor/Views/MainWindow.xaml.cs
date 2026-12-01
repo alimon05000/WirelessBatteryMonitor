@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
+using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Native;
 using WirelessBatteryMonitor.Services;
 using WirelessBatteryMonitor.ViewModels;
@@ -17,6 +19,7 @@ public partial class MainWindow : Window
     private bool _allowRealClose;
 
     public event EventHandler? FullExitRequested;
+    public event EventHandler<bool>? HotkeyRecordingChanged;
 
     public MainWindow(MainViewModel viewModel, ThemeService themeService, DeviceMonitorService monitorService)
     {
@@ -91,6 +94,12 @@ public partial class MainWindow : Window
         BringToFront();
     }
 
+    public void ShowAndActivateNotes()
+    {
+        _viewModel.IsNotesView = true;
+        BringToFront();
+    }
+
     private void BringToFront()
     {
         if (!IsVisible)
@@ -150,4 +159,88 @@ public partial class MainWindow : Window
 
     private void OnFullExitClick(object sender, RoutedEventArgs e)
         => FullExitRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnHotkeyBoxGotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBox tb)
+        {
+            HotkeyRecordingChanged?.Invoke(this, true);
+            tb.Text = "Нажмите клавиши...";
+        }
+    }
+
+    private void OnHotkeyBoxLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBox tb && tb.Tag is string actionKey)
+        {
+            HotkeyRecordingChanged?.Invoke(this, false);
+            RestoreHotkeyBoxText(tb, actionKey);
+        }
+    }
+
+    private void OnHotkeyBoxPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.TextBox tb || tb.Tag is not string actionKey)
+            return;
+
+        e.Handled = true;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+
+        if (key == Key.Escape)
+        {
+            Keyboard.ClearFocus();
+            RestoreHotkeyBoxText(tb, actionKey);
+            return;
+        }
+
+        if (key is Key.Back or Key.Delete && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _viewModel.ClearHotkey(actionKey);
+            Keyboard.ClearFocus();
+            RestoreHotkeyBoxText(tb, actionKey);
+            return;
+        }
+
+        if (HotkeyBinding.IsPureModifierKey(key))
+            return;
+
+        var binding = HotkeyBinding.TryFromWpfKey(key, Keyboard.Modifiers);
+        if (binding is null)
+        {
+            tb.Text = "Нужен Ctrl / Alt / Shift / Win";
+            return;
+        }
+
+        _viewModel.UpdateHotkey(actionKey, binding);
+        Keyboard.ClearFocus();
+        RestoreHotkeyBoxText(tb, actionKey);
+    }
+
+    private void OnClearHotkeyClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button btn && btn.Tag is string actionKey)
+        {
+            _viewModel.ClearHotkey(actionKey);
+            var box = actionKey switch
+            {
+                "qr" => QrHotkeyBox,
+                "note" => NoteHotkeyBox,
+                "toggleNotes" => ToggleNotesHotkeyBox,
+                _ => null
+            };
+            if (box is not null)
+                RestoreHotkeyBoxText(box, actionKey);
+        }
+    }
+
+    private void RestoreHotkeyBoxText(System.Windows.Controls.TextBox tb, string actionKey)
+    {
+        tb.Text = actionKey switch
+        {
+            "qr" => _viewModel.QrCodeHotkeyText,
+            "note" => _viewModel.QuickNoteHotkeyText,
+            "toggleNotes" => _viewModel.ToggleAllNotesHotkeyText,
+            _ => tb.Text
+        };
+    }
 }

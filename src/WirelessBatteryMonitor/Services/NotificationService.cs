@@ -89,10 +89,55 @@ public sealed class NotificationService : IDisposable
             return;
 
         _lastNotifiedUpdateTag = release.TagName;
+        string summary = ExtractShortWhatsNew(release.ReleaseNotes);
+        string body = string.IsNullOrWhiteSpace(summary)
+            ? "Откройте Wireless Battery Monitor, чтобы обновить приложение в один клик."
+            : $"Что нового: {summary}";
+
         ShowToast(
             $"Доступно обновление v{release.Version.ToString(3)}",
-            "Откройте Wireless Battery Monitor, чтобы обновить приложение в один клик.",
+            body,
             isWarning: false);
+    }
+
+    public void NotifyPostUpdateWhatsNew(string versionDisplay, string whatsNewSummary)
+    {
+        if (_disposed) return;
+        ShowToast(
+            $"Обновлено до {versionDisplay} — Что нового",
+            whatsNewSummary,
+            isWarning: false);
+    }
+
+    public void NotifyNoteReminder(QuickNote note)
+    {
+        if (_disposed) return;
+        string title = note.GetPreviewTitle();
+        string body = !string.IsNullOrWhiteSpace(note.Content)
+            ? (note.Content.Trim().Length > 140 ? note.Content.Trim()[..139] + "…" : note.Content.Trim())
+            : "Сработал таймер заметки. Нажмите, чтобы посмотреть.";
+
+        ShowToast(
+            $"⏰ Напоминание: {title}",
+            body,
+            isWarning: true);
+    }
+
+    private static string ExtractShortWhatsNew(string? releaseNotes)
+    {
+        if (string.IsNullOrWhiteSpace(releaseNotes))
+            return string.Empty;
+
+        var bullets = releaseNotes
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.Trim())
+            .Where(l => l.StartsWith('-') || l.StartsWith('*') || l.StartsWith('•'))
+            .Select(l => l.TrimStart('-', '*', '•', ' ').Replace("**", ""))
+            .Take(2)
+            .ToList();
+
+        string joined = bullets.Count > 0 ? string.Join("; ", bullets) : string.Empty;
+        return joined.Length > 160 ? joined[..159] + "…" : joined;
     }
 
     private void ShowToast(string title, string body, bool isWarning)

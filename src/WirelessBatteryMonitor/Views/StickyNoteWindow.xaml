@@ -1,0 +1,311 @@
+<Window x:Class="WirelessBatteryMonitor.Views.StickyNoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Заметка"
+        Width="336"
+        Height="320"
+        MinWidth="260"
+        MinHeight="46"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        KeyDown="OnWindowKeyDown">
+
+    <Grid Margin="8"
+          TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
+          TextElement.FontFamily="{StaticResource PrimaryFont}">
+        <Border x:Name="NoteCard"
+                Background="{DynamicResource FlyoutBackgroundBrush}"
+                BorderBrush="{DynamicResource FlyoutBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="13"
+                ClipToBounds="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.34" Color="#000000"/>
+            </Border.Effect>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="4"/>
+                    <RowDefinition Height="38"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Colored Top Accent Strip -->
+                <Border x:Name="AccentStrip" Grid.Row="0" CornerRadius="12,12,0,0" Background="#38BDF8"/>
+
+                <!-- Draggable Header (stays visible when collapsed!) -->
+                <Border Grid.Row="1"
+                        Background="Transparent"
+                        Padding="10,0,6,0"
+                        MouseLeftButtonDown="OnHeaderMouseDown">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Color Cycler Dot -->
+                        <Button Grid.Column="0"
+                                Width="22" Height="22"
+                                Background="{Binding Background, ElementName=AccentStrip}"
+                                BorderThickness="0" Cursor="Hand"
+                                ToolTip="Сменить цвет заметки"
+                                Click="OnCycleColorClick"
+                                Margin="0,0,6,0">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Grid Background="Transparent">
+                                        <Ellipse Width="11" Height="11"
+                                                 Fill="{TemplateBinding Background}"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+
+                        <!-- Compact Header Title (updates live; super clean when collapsed) -->
+                        <TextBlock x:Name="HeaderTitleText"
+                                   Grid.Column="1"
+                                   Text="Временная заметка"
+                                   FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"/>
+
+                        <!-- Live Countdown Pill (visible EVEN WHEN COLLAPSED!) -->
+                        <Border x:Name="HeaderTimerBadge"
+                                Grid.Column="2"
+                                CornerRadius="6"
+                                Padding="6,2"
+                                Margin="6,0,4,0"
+                                Background="#26F59E0B"
+                                BorderBrush="#66F59E0B"
+                                BorderThickness="1"
+                                VerticalAlignment="Center"
+                                Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE916;" FontFamily="{StaticResource FluentIconFont}" FontSize="10.5"
+                                           Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBlock x:Name="HeaderTimerText"
+                                           Text="30:00"
+                                           Typography.NumeralAlignment="Tabular"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="#F59E0B" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Header Action Icons -->
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="PinBtn"
+                                    Style="{StaticResource IconButtonStyle}"
+                                    Width="26" Height="26" FontSize="12"
+                                    Content="&#xE718;"
+                                    ToolTip="Закрепить поверх всех окон"
+                                    Click="OnTogglePinClick"/>
+                            <Button x:Name="OpacityBtn"
+                                    Style="{StaticResource IconButtonStyle}"
+                                    Width="26" Height="26" FontSize="12"
+                                    Content="&#xE793;"
+                                    ToolTip="Прозрачность (100% / 85% / 72%)"
+                                    Click="OnCycleOpacityClick"/>
+                            <Button x:Name="CollapseBtn"
+                                    Style="{StaticResource IconButtonStyle}"
+                                    Width="26" Height="26" FontSize="11"
+                                    Content="&#xE70E;"
+                                    ToolTip="Свернуть / развернуть"
+                                    Click="OnToggleCollapseClick"/>
+                            <Button Style="{StaticResource IconButtonStyle}"
+                                    Width="26" Height="26" FontSize="10.5"
+                                    Content="&#xE8BB;"
+                                    ToolTip="Скрыть с экрана (заметка останется сохранённой)"
+                                    Click="OnHideNoteClick"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Timer Expired Alert Banner -->
+                <Border x:Name="ReminderFiredBanner"
+                        Grid.Row="2"
+                        Background="#2EF59E0B"
+                        BorderBrush="#66F59E0B"
+                        BorderThickness="0,1,0,1"
+                        Padding="10,7"
+                        Visibility="Collapsed">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource FluentIconFont}" FontSize="14"
+                                       Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock Text="Напоминание!" FontSize="12.5" FontWeight="Bold" Foreground="#F59E0B" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="+5 мин" Style="{StaticResource FluentButtonStyle}" Padding="8,3" FontSize="11" Margin="0,0,6,0" Click="OnSnooze5MinClick"/>
+                            <Button Content="Готово" Style="{StaticResource AccentButtonStyle}" Padding="9,3" FontSize="11" Click="OnDismissReminderClick"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Compact Quick Toolbar -->
+                <Border x:Name="ToolbarPanel"
+                        Grid.Row="3"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,1,0,1"
+                        Padding="8,5">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="TempBadgeBtn"
+                                    Style="{StaticResource FluentButtonStyle}"
+                                    Padding="7,3" FontSize="11"
+                                    Content="Временная"
+                                    ToolTip="Переключить: временная / постоянная заметка"
+                                    Margin="0,0,5,0"
+                                    Click="OnToggleTemporaryClick"/>
+                            <Button Style="{StaticResource FluentButtonStyle}"
+                                    Padding="7,3" FontSize="11"
+                                    Content="+ Задача"
+                                    ToolTip="Добавить пункт в список дел"
+                                    Margin="0,0,5,0"
+                                    Click="OnAddChecklistItemClick"/>
+                            <Button x:Name="TimerToggleBtn"
+                                    Style="{StaticResource FluentButtonStyle}"
+                                    Padding="7,3" FontSize="11"
+                                    Content="⏱ Таймер"
+                                    ToolTip="Установить таймер-напоминание"
+                                    Margin="0,0,5,0"
+                                    Click="OnToggleTimerBarClick"/>
+                            <Button Style="{StaticResource IconButtonStyle}"
+                                    Width="24" Height="24" FontSize="11.5"
+                                    Content="&#xED14;"
+                                    ToolTip="Открыть текст заметки как QR-код"
+                                    Click="OnNoteToQrClick"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Expandable Timer Setup Strip -->
+                <Border x:Name="TimerSetupBar"
+                        Grid.Row="4"
+                        Background="{DynamicResource SubtleBackgroundBrush}"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="8,6"
+                        Visibility="Collapsed">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                            <Button Content="5м" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="5" Click="OnPresetTimerClick"/>
+                            <Button Content="15м" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="15" Click="OnPresetTimerClick"/>
+                            <Button Content="30м" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="30" Click="OnPresetTimerClick"/>
+                            <Button Content="1ч" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="60" Click="OnPresetTimerClick"/>
+                            <Button Content="Сброс" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Click="OnClearTimerClick"/>
+                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CustomMinutesBox"
+                                     Style="{StaticResource FluentTextBoxStyle}"
+                                     Padding="8,3" FontSize="11.5"
+                                     ToolTip="Введите минуты (например, 20 или 45)"
+                                     KeyDown="OnCustomMinutesKeyDown"/>
+                            <Button Grid.Column="1"
+                                    Content="Задать (мин)"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Padding="9,3" FontSize="11" Margin="6,0,0,0"
+                                    Click="OnSetCustomTimerClick"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Scrollable Note Content + Interactive Checklist -->
+                <ScrollViewer x:Name="BodyScroller"
+                              Grid.Row="5"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="10,8,10,6">
+                    <StackPanel>
+                        <!-- Title Input -->
+                        <Grid Margin="0,0,0,4">
+                            <TextBox x:Name="TitleBox"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     CaretBrush="{DynamicResource TextPrimaryBrush}"
+                                     FontFamily="{StaticResource DisplayFont}"
+                                     FontSize="14.5"
+                                     FontWeight="SemiBold"
+                                     TextChanged="OnTextEdited"/>
+                            <TextBlock x:Name="TitlePlaceholder"
+                                       Text="Заголовок (необязательно)"
+                                       FontFamily="{StaticResource DisplayFont}"
+                                       FontSize="14.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       IsHitTestVisible="False"/>
+                        </Grid>
+
+                        <!-- Free-form Text -->
+                        <Grid Margin="0,0,0,6">
+                            <TextBox x:Name="ContentBox"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     CaretBrush="{DynamicResource TextPrimaryBrush}"
+                                     FontSize="13"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     MinHeight="72"
+                                     TextChanged="OnTextEdited"/>
+                            <TextBlock x:Name="ContentPlaceholder"
+                                       Text="Запишите мысль, ссылку или заметку..."
+                                       FontSize="13"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       IsHitTestVisible="False"/>
+                        </Grid>
+
+                        <!-- Interactive TODO Checklist -->
+                        <StackPanel x:Name="ChecklistPanel" Margin="0,2,0,4"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Footer: Auto-save status + Resize Grip -->
+                <Grid x:Name="FooterRow" Grid.Row="6" Margin="10,0,4,5">
+                    <TextBlock x:Name="SaveStatusText"
+                               Text="Автосохранено"
+                               FontSize="10.5"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               VerticalAlignment="Center"/>
+
+                    <Thumb Width="14" Height="14"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Bottom"
+                           Cursor="SizeNWSE"
+                           DragDelta="OnResizeDragDelta">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Grid Background="Transparent">
+                                    <Path Data="M 12,4 L 4,12 M 12,8 L 8,12"
+                                          Stroke="{DynamicResource TextTertiaryBrush}"
+                                          StrokeThickness="1.3"
+                                          Opacity="0.65"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

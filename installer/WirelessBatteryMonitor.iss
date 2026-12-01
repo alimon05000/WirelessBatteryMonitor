@@ -1,6 +1,6 @@
 ﻿#define MyAppName "Wireless Device Battery Monitor"
 #define MyAppShortName "WirelessBatteryMonitor"
-#define MyAppVersion "1.4.1"
+#define MyAppVersion "1.5.0"
 #define MyAppPublisher "WirelessBatteryMonitor"
 #define MyAppExeName "WirelessBatteryMonitor.exe"
 
@@ -72,8 +72,9 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     CloseRunningInstance();
-    // Clean up HKCU Run key even if user enabled autostart inside the app settings rather than the installer task
+    // Clean up HKCU Run key and Explorer QR shortcut menu on uninstall
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'WirelessBatteryMonitor');
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\InternetShortcut\shell\WirelessBatteryMonitorQr');
   end;
   // Note: User settings in %APPDATA%\WirelessBatteryMonitor\settings.json are intentionally preserved on upgrades.
 end;

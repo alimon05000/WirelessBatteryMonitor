@@ -54,6 +54,13 @@ public sealed class AppSettings
 
     // Updates (GitHub Releases)
     public bool AutoCheckUpdates { get; set; } = true;
+    public string LastSeenAppVersion { get; set; } = string.Empty;
+
+    // Quick Tools: QR Code & Floating Overlay Notes + Customizable Hotkeys
+    public bool EnableRightClickQrMenu { get; set; } = true;
+    public HotkeyBinding QrCodeHotkey { get; set; } = new() { Ctrl = true, Alt = true, VirtualKey = 0x51 }; // Ctrl + Alt + Q
+    public HotkeyBinding QuickNoteHotkey { get; set; } = new() { Ctrl = true, Alt = true, VirtualKey = 0x4E }; // Ctrl + Alt + N
+    public HotkeyBinding ToggleAllNotesHotkey { get; set; } = new() { Ctrl = true, Alt = true, VirtualKey = 0x48 }; // Ctrl + Alt + H
 
     // Appearance
     public AppTheme Theme { get; set; } = AppTheme.System;
@@ -83,6 +90,9 @@ public sealed class AppSettings
         LowBatteryThreshold = Math.Clamp(LowBatteryThreshold, 5, 50);
         CriticalBatteryThreshold = Math.Clamp(CriticalBatteryThreshold, 3, Math.Min(25, LowBatteryThreshold));
         DevicePreferences ??= new Dictionary<string, DevicePreference>(StringComparer.OrdinalIgnoreCase);
+        QrCodeHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x51 };
+        QuickNoteHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x4E };
+        ToggleAllNotesHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x48 };
         Profiles ??= new List<UserProfile>();
         if (Profiles.Count == 0)
         {

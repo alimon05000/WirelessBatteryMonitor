@@ -24,6 +24,8 @@ public partial class TaskbarStripWindow : Window
     public event EventHandler? AudioPillClicked;
     public event EventHandler? OpenMainWindowRequested;
     public event EventHandler? OpenAudioCenterRequested;
+    public event EventHandler? NewQuickNoteRequested;
+    public event EventHandler? QrFromClipboardRequested;
     public event EventHandler? OpenSettingsRequested;
     public event EventHandler? ExitRequested;
 
@@ -202,6 +204,8 @@ public partial class TaskbarStripWindow : Window
 
     private void OnMenuOpenMain(object sender, RoutedEventArgs e) => OpenMainWindowRequested?.Invoke(this, EventArgs.Empty);
     private void OnMenuOpenAudio(object sender, RoutedEventArgs e) => OpenAudioCenterRequested?.Invoke(this, EventArgs.Empty);
+    private void OnMenuNewNote(object sender, RoutedEventArgs e) => NewQuickNoteRequested?.Invoke(this, EventArgs.Empty);
+    private void OnMenuQrCode(object sender, RoutedEventArgs e) => QrFromClipboardRequested?.Invoke(this, EventArgs.Empty);
     private void OnMenuRefresh(object sender, RoutedEventArgs e) => _viewModel.RefreshCommand.Execute(null);
     private void OnMenuHideStrip(object sender, RoutedEventArgs e) => _viewModel.ShowTaskbarWidget = false;
     private void OnMenuOpenSettings(object sender, RoutedEventArgs e) => OpenSettingsRequested?.Invoke(this, EventArgs.Empty);

@@ -23,6 +23,8 @@
         <ContextMenu>
             <MenuItem Header="Открыть главное окно" FontWeight="SemiBold" Click="OnMenuOpenMain"/>
             <MenuItem Header="Открыть аудиоцентр" Click="OnMenuOpenAudio"/>
+            <MenuItem Header="Новая заметка поверх окон" Click="OnMenuNewNote"/>
+            <MenuItem Header="Сделать QR-код (ссылка / буфер)" Click="OnMenuQrCode"/>
             <MenuItem Header="Обновить устройства" Click="OnMenuRefresh"/>
             <Separator/>
             <MenuItem Header="Кнопка аудиоцентра в Taskbar" IsCheckable="True" IsChecked="{Binding ShowAudioWidgetInTaskbar, Mode=TwoWay}"/>

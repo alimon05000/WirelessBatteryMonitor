@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Services;
+using WirelessBatteryMonitor.Services.Tools;
 
 namespace WirelessBatteryMonitor.ViewModels;
 
@@ -30,10 +31,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isSettingsView;
     private bool _isControlView;
     private bool _isAudioView;
+    private bool _isNotesView;
     private bool _isFlyoutAudioTab;
     private bool _isMainWindowVisible;
     private bool _isFlyoutVisible;
     private bool _isRefreshing;
+    private bool _isWhatsNewBannerVisible;
+    private string _qrHotkeyError = string.Empty;
+    private string _noteHotkeyError = string.Empty;
+    private string _toggleNotesHotkeyError = string.Empty;
     private bool _isBluetoothEnabled = true;
     private bool _isTaskbarDark = true;
     private int _connectedCount;
@@ -101,10 +107,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public DeviceControlViewModel? DeviceControl { get; set; }
     public AudioCenterViewModel? AudioCenter { get; set; }
+    public NotesManagerViewModel? NotesManager { get; set; }
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand ShowDevicesViewCommand { get; }
     public RelayCommand ShowAudioViewCommand { get; }
+    public RelayCommand ShowNotesViewCommand { get; }
     public RelayCommand ShowControlViewCommand { get; }
     public RelayCommand ShowSettingsViewCommand { get; }
     public RelayCommand ConfigureDeviceCommand { get; }
@@ -112,13 +120,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand CheckForUpdatesCommand { get; }
     public RelayCommand InstallUpdateCommand { get; }
     public RelayCommand DismissUpdateBannerCommand { get; }
+    public RelayCommand DismissWhatsNewCommand { get; }
+    public RelayCommand ResetDefaultHotkeysCommand { get; }
 
     public event EventHandler? TaskbarLayoutChanged;
     public event EventHandler? UpdateInstallLaunched;
+    public event EventHandler? HotkeysChanged;
+    public event EventHandler<bool>? RightClickQrSettingChanged;
 
     public bool IsDevicesView
     {
-        get => !_isSettingsView && !_isControlView && !_isAudioView;
+        get => !_isSettingsView && !_isControlView && !_isAudioView && !_isNotesView;
         set
         {
             if (value)
@@ -126,11 +138,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _isSettingsView = false;
                 _isControlView = false;
                 _isAudioView = false;
-                OnPropertyChanged(nameof(IsDevicesView));
-                OnPropertyChanged(nameof(IsAudioView));
-                OnPropertyChanged(nameof(IsControlView));
-                OnPropertyChanged(nameof(IsSettingsView));
-                UpdateAudioFastMeterState();
+                _isNotesView = false;
+                RaiseNavigationChanged();
             }
         }
     }
@@ -146,11 +155,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 {
                     _isSettingsView = false;
                     _isControlView = false;
+                    _isNotesView = false;
                 }
-                OnPropertyChanged(nameof(IsDevicesView));
-                OnPropertyChanged(nameof(IsControlView));
-                OnPropertyChanged(nameof(IsSettingsView));
-                UpdateAudioFastMeterState();
+                RaiseNavigationChanged();
+            }
+        }
+    }
+
+    public bool IsNotesView
+    {
+        get => _isNotesView;
+        set
+        {
+            if (SetProperty(ref _isNotesView, value))
+            {
+                if (value)
+                {
+                    _isSettingsView = false;
+                    _isControlView = false;
+                    _isAudioView = false;
+                }
+                RaiseNavigationChanged();
             }
         }
     }
@@ -166,11 +191,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 {
                     _isSettingsView = false;
                     _isAudioView = false;
+                    _isNotesView = false;
                 }
-                OnPropertyChanged(nameof(IsDevicesView));
-                OnPropertyChanged(nameof(IsAudioView));
-                OnPropertyChanged(nameof(IsSettingsView));
-                UpdateAudioFastMeterState();
+                RaiseNavigationChanged();
             }
         }
     }
@@ -186,13 +209,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 {
                     _isControlView = false;
                     _isAudioView = false;
+                    _isNotesView = false;
                 }
-                OnPropertyChanged(nameof(IsDevicesView));
-                OnPropertyChanged(nameof(IsAudioView));
-                OnPropertyChanged(nameof(IsControlView));
-                UpdateAudioFastMeterState();
+                RaiseNavigationChanged();
             }
         }
+    }
+
+    private void RaiseNavigationChanged()
+    {
+        OnPropertyChanged(nameof(IsDevicesView));
+        OnPropertyChanged(nameof(IsAudioView));
+        OnPropertyChanged(nameof(IsNotesView));
+        OnPropertyChanged(nameof(IsControlView));
+        OnPropertyChanged(nameof(IsSettingsView));
+        UpdateAudioFastMeterState();
     }
 
     public bool IsFlyoutDevicesTab
@@ -324,12 +355,121 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (string.IsNullOrWhiteSpace(_availableUpdate.ReleaseNotes))
                 return "Нажмите «Обновить сейчас» для автоматической загрузки и установки.";
 
+            var lines = _availableUpdate.ReleaseNotes
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l.Trim())
+                .Where(l => l.StartsWith('-') || l.StartsWith('*') || l.StartsWith('•'))
+                .Select(l => "• " + l.TrimStart('-', '*', '•', ' ').Replace("**", ""))
+                .Take(4)
+                .ToList();
+
+            if (lines.Count > 0)
+                return "Что нового:\n" + string.Join("\n", lines);
+
             var firstLine = _availableUpdate.ReleaseNotes
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault()?.TrimStart('#', '-', '*', ' ') ?? string.Empty;
 
-            return firstLine.Length > 120 ? firstLine[..119] + "…" : firstLine;
+            return firstLine.Length > 180 ? firstLine[..179] + "…" : firstLine;
         }
+    }
+
+    // === Post-Update "Что нового" Banner ===
+    public bool IsWhatsNewBannerVisible
+    {
+        get => _isWhatsNewBannerVisible;
+        private set => SetProperty(ref _isWhatsNewBannerVisible, value);
+    }
+
+    public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
+
+    public string WhatsNewHighlights =>
+        "• «Сделать в QR-код» по правому клику на выделенной ссылке или горячей клавише (Ctrl + Alt + Q) — сканируйте камерой телефона.\n" +
+        "• Временные заметки поверх любых окон и игр (Ctrl + Alt + N) — автосохранение, закрепление, сворачивание, списки дел и таймеры-напоминания.\n" +
+        "• Полная настройка любых горячих клавиш в разделе «Настройки».";
+
+    public void CheckAndShowPostUpdateWhatsNew()
+    {
+        string current = UpdateService.CurrentVersionDisplay;
+        string lastSeen = _settingsService.Current.LastSeenAppVersion ?? string.Empty;
+        if (!string.Equals(lastSeen, current, StringComparison.OrdinalIgnoreCase))
+        {
+            _settingsService.Update(s => s.LastSeenAppVersion = current);
+            IsWhatsNewBannerVisible = true;
+            _notificationService?.NotifyPostUpdateWhatsNew(
+                current,
+                "QR-код для ссылок по ПКМ и горячей клавише, временные заметки поверх окон со списками дел и таймерами, настройка любых горячих клавиш.");
+        }
+    }
+
+    // === Tools & Customizable Hotkey Bindings ===
+    public bool EnableRightClickQrMenu
+    {
+        get => _settingsService.Current.EnableRightClickQrMenu;
+        set
+        {
+            if (_settingsService.Current.EnableRightClickQrMenu == value) return;
+            _settingsService.Update(s => s.EnableRightClickQrMenu = value);
+            OnPropertyChanged();
+            RightClickQrSettingChanged?.Invoke(this, value);
+        }
+    }
+
+    public string QrCodeHotkeyText => _settingsService.Current.QrCodeHotkey.DisplayText;
+    public string QuickNoteHotkeyText => _settingsService.Current.QuickNoteHotkey.DisplayText;
+    public string ToggleAllNotesHotkeyText => _settingsService.Current.ToggleAllNotesHotkey.DisplayText;
+
+    public string QrCodeHotkeyError
+    {
+        get => _qrHotkeyError;
+        private set { if (SetProperty(ref _qrHotkeyError, value)) OnPropertyChanged(nameof(HasQrHotkeyError)); }
+    }
+    public bool HasQrHotkeyError => !string.IsNullOrEmpty(_qrHotkeyError);
+
+    public string QuickNoteHotkeyError
+    {
+        get => _noteHotkeyError;
+        private set { if (SetProperty(ref _noteHotkeyError, value)) OnPropertyChanged(nameof(HasNoteHotkeyError)); }
+    }
+    public bool HasNoteHotkeyError => !string.IsNullOrEmpty(_noteHotkeyError);
+
+    public string ToggleAllNotesHotkeyError
+    {
+        get => _toggleNotesHotkeyError;
+        private set { if (SetProperty(ref _toggleNotesHotkeyError, value)) OnPropertyChanged(nameof(HasToggleNotesHotkeyError)); }
+    }
+    public bool HasToggleNotesHotkeyError => !string.IsNullOrEmpty(_toggleNotesHotkeyError);
+
+    public void UpdateHotkey(string actionKey, HotkeyBinding binding)
+    {
+        _settingsService.Update(s =>
+        {
+            switch (actionKey)
+            {
+                case "qr": s.QrCodeHotkey = binding.Clone(); break;
+                case "note": s.QuickNoteHotkey = binding.Clone(); break;
+                case "toggleNotes": s.ToggleAllNotesHotkey = binding.Clone(); break;
+            }
+        });
+
+        RaiseHotkeyDisplayChanged();
+        HotkeysChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void ClearHotkey(string actionKey) => UpdateHotkey(actionKey, new HotkeyBinding { VirtualKey = 0 });
+
+    public void ApplyHotkeyRegistrationStatus(HotkeyRegistrationStatus status)
+    {
+        QrCodeHotkeyError = status.QrOk ? string.Empty : "Сочетание занято системой или другой программой";
+        QuickNoteHotkeyError = status.QuickNoteOk ? string.Empty : "Сочетание занято системой или другой программой";
+        ToggleAllNotesHotkeyError = status.ToggleNotesOk ? string.Empty : "Сочетание занято системой или другой программой";
+    }
+
+    private void RaiseHotkeyDisplayChanged()
+    {
+        OnPropertyChanged(nameof(QrCodeHotkeyText));
+        OnPropertyChanged(nameof(QuickNoteHotkeyText));
+        OnPropertyChanged(nameof(ToggleAllNotesHotkeyText));
     }
 
     public bool IsCheckingForUpdates
@@ -663,6 +803,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshCommand = new RelayCommand(async () => await ExecuteRefreshAsync());
         ShowDevicesViewCommand = new RelayCommand(() => IsDevicesView = true);
         ShowAudioViewCommand = new RelayCommand(() => IsAudioView = true);
+        ShowNotesViewCommand = new RelayCommand(() => IsNotesView = true);
         ShowControlViewCommand = new RelayCommand(() => IsControlView = true);
         ShowSettingsViewCommand = new RelayCommand(() => IsSettingsView = true);
         ConfigureDeviceCommand = new RelayCommand(param =>
@@ -680,6 +821,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             _isUpdateBannerDismissed = true;
             OnPropertyChanged(nameof(IsUpdateBannerVisible));
+        });
+        DismissWhatsNewCommand = new RelayCommand(() => IsWhatsNewBannerVisible = false);
+        ResetDefaultHotkeysCommand = new RelayCommand(() =>
+        {
+            _settingsService.Update(s =>
+            {
+                s.QrCodeHotkey = new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x51 };
+                s.QuickNoteHotkey = new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x4E };
+                s.ToggleAllNotesHotkey = new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x48 };
+            });
+            RaiseHotkeyDisplayChanged();
+            HotkeysChanged?.Invoke(this, EventArgs.Empty);
         });
 
         _monitorService.DevicesUpdated += OnDevicesUpdated;

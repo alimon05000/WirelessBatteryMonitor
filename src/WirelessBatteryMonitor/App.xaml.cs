@@ -4,6 +4,7 @@ using System.Windows;
 using WirelessBatteryMonitor.Services;
 using WirelessBatteryMonitor.Services.Audio;
 using WirelessBatteryMonitor.Services.DeviceControl;
+using WirelessBatteryMonitor.Services.Tools;
 using WirelessBatteryMonitor.ViewModels;
 using WirelessBatteryMonitor.Views;
 
@@ -13,6 +14,7 @@ public partial class App : System.Windows.Application
 {
     private const string SingleInstanceMutexName = @"Local\WirelessBatteryMonitor_SingleInstance_Mutex_v1";
     private const string WakeupEventName = @"Local\WirelessBatteryMonitor_Wakeup_Event_v1";
+    private static string PendingQrPayloadPath => Path.Combine(Path.GetTempPath(), "wbm_pending_qr.txt");
 
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _wakeupEvent;
@@ -26,15 +28,22 @@ public partial class App : System.Windows.Application
     private DeviceControlService? _deviceControlService;
     private NetworkSpeedService? _networkSpeedService;
     private AudioCenterService? _audioCenterService;
+    private NotesService? _notesService;
+    private GlobalHotkeyService? _globalHotkeyService;
+    private RightClickQrService? _rightClickQrService;
+    private FloatingNotesManager? _floatingNotesManager;
     private UpdateService? _updateService;
     private NotificationService? _notificationService;
     private TrayIconService? _trayIconService;
     private DeviceControlViewModel? _deviceControlViewModel;
     private AudioCenterViewModel? _audioCenterViewModel;
+    private NotesManagerViewModel? _notesManagerViewModel;
     private MainViewModel? _mainViewModel;
     private MainWindow? _mainWindow;
     private TrayFlyoutWindow? _flyoutWindow;
     private TaskbarStripWindow? _taskbarStripWindow;
+    private QrPopupWindow? _qrPopupWindow;
+    private QrContextPillWindow? _qrContextPillWindow;
     private bool _isShuttingDown;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -49,12 +58,18 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        // Enforce single running instance; if already running, wake existing instance's main window cleanly
+        // Check for Explorer ".url" right-click ("--qr-file <path>") or direct "--qr <payload>"
+        string? startupQrPayload = ParseStartupQrPayload(e.Args);
+
+        // Enforce single running instance; if already running, wake existing instance (or deliver pending QR payload)
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
         if (!createdNew)
         {
             try
             {
+                if (!string.IsNullOrWhiteSpace(startupQrPayload))
+                    File.WriteAllText(PendingQrPayloadPath, startupQrPayload);
+
                 using var existingEvent = EventWaitHandle.OpenExisting(WakeupEventName);
                 existingEvent.Set();
             }
@@ -67,7 +82,7 @@ public partial class App : System.Windows.Application
         _wakeupEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeupEventName);
         _wakeupRegistration = ThreadPool.RegisterWaitForSingleObject(
             _wakeupEvent,
-            (_, _) => Dispatcher.BeginInvoke(() => _mainWindow?.ShowAndActivate(openSettings: false)),
+            (_, _) => Dispatcher.BeginInvoke(HandleExternalWakeup),
             null,
             Timeout.Infinite,
             executeOnlyOnce: false);
@@ -108,6 +123,10 @@ public partial class App : System.Windows.Application
 
         _deviceControlViewModel = new DeviceControlViewModel(_settingsService, _deviceControlService, Dispatcher);
         _audioCenterViewModel = new AudioCenterViewModel(_audioCenterService, Dispatcher);
+        _notesService = new NotesService();
+        _floatingNotesManager = new FloatingNotesManager(_notesService, _notificationService, Dispatcher);
+        _notesManagerViewModel = new NotesManagerViewModel(_notesService, _floatingNotesManager, Dispatcher);
+
         _mainViewModel = new MainViewModel(
             _settingsService,
             _monitorService,
@@ -119,7 +138,8 @@ public partial class App : System.Windows.Application
             _notificationService)
         {
             DeviceControl = _deviceControlViewModel,
-            AudioCenter = _audioCenterViewModel
+            AudioCenter = _audioCenterViewModel,
+            NotesManager = _notesManagerViewModel
         };
 
         _mainViewModel.UpdateInstallLaunched += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
@@ -138,11 +158,47 @@ public partial class App : System.Windows.Application
         _mainWindow = new MainWindow(_mainViewModel, _themeService, _monitorService);
         _flyoutWindow = new TrayFlyoutWindow(_mainViewModel);
         _taskbarStripWindow = new TaskbarStripWindow(_mainViewModel);
+        _qrPopupWindow = new QrPopupWindow();
+        _qrContextPillWindow = new QrContextPillWindow();
+        _globalHotkeyService = new GlobalHotkeyService(_settingsService);
+        _rightClickQrService = new RightClickQrService(Dispatcher);
+
+        _mainViewModel.ApplyHotkeyRegistrationStatus(_globalHotkeyService.LastStatus);
+
+        // Wire global hotkeys, right-click QR detector, QR popup, and floating overlay notes
+        _globalHotkeyService.QrCodeHotkeyPressed += (_, _) => _ = TriggerQrFromSelectionAsync();
+        _globalHotkeyService.QuickNoteHotkeyPressed += (_, _) => _floatingNotesManager.OpenNewQuickNote(isTemporary: true);
+        _globalHotkeyService.ToggleAllNotesHotkeyPressed += (_, _) => _floatingNotesManager.ToggleAllDesktopNotesVisibility();
+
+        _rightClickQrService.IsPointInsideQrPill = (x, y) => _qrContextPillWindow?.ContainsScreenPoint(x, y) ?? false;
+        _rightClickQrService.ShowRightClickQrPillRequested += (_, args) =>
+            _qrContextPillWindow.ShowNearCursor(args.ScreenX, args.ScreenY, args.PreCapturedText);
+        _rightClickQrService.DismissRightClickQrPillRequested += (_, _) => _qrContextPillWindow.HidePill();
+
+        _qrContextPillWindow.QrActionClicked += (_, data) =>
+            _ = TriggerQrFromRightClickAsync(data.ScreenX, data.ScreenY, data.PreCapturedText);
+
+        _floatingNotesManager.OpenQrFromNoteRequested += (_, text) => _qrPopupWindow.ShowForPayload(text);
+        _notesManagerViewModel.OpenQrToolRequested += (_, _) => OpenQrFromClipboard();
+
+        _mainWindow.HotkeyRecordingChanged += (_, recording) =>
+        {
+            if (recording) _globalHotkeyService.Pause();
+            else _mainViewModel.ApplyHotkeyRegistrationStatus(_globalHotkeyService.ReapplyFromSettings());
+        };
+        _mainViewModel.HotkeysChanged += (_, _) =>
+            _mainViewModel.ApplyHotkeyRegistrationStatus(_globalHotkeyService.ReapplyFromSettings());
+        _mainViewModel.RightClickQrSettingChanged += (_, enabled) =>
+            _rightClickQrService.SetEnabled(enabled);
+
+        _rightClickQrService.SetEnabled(_settingsService.Current.EnableRightClickQrMenu);
 
         // Wire UI & tray interactions
         _trayIconService.LeftClick += (_, _) => Dispatcher.BeginInvoke(() => _flyoutWindow.Toggle(openAudioTab: false));
         _trayIconService.OpenMainWindowRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivate(openSettings: false));
         _trayIconService.OpenAudioCenterRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivateAudio());
+        _trayIconService.NewQuickNoteRequested += (_, _) => Dispatcher.BeginInvoke(() => _floatingNotesManager.OpenNewQuickNote(isTemporary: true));
+        _trayIconService.QrFromClipboardRequested += (_, _) => Dispatcher.BeginInvoke(OpenQrFromClipboard);
         _trayIconService.OpenSettingsRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainWindow.ShowAndActivate(openSettings: true));
         _trayIconService.RefreshRequested += (_, _) => Dispatcher.BeginInvoke(() => _mainViewModel.RefreshCommand.Execute(null));
         _trayIconService.ToggleTaskbarWidgetRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowTaskbarWidget = enabled);
@@ -158,6 +214,8 @@ public partial class App : System.Windows.Application
         _taskbarStripWindow.AudioPillClicked += (_, _) => _flyoutWindow.Toggle(openAudioTab: true);
         _taskbarStripWindow.OpenMainWindowRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: false);
         _taskbarStripWindow.OpenAudioCenterRequested += (_, _) => _mainWindow.ShowAndActivateAudio();
+        _taskbarStripWindow.NewQuickNoteRequested += (_, _) => _floatingNotesManager.OpenNewQuickNote(isTemporary: true);
+        _taskbarStripWindow.QrFromClipboardRequested += (_, _) => OpenQrFromClipboard();
         _taskbarStripWindow.OpenSettingsRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: true);
         _taskbarStripWindow.ExitRequested += (_, _) => ShutdownApplication();
 
@@ -220,6 +278,13 @@ public partial class App : System.Windows.Application
 
         // Start taskbar strip lifecycle (auto-shows once active wireless devices appear)
         _taskbarStripWindow.UpdatePositionAndVisibility();
+
+        // Restore pinned/open floating notes on desktop and show post-update "Что нового" notification & banner
+        _floatingNotesManager.RestoreOpenDesktopNotes();
+        _mainViewModel.CheckAndShowPostUpdateWhatsNew();
+
+        if (!string.IsNullOrWhiteSpace(startupQrPayload))
+            _qrPopupWindow.ShowForPayload(startupQrPayload);
 
         // Start background hardware polling, optional network speed monitor, device control studio & auto-update check
         _monitorService.Start();
@@ -311,6 +376,13 @@ public partial class App : System.Windows.Application
 
         try { _taskbarStripWindow?.ShutdownCleanly(); } catch { }
         try { _flyoutWindow?.Close(); } catch { }
+        try { _qrContextPillWindow?.Close(); } catch { }
+        try { _qrPopupWindow?.Close(); } catch { }
+        try { _floatingNotesManager?.Dispose(); } catch { }
+        try { _globalHotkeyService?.Dispose(); } catch { }
+        try { _rightClickQrService?.Dispose(); } catch { }
+        try { _notesManagerViewModel?.Dispose(); } catch { }
+        try { _notesService?.Dispose(); } catch { }
         try { _mainWindow?.ForceCloseForExit(); } catch { }
         try { _trayIconService?.Dispose(); } catch { }
         try { _notificationService?.Dispose(); } catch { }
@@ -334,5 +406,64 @@ public partial class App : System.Windows.Application
         catch { }
 
         Shutdown(0);
+    }
+
+    private static string? ParseStartupQrPayload(string[] args)
+    {
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i].Equals("--qr-file", StringComparison.OrdinalIgnoreCase))
+                return RightClickQrService.ExtractUrlFromShortcutFile(args[i + 1]);
+            if (args[i].Equals("--qr", StringComparison.OrdinalIgnoreCase))
+                return args[i + 1];
+        }
+        return null;
+    }
+
+    private void HandleExternalWakeup()
+    {
+        try
+        {
+            if (File.Exists(PendingQrPayloadPath))
+            {
+                string payload = File.ReadAllText(PendingQrPayloadPath);
+                try { File.Delete(PendingQrPayloadPath); } catch { }
+                if (!string.IsNullOrWhiteSpace(payload))
+                {
+                    _qrPopupWindow?.ShowForPayload(payload);
+                    return;
+                }
+            }
+        }
+        catch { }
+
+        _mainWindow?.ShowAndActivate(openSettings: false);
+    }
+
+    private async Task TriggerQrFromSelectionAsync()
+    {
+        string? captured = await SelectionCaptureService.CaptureSelectedOrClipboardAsync();
+        await Dispatcher.InvokeAsync(() => _qrPopupWindow?.ShowForPayload(captured));
+    }
+
+    private async Task TriggerQrFromRightClickAsync(int screenX, int screenY, string? preCapturedText)
+    {
+        string? payload = !string.IsNullOrWhiteSpace(preCapturedText)
+            ? preCapturedText
+            : await SelectionCaptureService.CaptureSelectedOrClipboardAsync();
+
+        await Dispatcher.InvokeAsync(() => _qrPopupWindow?.ShowForPayload(payload, screenX, screenY));
+    }
+
+    private void OpenQrFromClipboard()
+    {
+        string? clip = null;
+        try
+        {
+            if (System.Windows.Clipboard.ContainsText())
+                clip = System.Windows.Clipboard.GetText();
+        }
+        catch { }
+        _qrPopupWindow?.ShowForPayload(clip);
     }
 }

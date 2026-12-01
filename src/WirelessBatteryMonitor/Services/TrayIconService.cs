@@ -25,6 +25,8 @@ public sealed class TrayIconService : IDisposable
     public event EventHandler? LeftClick;
     public event EventHandler? OpenMainWindowRequested;
     public event EventHandler? OpenAudioCenterRequested;
+    public event EventHandler? NewQuickNoteRequested;
+    public event EventHandler? QrFromClipboardRequested;
     public event EventHandler? OpenSettingsRequested;
     public event EventHandler? RefreshRequested;
     public event EventHandler<bool>? ToggleTaskbarWidgetRequested;
@@ -50,6 +52,12 @@ public sealed class TrayIconService : IDisposable
 
         var openAudioItem = new ToolStripMenuItem("Открыть аудиоцентр");
         openAudioItem.Click += (_, _) => OpenAudioCenterRequested?.Invoke(this, EventArgs.Empty);
+
+        var newNoteItem = new ToolStripMenuItem("Новая заметка поверх окон");
+        newNoteItem.Click += (_, _) => NewQuickNoteRequested?.Invoke(this, EventArgs.Empty);
+
+        var qrItem = new ToolStripMenuItem("Сделать QR-код (ссылка / буфер)");
+        qrItem.Click += (_, _) => QrFromClipboardRequested?.Invoke(this, EventArgs.Empty);
 
         _taskbarStripItem = new ToolStripMenuItem("Панель заряда в Taskbar")
         {
@@ -85,6 +93,8 @@ public sealed class TrayIconService : IDisposable
 
         menu.Items.Add(openItem);
         menu.Items.Add(openAudioItem);
+        menu.Items.Add(newNoteItem);
+        menu.Items.Add(qrItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_profilesMenuItem);
         menu.Items.Add(_taskbarStripItem);
