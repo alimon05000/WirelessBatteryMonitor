@@ -16,9 +16,9 @@
     <Product>Wireless Device Battery Monitor</Product>
     <Company>WirelessBatteryMonitor</Company>
     <Description>Мониторинг заряда беспроводных устройств в панели задач Windows</Description>
-    <Version>1.6.1</Version>
-    <FileVersion>1.6.1.0</FileVersion>
-    <AssemblyVersion>1.6.1.0</AssemblyVersion>
+    <Version>1.6.2</Version>
+    <FileVersion>1.6.2.0</FileVersion>
+    <AssemblyVersion>1.6.2.0</AssemblyVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>

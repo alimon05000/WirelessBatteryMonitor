@@ -13,7 +13,7 @@
   - **Xbox-контроллеры** — `Windows.Gaming.Input` (`TryGetBatteryReport`) и `XInput 1.4`.
   - **Nintendo Switch Pro Controller / Joy-Con** — прямое чтение HID-отчётов.
   - **Logitech HID++ 2.0 (LIGHTSPEED, Unifying, Logi Bolt)** — чтение реального заряда и названия беспроводных мышей, клавиатур и гарнитур через USB-приёмник 2.4 ГГц.
-  - **Радиоканал 2.4 ГГц (универсальный движок для любых брендов)**: реальное чтение батареи и статуса зарядки для **Lamzu** (Aurora `0x83` и CompX `0x08/0x04`), **AULA** (F75/F87/F99/MK75 — `0x13/0x4A`), **MCHOSE** (A7/L7/K7/G3/G7 Realtek `0x11` и клавиатуры G87/G75/K99 `0x13/0x4A`), **8BitDo** (Ultimate 2.4G / 2 / 2C / Pro 2 + док-станция), **ASUS ROG / TUF** (`0x12 0x07`), **Keychron** (`0xA4` / `0x52`), **Razer** (90-байтный HID), **SteelSeries** (Arctis / Nova), **Corsair** (Void / Slipstream), **HyperX** (Cloud Alpha / Cloud II Wireless), **VXE / VGN / ATK / Darmoshark / Attack Shark / Ajazz / Ardor / Pulsar** и универсальный безопасный опрос OEM-донглов + Windows PnP. Чисто проводные USB-устройства автоматически исключаются из мониторинга заряда.
+  - **Радиоканал 2.4 ГГц (универсальный движок для любых брендов)**: реальное чтение батареи и статуса зарядки для **Lamzu** (Aurora `0x83` и CompX `0x08/0x04`), **AULA** (F75/F87/F99/MK75 — `0x13/0x4A`), **MCHOSE** (наушники **V9 Turbo+ / V9 Pro / S9 Pro / X9** по протоколу `0x55 0x65` на `0xFF90`, мыши **K7 Ultra / K7 V2 Ultra+ / A5 / A7 / L7 / G3 / G7** по `0x4D`, `0x55 0x30` и `0x11`, клавиатуры **G87/G75/K99** по `0x13/0x4A`), **8BitDo** (Ultimate 2.4G / 2 / 2C / Pro 2 + SDL `0x04`), **ASUS ROG / TUF** (`0x12 0x07`), **Keychron** (`0xA4` / `0x52`), **Razer** (90-байтный HID), **SteelSeries** (Arctis / Nova), **Corsair** (Void / Slipstream), **HyperX** (Cloud Alpha / Cloud II Wireless), **VXE / VGN / ATK / Darmoshark / Attack Shark / Ajazz / Ardor / Pulsar** и универсальный безопасный опрос OEM-донглов + Windows PnP. Чисто проводные USB-устройства автоматически исключаются из мониторинга заряда.
   - **Универсальные HID-устройства с дескриптором батареи** (`UsagePage 0x06/0x20`, `0x85/0x66`).
   - Честное отображение: если устройство (или закрытый 2.4 ГГц протокол) не передаёт уровень заряда, отображается статус **«Заряд неизвестен»** без выдуманных значений.
   - Автоматическая дедупликация устройств по MAC-адресу и `ContainerId` Windows.
@@ -42,7 +42,7 @@
 
 ## Установка
 
-1. Запустите готовый установщик **`dist\WirelessBatteryMonitor-Setup-1.6.1.exe`**.
+1. Запустите готовый установщик **`dist\WirelessBatteryMonitor-Setup-1.6.2.exe`**.
 2. Следуйте инструкциям мастера установки (можно выбрать создание ярлыка на рабочем столе и автозапуск вместе с Windows).
 3. Удаление выполняется стандартным способом через **Параметры Windows → Приложения → Установленные приложения** (или Панель управления).
 
@@ -56,4 +56,4 @@
 .\build.ps1
 ```
 
-Готовые файлы (`WirelessBatteryMonitor.exe` и `WirelessBatteryMonitor-Setup-1.6.1.exe`) будут собраны в папке `dist\`.
+Готовые файлы (`WirelessBatteryMonitor.exe` и `WirelessBatteryMonitor-Setup-1.6.2.exe`) будут собраны в папке `dist\`.

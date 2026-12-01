@@ -385,9 +385,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Срочная оптимизация плавности мыши (1000–8000 Гц): блокирующий хук WH_MOUSE_LL полностью заменён на неблокирующий Win32 Raw Input в отдельном потоке — курсор больше никогда не подвисает и не дёргается.\n" +
-        "• Аудиоцентр переведён на фоновый поток, добавлено кэширование HID-шины и бережный опрос 2.4 ГГц / Logitech-донглов + оптимизирована панель в Taskbar (~0% нагрузки в фоне).\n" +
-        "• Расширена поддержка 8BitDo Ultimate (SDL-отчёты 0x04 / 0x01 / 0x30) + сохранена калибровка стиков любых геймпадов (PS, Xbox, 8BitDo) по Bluetooth, 2.4 ГГц и USB.";
+        "• Полная поддержка беспроводных наушников MCHOSE V9 Turbo+ (3837:600A), V9 Pro (291D:385D), S9 Pro, X9 — обнаружение, иконка гарнитуры и точный заряд по радиоканалу 2.4 ГГц (протокол 0x55 0x65 на UsagePage 0xFF90) с защитой от битых кадров 0x1A.\n" +
+        "• Расширена поддержка всех моделей MCHOSE: новое поколение 4D-мышей (K7 Ultra / K7 V2 Ultra+ / A5 V3 / A7 V3), мышь G7 (A8A5:2255), A7 / L7 / G3 и клавиатуры G87 / G75 / K99.\n" +
+        "• Сохранены все оптимизации плавности мыши 1000–8000 Гц (Raw Input, фоновый аудиоцентр, кэш HID) и калибровка стиков любых геймпадов.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -399,7 +399,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Исправлены подвисания и рывки мыши (Raw Input вместо WH_MOUSE_LL, фоновый аудиоцентр, кэш HID и Taskbar) + улучшена поддержка 8BitDo Ultimate.");
+                "Добавлены беспроводные наушники MCHOSE V9 Turbo+ / V9 Pro / S9 / X9 (2.4 ГГц) и расширена поддержка всех мышей и клавиатур MCHOSE.");
         }
     }
 

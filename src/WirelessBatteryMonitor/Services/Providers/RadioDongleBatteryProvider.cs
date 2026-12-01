@@ -54,7 +54,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             if (!RadioDongleParsers.IsRadio24GhzPeripheral(primary.VendorId, primary.ProductId, bestProduct, bestMfg))
                 continue;
 
-            DeviceType devType = ClassifyGroup(list, primary.VendorId, bestProduct);
+            DeviceType devType = ClassifyGroup(list, primary.VendorId, primary.ProductId, bestProduct);
             string displayName = BuildFriendlyName(primary.VendorId, primary.ProductId, bestProduct, bestMfg, devType);
 
             string fallbackId = primary.ContainerId.HasValue
@@ -118,11 +118,16 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 battery = await TryReadKeychronBatteryAsync(list, ct);
                 if (battery.IsValid) providerLabel = "Keychron 2.4 GHz HID";
             }
-            else if (primary.VendorId is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid ||
+            else if (primary.VendorId is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid
+                                      or RadioDongleParsers.MchoseV9ProVid or RadioDongleParsers.MchoseG7Vid ||
                      (bestProduct?.Contains("mchose", StringComparison.OrdinalIgnoreCase) ?? false))
             {
-                battery = TryReadMchoseRealtekBattery(list);
-                if (battery.IsValid) providerLabel = "MCHOSE 2.4 GHz HID";
+                var (mcBatt, mcLabel) = await TryReadMchoseUnifiedBatteryAsync(primary.VendorId, primary.ProductId, devType, bestProduct, list, ct);
+                if (mcBatt.IsValid)
+                {
+                    battery = mcBatt;
+                    providerLabel = mcLabel;
+                }
             }
 
             // === Step 2: Universal Cross-Brand Read-Only OEM Probe Chain ===
@@ -476,6 +481,199 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return await TryReadQmkRawHidBatteryAsync(interfaces, ct);
     }
 
+    // === MCHOSE UNIFIED FAMILY (Headsets V9 Turbo+/V9 Pro/S9/X9, 4D Mice K7/A5/A7, G7, Realtek Mice) ===
+
+    private static Task<(ParsedBattery Battery, string Label)> TryReadMchoseUnifiedBatteryAsync(
+        ushort vid,
+        ushort pid,
+        DeviceType devType,
+        string? productName,
+        List<HidNative.HidDeviceInfo> interfaces,
+        CancellationToken ct)
+    {
+        return Task.Run(() =>
+        {
+            // 1. MCHOSE Wireless Headsets (V9 Turbo+ 3837:600A, V9 Pro 291D:385D, S9 Pro, X9): 0x55 0x65 Interrupt protocol
+            if (devType == DeviceType.Headphones || RadioDongleParsers.IsMchoseHeadset(vid, pid, productName))
+            {
+                var hs = TryReadMchoseHeadsetBattery(interfaces, ct);
+                if (hs.IsValid)
+                    return (hs, "MCHOSE Headset 2.4 GHz HID");
+
+                // Do NOT fall through to mouse/keyboard probes on a C-Media headset endpoint!
+                return (default(ParsedBattery), "Радиоканал 2.4 ГГц");
+            }
+
+            // 2. MCHOSE G7 2.4G Mouse (0xA8A5:0x2255): 65-byte Interrupt 0x55 0x30
+            if (vid == RadioDongleParsers.MchoseG7Vid && pid == 0x2255)
+            {
+                var g7 = TryReadMchoseG7Battery(interfaces, ct);
+                if (g7.IsValid)
+                    return (g7, "MCHOSE G7 2.4 GHz HID");
+            }
+
+            // 3. MCHOSE Next-Gen 4D-Frame Mice (0x3837: K7 Ultra / K7 V2 Ultra+ / A5 V3 / A7 V3): 64-byte Interrupt 0x4D 0x0900
+            if (RadioDongleParsers.IsMchose4DMousePid(vid, pid) ||
+                (vid == RadioDongleParsers.MchoseG3Vid && devType == DeviceType.Mouse &&
+                 interfaces.Any(x => x.UsagePage >= 0xFF00 && x.InputReportLength == 64 && x.OutputReportLength == 64)))
+            {
+                var m4d = TryReadMchose4DMouseBattery(interfaces, ct);
+                if (m4d.IsValid)
+                    return (m4d, "MCHOSE 4D 2.4 GHz HID");
+            }
+
+            // 4. MCHOSE Realtek Legacy Mice (0x5253 / 0x3837 A5 V2 / A7 / L7 / G3 V2): Inverted Feature Report 0x11
+            var realtek = TryReadMchoseRealtekBattery(interfaces);
+            if (realtek.IsValid)
+                return (realtek, "MCHOSE 2.4 GHz HID");
+
+            return (default(ParsedBattery), "Радиоканал 2.4 ГГц");
+        }, ct);
+    }
+
+    private static ParsedBattery TryReadMchoseHeadsetBattery(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
+    {
+        // Prioritize UsagePage 0xFF90 / Usage 0x0001 (64/64 Interrupt) — verified on MCHOSE V9 Turbo+ (3837:600A)
+        // Avoid touching C-Media audio/feature endpoints (0xFF21 / 0xFF22 / 0xFF82) when 0xFF90 exists!
+        var candidates = interfaces
+            .Where(x => x.UsagePage == 0xFF90 && x.InputReportLength is 64 or 65 && x.OutputReportLength is 64 or 65)
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            candidates = interfaces
+                .Where(x => x.UsagePage >= 0xFF00 && x.UsagePage is not (0xFF21 or 0xFF22 or 0xFF82) &&
+                            x.InputReportLength is 64 or 65 && x.OutputReportLength is 64 or 65)
+                .Take(2)
+                .ToList();
+        }
+
+        foreach (var iface in candidates)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            // Up to 2 attempts: V9 Turbo+ on weaker USB ports occasionally returns a 0x1A degraded frame once before healthy reply
+            for (int attempt = 0; attempt < 2 && !ct.IsCancellationRequested; attempt++)
+            {
+                var req = RadioDongleParsers.BuildMchoseHeadsetBatteryRequest(iface.OutputReportLength);
+                var resp = SendSingleHandleInterruptQuery(
+                    iface, req, writeTimeoutMs: 400, readWindowMs: 850, ct,
+                    responseMatcher: r => RadioDongleParsers.ParseMchoseHeadsetBatteryResponse(r).IsValid);
+
+                if (resp is not null)
+                {
+                    var parsed = RadioDongleParsers.ParseMchoseHeadsetBatteryResponse(resp);
+                    if (parsed.IsValid)
+                        return parsed;
+                }
+
+                if (attempt == 0 && !ct.IsCancellationRequested)
+                    Thread.Sleep(120);
+            }
+        }
+
+        return default;
+    }
+
+    private static ParsedBattery TryReadMchose4DMouseBattery(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
+    {
+        var candidates = interfaces
+            .Where(x => x.UsagePage >= 0xFF00 && x.InputReportLength == 64 && x.OutputReportLength == 64)
+            .OrderByDescending(x => x.UsagePage is 0xFF01 or 0xFF02 or 0xFF00)
+            .Take(2);
+
+        foreach (var iface in candidates)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            for (int attempt = 0; attempt < 2 && !ct.IsCancellationRequested; attempt++)
+            {
+                var req = RadioDongleParsers.BuildMchose4DMouseBatteryRequest(64);
+                var resp = SendSingleHandleInterruptQuery(
+                    iface, req, writeTimeoutMs: 300, readWindowMs: 450, ct,
+                    responseMatcher: r => RadioDongleParsers.ParseMchose4DMouseBatteryResponse(r).IsValid);
+
+                if (resp is not null)
+                {
+                    var parsed = RadioDongleParsers.ParseMchose4DMouseBatteryResponse(resp);
+                    if (parsed.IsValid)
+                        return parsed;
+                }
+
+                if (attempt == 0 && !ct.IsCancellationRequested)
+                    Thread.Sleep(80);
+            }
+        }
+
+        return default;
+    }
+
+    private static ParsedBattery TryReadMchoseG7Battery(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
+    {
+        var candidates = interfaces
+            .Where(x => x.UsagePage == 0xFF01 && x.InputReportLength == 65 && x.OutputReportLength == 65)
+            .Take(2);
+
+        foreach (var iface in candidates)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var req = RadioDongleParsers.BuildMchoseG7BatteryRequest(65);
+            var resp = SendSingleHandleInterruptQuery(
+                iface, req, writeTimeoutMs: 300, readWindowMs: 450, ct,
+                responseMatcher: r => RadioDongleParsers.ParseMchoseG7BatteryResponse(r).IsValid);
+
+            if (resp is not null)
+            {
+                var parsed = RadioDongleParsers.ParseMchoseG7BatteryResponse(resp);
+                if (parsed.IsValid)
+                    return parsed;
+            }
+        }
+
+        return default;
+    }
+
+    private static byte[]? SendSingleHandleInterruptQuery(
+        HidNative.HidDeviceInfo iface,
+        byte[] request,
+        int writeTimeoutMs,
+        int readWindowMs,
+        CancellationToken ct,
+        Func<byte[], bool> responseMatcher)
+    {
+        try
+        {
+            using var handle = HidNative.OpenHidOverlapped(iface.DevicePath, writeAccess: true);
+            if (handle.IsInvalid)
+                return null;
+
+            if (!HidNative.WriteWithTimeout(handle, request, writeTimeoutMs))
+                return null;
+
+            var resp = new byte[Math.Max((int)iface.InputReportLength, 64)];
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            while (!ct.IsCancellationRequested && sw.ElapsedMilliseconds < readWindowMs)
+            {
+                int remain = Math.Max(40, readWindowMs - (int)sw.ElapsedMilliseconds);
+                int n = HidNative.ReadWithTimeout(handle, resp, remain);
+                if (n <= 0)
+                    break;
+
+                var packet = resp[..n];
+                if (responseMatcher(packet))
+                    return packet;
+            }
+        }
+        catch (Exception ex)
+        {
+            LogService.Warn($"HID interrupt query warning ({iface.VendorId:X4}:{iface.ProductId:X4}): {ex.Message}");
+        }
+
+        return null;
+    }
+
     // === MCHOSE REALTEK (VID 0x5253 / 0x3837 — Inverted Feature Report 0x11) ===
 
     private static ParsedBattery TryReadMchoseRealtekBattery(List<HidNative.HidDeviceInfo> interfaces)
@@ -531,6 +729,17 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             .Where(x => x.UsagePage >= 0xFF00)
             .OrderByDescending(x => x.UsagePage is 0xFF02 or 0xFF05 or 0xFFFF or 0xFF60)
             .ToList();
+
+        // For wireless headsets exposing 0xFF90 64-byte interrupt endpoint (MCHOSE / C-Media ODM), try 0x55 0x65 FIRST!
+        if (devType == DeviceType.Headphones)
+        {
+            var hs = TryReadMchoseHeadsetBattery(vendorIfaces, ct);
+            if (hs.IsValid)
+                return (hs, "2.4 GHz Headset HID");
+
+            // Never send mouse/keyboard probes (Aurora/CompX) to a C-Media audio headset dongle!
+            return (default, "Радиоканал 2.4 ГГц");
+        }
 
         // For keyboards, try the 20-byte CompX/AULA/MCHOSE keyboard protocol (Report 0x13 / 0x4A) FIRST!
         if (devType == DeviceType.Keyboard)
@@ -834,15 +1043,20 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         }
     }
 
-    private static DeviceType ClassifyGroup(List<HidNative.HidDeviceInfo> list, ushort vid, string? productName)
+    private static DeviceType ClassifyGroup(List<HidNative.HidDeviceInfo> list, ushort vid, ushort pid, string? productName)
     {
         if (vid == RadioDongleParsers.EightBitDoVid)
             return DeviceType.Gamepad;
 
+        if (RadioDongleParsers.IsMchoseHeadset(vid, pid, productName))
+            return DeviceType.Headphones;
+
         if (vid == RadioDongleParsers.MchoseKeyboardVid)
             return DeviceType.Keyboard;
 
-        if (vid is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.LamzuAuroraVid1 or RadioDongleParsers.LamzuAuroraVid2)
+        if (vid is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG7Vid
+                or RadioDongleParsers.LamzuAuroraVid1 or RadioDongleParsers.LamzuAuroraVid2 ||
+            RadioDongleParsers.IsMchose4DMousePid(vid, pid))
             return DeviceType.Mouse;
 
         var byName = DeviceClassifier.Classify(productName);
@@ -859,7 +1073,8 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         }
 
         if (list.Any(x => x.UsagePage == 0x01 && x.Usage is 0x04 or 0x05)) return DeviceType.Gamepad;
-        if (list.Any(x => x.UsagePage == 0x0C && x.Usage == 0x01) &&
+        // Telephony (0x0B) or Consumer Control (0x0C) without Mouse/Keyboard = Wireless Headset
+        if (list.Any(x => x.UsagePage is 0x0B or 0x0C) &&
             !list.Any(x => x.UsagePage == 0x01 && x.Usage is 0x02 or 0x06)) return DeviceType.Headphones;
         if (list.Any(x => x.UsagePage == 0x01 && x.Usage == 0x02) &&
             !list.Any(x => x.UsagePage == 0x01 && x.Usage == 0x06)) return DeviceType.Mouse;
@@ -901,7 +1116,9 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             RadioDongleParsers.CorsairVid => "Corsair",
             RadioDongleParsers.HyperXKingstonVid or RadioDongleParsers.HyperXHpVid => "HyperX",
             RadioDongleParsers.LamzuAuroraVid1 or RadioDongleParsers.LamzuAuroraVid2 => "Lamzu",
-            RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid or RadioDongleParsers.MchoseKeyboardVid => "MCHOSE",
+            RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid
+                or RadioDongleParsers.MchoseKeyboardVid or RadioDongleParsers.MchoseV9ProVid
+                or RadioDongleParsers.MchoseG7Vid => "MCHOSE",
             RadioDongleParsers.EightBitDoVid => "8BitDo",
             RadioDongleParsers.AsusVid => "ASUS ROG",
             RadioDongleParsers.KeychronVid => "Keychron",

@@ -84,7 +84,7 @@ public static class DeviceClassifier
             if (ContainsAny(n, "airpods", "buds", "earbud", "wf-1000", "wf-", "earphone", "tws", "freebuds", "pods"))
                 return DeviceType.Earbuds;
 
-            if (ContainsAny(n, "headphone", "headset", "wh-1000", "wh-", "quietcomfort", "qc35", "qc45", "arctis", "cloud", "barracuda", "blackshark", "kraken", "g733", "g pro x", "beats", "marshall", "jbl tune", "jbl live", "наушник", "гарнитур"))
+            if (ContainsAny(n, "headphone", "headset", "wh-1000", "wh-", "quietcomfort", "qc35", "qc45", "arctis", "cloud", "barracuda", "blackshark", "kraken", "g733", "g pro x", "beats", "marshall", "jbl tune", "jbl live", "v9 turbo", "v9 pro", "s9 pro", "mchose v9", "mchose s9", "mchose x9", "mchose g9", "hs80", "virtuoso", "void", "наушник", "гарнитур"))
                 return DeviceType.Headphones;
 
             if (ContainsAny(n, "speaker", "boombox", "flip ", "charge ", "xtreme", "soundlink", "homepod", "колонка", "динамик", "jbl go", "jbl clip"))

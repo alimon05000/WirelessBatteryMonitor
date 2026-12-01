@@ -375,4 +375,63 @@ public class RadioDongleTests
             "G435 Bluetooth Gaming Headset",
             @"BTHENUM\DEV_40589947B06D"));
     }
+
+    [Fact]
+    public void MchoseHeadsetAndExtendedFamily_DiscoverClassifyAndParseAccurately()
+    {
+        // MCHOSE V9 Turbo+ (3837:600A) & V9 Pro (291D:385D) must be discovered as 2.4G headsets
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x3837, 0x600A, "MCHOSE V9 Turbo+", "C-Media Electronics Inc"));
+        Assert.True(RadioDongleParsers.IsMchoseHeadset(0x3837, 0x600A, "MCHOSE V9 Turbo+"));
+        Assert.Equal(DeviceType.Headphones, WirelessBatteryMonitor.Services.Providers.DeviceClassifier.Classify("MCHOSE V9 Turbo+"));
+
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x291D, 0x385D, "MCHOSE V9 Pro", "MCHOSE"));
+        Assert.True(RadioDongleParsers.IsMchoseHeadset(0x291D, 0x385D, "MCHOSE V9 Pro"));
+
+        // Secondary RGB-only companion (3837:6008) and wired-only mice (418C / 40A6 / 4028) must be excluded
+        Assert.False(RadioDongleParsers.IsRadio24GhzPeripheral(0x3837, 0x6008, "V9 Turbo", "wch.cn"));
+        Assert.False(RadioDongleParsers.IsRadio24GhzPeripheral(0x3837, 0x418C, "MCHOSE G3 V2", "MCHOSE"));
+        Assert.False(RadioDongleParsers.IsRadio24GhzPeripheral(0x3837, 0x4028, "MCHOSE K7 V2 Ultra+", "MCHOSE"));
+
+        // MCHOSE V9 Turbo+ 64-byte Interrupt query & response (healthy + degraded 0x1A rejection)
+        var hsReq = RadioDongleParsers.BuildMchoseHeadsetBatteryRequest(64);
+        Assert.Equal(64, hsReq.Length);
+        Assert.Equal(new byte[] { 0x55, 0x65, 0x01 }, hsReq[..3]);
+
+        var hsOk = new byte[64];
+        hsOk[0] = 0x55; hsOk[1] = 0x65; hsOk[2] = 0x64; hsOk[3] = 0x02; // 100%
+        var parsedOk = RadioDongleParsers.ParseMchoseHeadsetBatteryResponse(hsOk);
+        Assert.True(parsedOk.IsValid);
+        Assert.Equal(100, parsedOk.Percent);
+        Assert.Equal(BatteryStatus.Discharging, parsedOk.Status);
+
+        var hsDegraded = new byte[64];
+        hsDegraded[0] = 0x55; hsDegraded[1] = 0x65; hsDegraded[2] = 0x00; hsDegraded[3] = 0x1A;
+        Assert.False(RadioDongleParsers.ParseMchoseHeadsetBatteryResponse(hsDegraded).IsValid);
+
+        // MCHOSE Next-Gen 4D Mouse (K7 V2 Ultra+ 3837:1018)
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x3837, 0x1018, "MCHOSE K7 V2 Ultra+", "MCHOSE"));
+        var m4dReq = RadioDongleParsers.BuildMchose4DMouseBatteryRequest(64);
+        Assert.Equal(0x4D, m4dReq[0]);
+        Assert.Equal(0x09, m4dReq[5]);
+        Assert.Equal(0x08, m4dReq[8]); // XOR(0,0,0,9,0,1)
+
+        var m4dResp = new byte[64];
+        m4dResp[0] = 0x4D; m4dResp[4] = 0x00; m4dResp[5] = 0x09;
+        m4dResp[18] = 1; m4dResp[19] = 1; m4dResp[20] = 77;
+        var p4d = RadioDongleParsers.ParseMchose4DMouseBatteryResponse(m4dResp);
+        Assert.True(p4d.IsValid);
+        Assert.Equal(77, p4d.Percent);
+        Assert.Equal(BatteryStatus.Charging, p4d.Status);
+
+        m4dResp[8] = 0xFF; // Busy frame must be rejected
+        Assert.False(RadioDongleParsers.ParseMchose4DMouseBatteryResponse(m4dResp).IsValid);
+
+        // MCHOSE G7 Mouse (A8A5:2255)
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0xA8A5, 0x2255, "MCHOSE G7", "MCHOSE"));
+        var g7Resp = new byte[65];
+        g7Resp[1] = 0xAA; g7Resp[2] = 0x30; g7Resp[9] = 64;
+        var pg7 = RadioDongleParsers.ParseMchoseG7BatteryResponse(g7Resp);
+        Assert.True(pg7.IsValid);
+        Assert.Equal(64, pg7.Percent);
+    }
 }

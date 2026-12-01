@@ -28,6 +28,8 @@ public static class RadioDongleParsers
     public const ushort MchoseRealtekVid = 0x5253;
     public const ushort MchoseG3Vid = 0x3837;
     public const ushort MchoseKeyboardVid = 0x41E4;
+    public const ushort MchoseV9ProVid = 0x291D;
+    public const ushort MchoseG7Vid = 0xA8A5;
     public const ushort NordicVid = 0x1915;
 
     // Known dedicated 2.4 GHz wireless dongle silicon/brand Vendor IDs (wireless-only receivers)
@@ -55,8 +57,8 @@ public static class RadioDongleParsers
         if (vid == 0 || pid == 0)
             return false;
 
-        // Explicitly exclude known wired-only PIDs under hybrid wireless/wired VIDs
-        if (vid == MchoseG3Vid && pid == 0x418C) // MCHOSE G3 V2 Wired
+        // Explicitly exclude known wired-only or secondary RGB-only companion PIDs under hybrid VIDs
+        if (vid == MchoseG3Vid && pid is 0x418C or 0x40A6 or 0x4028 or 0x6008)
             return false;
 
         // 1. Known wireless-only chipset / dongle Vendor IDs
@@ -101,6 +103,7 @@ public static class RadioDongleParsers
                 n.Contains("rf ", StringComparison.Ordinal) ||
                 n.Contains("air ", StringComparison.Ordinal) ||
                 n.Contains("lamzu", StringComparison.Ordinal) ||
+                (n.Contains("mchose", StringComparison.Ordinal) && !n.Contains("wired", StringComparison.Ordinal)) ||
                 n.Contains("8bitdo", StringComparison.Ordinal) && (n.Contains("ultimate", StringComparison.Ordinal) || n.Contains("dock", StringComparison.Ordinal) || n.Contains("adapter", StringComparison.Ordinal)) ||
                 n.Contains("беспровод", StringComparison.Ordinal);
 
@@ -443,6 +446,161 @@ public static class RadioDongleParsers
         return new ParsedBattery(decryptedPct, status, true);
     }
 
+    // === MCHOSE HEADSET 0x55 0x65 PROTOCOL (V9 Turbo+ 3837:600A, V9 Pro 291D:385D, S9 Pro, X9) ===
+
+    /// <summary>
+    /// Builds the 64-byte interrupt query for MCHOSE wireless headsets (UsagePage 0xFF90 / Usage 0x0001):
+    /// [0]=0x55, [1]=0x65, [2]=0x01, rest 0x00.
+    /// </summary>
+    public static byte[] BuildMchoseHeadsetBatteryRequest(int reportLength = 64)
+    {
+        int len = Math.Max(reportLength, 64);
+        var buf = new byte[len];
+        if (len >= 65)
+        {
+            buf[0] = 0x00;
+            buf[1] = 0x55;
+            buf[2] = 0x65;
+            buf[3] = 0x01;
+        }
+        else
+        {
+            buf[0] = 0x55;
+            buf[1] = 0x65;
+            buf[2] = 0x01;
+        }
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses MCHOSE V9 Turbo+ / V9 Pro / X9 headset reply: [0]=0x55, [1]=0x65, [2]=percent (1..100), [3]=status.
+    /// Status byte 0x1A indicates a degraded RF link / unavailable reading (NOT charging, NOT 0%) and must be discarded.
+    /// </summary>
+    public static ParsedBattery ParseMchoseHeadsetBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        int off = -1;
+        if (resp.Length >= 4 && resp[0] == 0x55 && resp[1] == 0x65)
+            off = 0;
+        else if (resp.Length >= 5 && resp[0] == 0x00 && resp[1] == 0x55 && resp[2] == 0x65)
+            off = 1;
+        else
+            return default;
+
+        byte pct = resp[off + 2];
+        byte statusByte = resp[off + 3];
+
+        // 55 65 00 1A = degraded link / unavailable reading (never report as 0% or charging!)
+        if (statusByte == 0x1A || pct == 0 || pct > 100)
+            return default;
+
+        return new ParsedBattery(pct, BatteryStatus.Discharging, true);
+    }
+
+    // === MCHOSE 4D-FRAME MOUSE PROTOCOL (VID 0x3837: K7 Ultra, K7 V2 Ultra+, A5 V3, A7 V3) ===
+
+    /// <summary>
+    /// Builds the 64-byte 0x4D Device Info query (Cmd 0x0900) with XOR checksum over bytes [2..7].
+    /// </summary>
+    public static byte[] BuildMchose4DMouseBatteryRequest(int reportLength = 64)
+    {
+        int len = Math.Max(reportLength, 64);
+        var buf = new byte[len];
+        buf[0] = 0x4D; // Report ID
+        buf[1] = 0x01; // Version
+        buf[2] = 0x00; // Flags
+        buf[3] = 0x00; // Data len
+        buf[4] = 0x00; // Cmd lo (0x0900)
+        buf[5] = 0x09; // Cmd hi (0x0900)
+        buf[6] = 0x00; // BizCode
+        buf[7] = 0x01; // Sequence
+        byte xor = 0;
+        for (int i = 2; i <= 7; i++) xor ^= buf[i];
+        buf[8] = xor;
+        return buf;
+    }
+
+    public static ParsedBattery ParseMchose4DMouseBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        if (resp.Length < 21 || resp[0] != 0x4D || resp[4] != 0x00 || resp[5] != 0x09)
+            return default;
+
+        // Busy / waking frame has data[0] (resp[8]) == 0xFF
+        if (resp[8] == 0xFF)
+            return default;
+
+        byte connected = resp[18];
+        byte charging = resp[19];
+        byte pct = resp[20];
+
+        if (connected == 0 || pct == 0 || pct > 100)
+            return default;
+
+        var status = charging == 1
+            ? (pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+
+        return new ParsedBattery(pct, status, true);
+    }
+
+    // === MCHOSE G7 2.4G MOUSE PROTOCOL (VID 0xA8A5, PID 0x2255, 65-byte Interrupt) ===
+
+    public static byte[] BuildMchoseG7BatteryRequest(int reportLength = 65)
+    {
+        int len = Math.Max(reportLength, 65);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0x55;
+        buf[2] = 0x30;
+        buf[3] = 0xA5;
+        buf[4] = 0x0B;
+        buf[5] = 0x2E;
+        buf[6] = 0x01;
+        buf[7] = 0x01;
+        buf[8] = 0x01;
+        return buf;
+    }
+
+    public static ParsedBattery ParseMchoseG7BatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        if (resp.Length < 10 || resp[1] != 0xAA || resp[2] != 0x30)
+            return default;
+
+        byte pct = resp[9];
+        if (pct == 0 || pct > 100)
+            return default;
+
+        return new ParsedBattery(pct, BatteryStatus.Discharging, true);
+    }
+
+    public static bool IsMchoseHeadset(ushort vid, ushort pid, string? productName)
+    {
+        if (vid == MchoseG3Vid && pid is 0x600A or 0x6009 or 0x600B or 0x600C)
+            return true;
+
+        if (vid == MchoseV9ProVid && pid == 0x385D)
+            return true;
+
+        if (!string.IsNullOrWhiteSpace(productName))
+        {
+            var n = productName.ToLowerInvariant();
+            if (n.Contains("mchose", StringComparison.Ordinal) &&
+                (n.Contains("v9", StringComparison.Ordinal) ||
+                 n.Contains("s9", StringComparison.Ordinal) ||
+                 n.Contains("x9", StringComparison.Ordinal) ||
+                 n.Contains("g9", StringComparison.Ordinal) ||
+                 n.Contains("headset", StringComparison.Ordinal) ||
+                 n.Contains("headphone", StringComparison.Ordinal)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool IsMchose4DMousePid(ushort vid, ushort pid) =>
+        vid == MchoseG3Vid && pid is 0x1001 or 0x1014 or 0x1016 or 0x1018 or 0x101C or 0x101D;
+
     // === 8BITDO WIRELESS PROTOCOL (VID 0x2DC8 — Ultimate 2.4G / Ultimate 2 / 2C / Pro 2 + Dock) ===
 
     public static byte[] Build8BitDoStatusRequest(int reportLength = 64, bool shortMode = false)
@@ -644,7 +802,9 @@ public static class RadioDongleParsers
 
     public static bool IsKnownMchoseWirelessPid(ushort vid, ushort pid) =>
         vid is MchoseRealtekVid or MchoseKeyboardVid ||
-        (vid == MchoseG3Vid && pid is 0x4245 or 0x4246);
+        (vid == MchoseG3Vid && pid is not (0x418C or 0x40A6 or 0x4028 or 0x6008)) ||
+        (vid == MchoseV9ProVid && pid == 0x385D) ||
+        (vid == MchoseG7Vid && pid == 0x2255);
 
     public static bool IsKnownAsusRogWirelessPid(ushort vid, ushort pid) => vid == AsusVid && pid is
         0x18E5 or 0x1958 or 0x197D or 0x197F or 0x1994 or 0x19B6 or 0x1A1E or 0x1A30 or

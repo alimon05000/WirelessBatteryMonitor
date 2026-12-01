@@ -58,7 +58,9 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
                 or Parsers.RadioDongleParsers.EightBitDoVid
                 or Parsers.RadioDongleParsers.MchoseRealtekVid
                 or Parsers.RadioDongleParsers.MchoseG3Vid
-                or Parsers.RadioDongleParsers.MchoseKeyboardVid)
+                or Parsers.RadioDongleParsers.MchoseKeyboardVid
+                or Parsers.RadioDongleParsers.MchoseV9ProVid
+                or Parsers.RadioDongleParsers.MchoseG7Vid)
             {
                 continue;
             }
