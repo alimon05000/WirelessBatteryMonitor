@@ -1,0 +1,420 @@
+<UserControl x:Class="WirelessBatteryMonitor.Views.GamepadCalibrationPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{StaticResource PrimaryFont}">
+
+    <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="16,14">
+        <StackPanel>
+            <!-- ==================== HEADER ==================== -->
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Width="34" Height="34" CornerRadius="9"
+                        Background="{DynamicResource AccentSoftBrush}"
+                        Margin="0,0,10,0" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE7FC;"
+                               FontFamily="{StaticResource FluentIconFont}"
+                               FontSize="16"
+                               Foreground="{DynamicResource AccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Калибровка стиков геймпада" FontSize="14.5" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding ReaderStatusText}"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <Border Grid.Column="2"
+                        CornerRadius="10"
+                        Padding="10,4"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource AccentSoftBrush}">
+                    <TextBlock Text="{Binding ConnectionBadgeText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}"/>
+                </Border>
+            </Grid>
+
+            <!-- Active Calibration Guide / Feedback Banner -->
+            <Border Margin="0,0,0,10"
+                    Padding="11,8"
+                    CornerRadius="8"
+                    Background="{DynamicResource AccentSoftBrush}"
+                    BorderBrush="{DynamicResource AccentBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding HasCalibrationBanner, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE946;"
+                               FontFamily="{StaticResource FluentIconFont}"
+                               FontSize="13.5"
+                               Foreground="{DynamicResource AccentBrush}"
+                               VerticalAlignment="Top"
+                               Margin="0,1,8,0"/>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding CalibrationBannerText}"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+
+            <!-- ==================== DUAL LIVE STICK RADARS ==================== -->
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- LEFT STICK CARD -->
+                <Border Grid.Column="0"
+                        CornerRadius="10"
+                        Padding="12,10"
+                        Background="{DynamicResource SubtleBackgroundBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,6">
+                            <TextBlock Text="Левый стик (L)" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Border HorizontalAlignment="Right" CornerRadius="6" Padding="7,2" Background="{DynamicResource CardBackgroundBrush}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="6" Height="6" Fill="{Binding LeftDriftBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock Text="{Binding LeftDriftBadgeText}" FontSize="11" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- 156x156 Interactive Radar Canvas -->
+                        <Canvas Width="156" Height="156" HorizontalAlignment="Center" ClipToBounds="True" Margin="0,2,0,6">
+                            <!-- Unit circle outer rim (r = 60, diameter = 120, offset = 18) -->
+                            <Ellipse Width="120" Height="120" Canvas.Left="18" Canvas.Top="18"
+                                     Fill="{DynamicResource CardBackgroundBrush}"
+                                     Stroke="{DynamicResource CardBorderBrush}"
+                                     StrokeThickness="1.5"/>
+
+                            <!-- Inner 50% reference circle (r = 30, diameter = 60, offset = 48) -->
+                            <Ellipse Width="60" Height="60" Canvas.Left="48" Canvas.Top="48"
+                                     Stroke="{DynamicResource DividerBrush}"
+                                     StrokeThickness="1"
+                                     StrokeDashArray="3,3"/>
+
+                            <!-- Crosshair Axes -->
+                            <Line X1="18" Y1="78" X2="138" Y2="78" Stroke="{DynamicResource DividerBrush}" StrokeThickness="1"/>
+                            <Line X1="78" Y1="18" X2="78" Y2="138" Stroke="{DynamicResource DividerBrush}" StrokeThickness="1"/>
+
+                            <!-- Dynamic Inner Deadzone Ring -->
+                            <Ellipse Width="{Binding DeadzoneCircleDiameter}"
+                                     Height="{Binding DeadzoneCircleDiameter}"
+                                     Canvas.Left="{Binding DeadzoneCircleOffset}"
+                                     Canvas.Top="{Binding DeadzoneCircleOffset}"
+                                     Fill="{DynamicResource AccentSoftBrush}"
+                                     Stroke="{DynamicResource AccentBrush}"
+                                     StrokeThickness="1"
+                                     Opacity="0.65"/>
+
+                            <!-- 360° Live Circularity Trace Polygon -->
+                            <Polygon Points="{Binding LeftCircularityPoints}"
+                                     Fill="#2622C55E"
+                                     Stroke="#CC22C55E"
+                                     StrokeThickness="1.6"
+                                     StrokeLineJoin="Round"/>
+
+                            <!-- Raw Uncalibrated Stick Position Dot (subtle gray) -->
+                            <Ellipse Width="8" Height="8"
+                                     Canvas.Left="{Binding LeftRawDotLeft}"
+                                     Canvas.Top="{Binding LeftRawDotTop}"
+                                     Fill="{DynamicResource TextTertiaryBrush}"
+                                     Opacity="0.75"
+                                     ToolTip="Сырое положение без калибровки"/>
+
+                            <!-- Calibrated Stick Position Dot (bright accent cyan) -->
+                            <Ellipse Width="12" Height="12"
+                                     Canvas.Left="{Binding LeftCalDotLeft}"
+                                     Canvas.Top="{Binding LeftCalDotTop}"
+                                     Fill="{DynamicResource AccentBrush}"
+                                     Stroke="{DynamicResource CardBackgroundBrush}"
+                                     StrokeThickness="2"
+                                     ToolTip="Откалиброванное положение"/>
+                        </Canvas>
+
+                        <TextBlock Text="{Binding LeftCoordsText}"
+                                   FontFamily="Consolas" FontSize="11.5" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding LeftRawText}"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   HorizontalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding LeftCircularityText}"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- RIGHT STICK CARD -->
+                <Border Grid.Column="2"
+                        CornerRadius="10"
+                        Padding="12,10"
+                        Background="{DynamicResource SubtleBackgroundBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,6">
+                            <TextBlock Text="Правый стик (R)" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Border HorizontalAlignment="Right" CornerRadius="6" Padding="7,2" Background="{DynamicResource CardBackgroundBrush}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="6" Height="6" Fill="{Binding RightDriftBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock Text="{Binding RightDriftBadgeText}" FontSize="11" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- 156x156 Interactive Radar Canvas -->
+                        <Canvas Width="156" Height="156" HorizontalAlignment="Center" ClipToBounds="True" Margin="0,2,0,6">
+                            <Ellipse Width="120" Height="120" Canvas.Left="18" Canvas.Top="18"
+                                     Fill="{DynamicResource CardBackgroundBrush}"
+                                     Stroke="{DynamicResource CardBorderBrush}"
+                                     StrokeThickness="1.5"/>
+
+                            <Ellipse Width="60" Height="60" Canvas.Left="48" Canvas.Top="48"
+                                     Stroke="{DynamicResource DividerBrush}"
+                                     StrokeThickness="1"
+                                     StrokeDashArray="3,3"/>
+
+                            <Line X1="18" Y1="78" X2="138" Y2="78" Stroke="{DynamicResource DividerBrush}" StrokeThickness="1"/>
+                            <Line X1="78" Y1="18" X2="78" Y2="138" Stroke="{DynamicResource DividerBrush}" StrokeThickness="1"/>
+
+                            <Ellipse Width="{Binding DeadzoneCircleDiameter}"
+                                     Height="{Binding DeadzoneCircleDiameter}"
+                                     Canvas.Left="{Binding DeadzoneCircleOffset}"
+                                     Canvas.Top="{Binding DeadzoneCircleOffset}"
+                                     Fill="{DynamicResource AccentSoftBrush}"
+                                     Stroke="{DynamicResource AccentBrush}"
+                                     StrokeThickness="1"
+                                     Opacity="0.65"/>
+
+                            <Polygon Points="{Binding RightCircularityPoints}"
+                                     Fill="#2622C55E"
+                                     Stroke="#CC22C55E"
+                                     StrokeThickness="1.6"
+                                     StrokeLineJoin="Round"/>
+
+                            <Ellipse Width="8" Height="8"
+                                     Canvas.Left="{Binding RightRawDotLeft}"
+                                     Canvas.Top="{Binding RightRawDotTop}"
+                                     Fill="{DynamicResource TextTertiaryBrush}"
+                                     Opacity="0.75"
+                                     ToolTip="Сырое положение без калибровки"/>
+
+                            <Ellipse Width="12" Height="12"
+                                     Canvas.Left="{Binding RightCalDotLeft}"
+                                     Canvas.Top="{Binding RightCalDotTop}"
+                                     Fill="{DynamicResource AccentBrush}"
+                                     Stroke="{DynamicResource CardBackgroundBrush}"
+                                     StrokeThickness="2"
+                                     ToolTip="Откалиброванное положение"/>
+                        </Canvas>
+
+                        <TextBlock Text="{Binding RightCoordsText}"
+                                   FontFamily="Consolas" FontSize="11.5" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding RightRawText}"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   HorizontalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding RightCircularityText}"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Legend + Live Triggers Row -->
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="34"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="L2 / LT" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding LeftTriggerPercent, Mode=OneWay}" Height="6" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BatteryTrackBrush}" BorderThickness="0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding LeftTriggerPercent, StringFormat={}{0:0}%}" FontSize="11" TextAlignment="Right" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </Grid>
+
+                <Grid Grid.Column="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="34"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="R2 / RT" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding RightTriggerPercent, Mode=OneWay}" Height="6" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BatteryTrackBrush}" BorderThickness="0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding RightTriggerPercent, StringFormat={}{0:0}%}" FontSize="11" TextAlignment="Right" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </Grid>
+            </Grid>
+
+            <!-- ==================== UNIVERSAL CALIBRATION WIZARD (WIRELESS + WIRED) ==================== -->
+            <Border CornerRadius="10"
+                    Padding="12,11"
+                    Background="{DynamicResource SubtleBackgroundBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    Margin="0,0,0,10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="Универсальная калибровка (Беспроводной и USB)" FontSize="13" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding CalibrationStateSummary}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Content="{Binding CenterButtonText}"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Padding="12,6" Margin="0,0,8,6"
+                                ToolTip="Отпустите стики и нажмите — нейтрализует дрифт центра для PS, Xbox и любых геймпадов по Bluetooth, 2.4 ГГц и USB"
+                                Command="{Binding CalibrateCenterCommand}"/>
+
+                        <Button Content="{Binding RangeButtonText}"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="12,6" Margin="0,0,8,6"
+                                ToolTip="Покрутите оба стика по кругу на 360° для точной калибровки крайних положений"
+                                Command="{Binding ToggleRangeCalibrationCommand}"/>
+
+                        <Button Content="Очистить след"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="10,6" Margin="0,0,8,6"
+                                ToolTip="Сбросить зелёный контур теста округлости"
+                                Command="{Binding ResetCircularityCommand}"/>
+
+                        <Button Content="Сбросить калибровку"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="10,6" Margin="0,0,8,6"
+                                ToolTip="Удалить системную калибровку Windows и вернуть заводские значения"
+                                Command="{Binding ResetCalibrationCommand}"/>
+
+                        <Button Content="Windows joy.cpl"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="10,6" Margin="0,0,0,6"
+                                ToolTip="Открыть стандартные игровые контроллеры Windows"
+                                Command="{Binding OpenJoyCplCommand}"/>
+                    </WrapPanel>
+
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,8"/>
+
+                    <!-- Deadzone Sliders -->
+                    <Grid Margin="0,2,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Внутренняя мёртвая зона (анти-дрифт)" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="Отображается голубым кругом в центре радара • сохраняется в профиль" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Slider Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Width="126" VerticalAlignment="Center"
+                                    Value="{Binding InnerDeadzonePercent, Mode=TwoWay}"/>
+                            <TextBlock Text="{Binding InnerDeadzoneDisplay}" Width="34" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,2,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Внешний порог (усиление краёв)" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="Помогает изношенным стикам уверенно достигать 100% на краях" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Slider Minimum="0" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Width="126" VerticalAlignment="Center"
+                                    Value="{Binding OuterDeadzonePercent, Mode=TwoWay}"/>
+                            <TextBlock Text="{Binding OuterDeadzoneDisplay}" Width="34" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== SONY PLAYSTATION ON-CHIP HARDWARE CALIBRATION (OPTIONAL) ==================== -->
+            <Border CornerRadius="10"
+                    Padding="12,11"
+                    Background="{DynamicResource SubtleBackgroundBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding ShowSonyHardwareSection, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Аппаратная память геймпада Sony (DualShock 4 / DualSense)" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,3"/>
+
+                    <!-- Wireless Honest Disclosure -->
+                    <TextBlock Visibility="{Binding IsSonyWireless, Converter={StaticResource BoolToVis}}"
+                               Text="Контроллер подключён по Bluetooth: беспроводная калибровка Windows выше уже работает. Запись непосредственно во внутреннюю Flash-память Sony (для PS4/PS5) доступна прошивкой только по USB — подключите кабель на минуту, если нужно прошить контроллер."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,2,0,8"/>
+
+                    <!-- USB Explanation -->
+                    <TextBlock Visibility="{Binding CanRunSonyHardwareFlash, Converter={StaticResource BoolToVis}}"
+                               Text="Подключение по USB активно: сначала настройте центр и радиус в ОЗУ (безопасно до перезагрузки), проверьте стики на радаре и при желании запишите во Flash навсегда."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,2,0,8"/>
+
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Content="Центр в ОЗУ (Sony)"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="11,6" Margin="0,0,8,4"
+                                IsEnabled="{Binding CanRunSonyHardwareFlash}"
+                                Command="{Binding SonyHardwareCenterCommand}"/>
+
+                        <Button Content="{Binding SonyRangeButtonText}"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="11,6" Margin="0,0,8,4"
+                                IsEnabled="{Binding CanRunSonyHardwareFlash}"
+                                Command="{Binding SonyHardwareRangeToggleCommand}"/>
+
+                        <Button Content="Записать во Flash (навсегда)"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Padding="12,6" Margin="0,0,0,4"
+                                IsEnabled="{Binding CanRunSonyHardwareFlash}"
+                                Command="{Binding SonyHardwareCommitFlashCommand}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

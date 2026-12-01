@@ -49,6 +49,60 @@ public sealed class MouseButtonRemap
     public MouseButtonRemap Clone() => (MouseButtonRemap)MemberwiseClone();
 }
 
+public sealed class StickAxisCalibration
+{
+    public int MinX { get; set; }
+    public int CenterX { get; set; }
+    public int MaxX { get; set; }
+    public int MinY { get; set; }
+    public int CenterY { get; set; }
+    public int MaxY { get; set; }
+    public double InnerDeadzonePercent { get; set; } = 5.0;
+    public double OuterDeadzonePercent { get; set; }
+    public bool IsCalibrated { get; set; }
+
+    public StickAxisCalibration Clone() => (StickAxisCalibration)MemberwiseClone();
+}
+
+public sealed class GamepadCalibrationSettings
+{
+    public int AxisRangeMin { get; set; }
+    public int AxisRangeMax { get; set; } = 255;
+    public StickAxisCalibration LeftStick { get; set; } = CreateDefault(0, 255);
+    public StickAxisCalibration RightStick { get; set; } = CreateDefault(0, 255);
+    public bool ApplyToWindowsDirectInput { get; set; } = true;
+    public DateTimeOffset? LastCalibratedUtc { get; set; }
+    public string LastCalibrationMode { get; set; } = string.Empty;
+
+    public static StickAxisCalibration CreateDefault(int min, int max)
+    {
+        int center = min + (max - min + 1) / 2;
+        return new StickAxisCalibration
+        {
+            MinX = min,
+            CenterX = center,
+            MaxX = max,
+            MinY = min,
+            CenterY = center,
+            MaxY = max,
+            InnerDeadzonePercent = 5.0,
+            OuterDeadzonePercent = 0.0,
+            IsCalibrated = false
+        };
+    }
+
+    public GamepadCalibrationSettings Clone() => new()
+    {
+        AxisRangeMin = AxisRangeMin,
+        AxisRangeMax = AxisRangeMax,
+        LeftStick = LeftStick.Clone(),
+        RightStick = RightStick.Clone(),
+        ApplyToWindowsDirectInput = ApplyToWindowsDirectInput,
+        LastCalibratedUtc = LastCalibratedUtc,
+        LastCalibrationMode = LastCalibrationMode
+    };
+}
+
 /// <summary>
 /// Per-device tunable configuration saved inside a named UserProfile.
 /// Only explicitly set values are applied when switching profiles.
@@ -76,6 +130,9 @@ public sealed class DeviceConfigSettings
     public int RgbBrightness { get; set; } = 100;
     public int RgbSpeed { get; set; } = 50;
 
+    // Universal gamepad stick calibration (Wireless BT / 2.4G / Wired USB for any gamepad)
+    public GamepadCalibrationSettings? GamepadCalibration { get; set; }
+
     public DeviceConfigSettings Clone()
     {
         return new DeviceConfigSettings
@@ -94,7 +151,8 @@ public sealed class DeviceConfigSettings
             RgbMode = RgbMode,
             RgbColorHex = RgbColorHex,
             RgbBrightness = RgbBrightness,
-            RgbSpeed = RgbSpeed
+            RgbSpeed = RgbSpeed,
+            GamepadCalibration = GamepadCalibration?.Clone()
         };
     }
 }

@@ -28,6 +28,9 @@ public sealed class DeviceControlCapabilities
     public string RgbBackendLabel { get; set; } = string.Empty;
 
     public bool SupportsGamepadRumble { get; set; }
+    public bool SupportsXInputRumble { get; set; }
+    public bool SupportsGamepadCalibration { get; set; }
+    public bool SupportsPlayStationHardwareCalibration { get; set; }
 
     public string HardwareBackendName { get; set; } = string.Empty;
 
@@ -66,6 +69,7 @@ public sealed class ConfigurableDevice
     public Guid? ContainerId { get; set; }
     public string? HidPath { get; set; }
     public byte? LogitechDeviceIndex { get; set; }
+    public uint? XInputSlot { get; set; }
     public string? LampArrayDeviceId { get; set; }
     public DeviceControlCapabilities Capabilities { get; set; } = new();
 }

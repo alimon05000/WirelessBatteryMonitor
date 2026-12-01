@@ -48,12 +48,25 @@ internal static class XInputNative
         public byte BatteryLevel;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct XINPUT_VIBRATION
+    {
+        public ushort wLeftMotorSpeed;
+        public ushort wRightMotorSpeed;
+    }
+
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
     public static extern uint XInputGetState(uint dwUserIndex, out XINPUT_STATE pState);
+
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputSetState")]
+    public static extern uint XInputSetState(uint dwUserIndex, ref XINPUT_VIBRATION pVibration);
 
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetBatteryInformation")]
     public static extern uint XInputGetBatteryInformation(
         uint dwUserIndex,
         byte devType,
         out XINPUT_BATTERY_INFORMATION pBatteryInformation);
+
+    [DllImport("winmm.dll", EntryPoint = "joyConfigChanged")]
+    public static extern uint JoyConfigChanged(uint dwFlags);
 }

@@ -270,6 +270,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         bool needFast = (_isMainWindowVisible && _isAudioView) || (_isFlyoutVisible && _isFlyoutAudioTab);
         AudioCenter?.SetFastMeterMode(needFast);
+        DeviceControl?.SetLivePollingActive(_isMainWindowVisible && _isControlView);
     }
 
     public bool IsRefreshing
@@ -384,9 +385,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• «Сделать в QR-код» по правому клику на выделенной ссылке или горячей клавише (Ctrl + Alt + Q) — сканируйте камерой телефона.\n" +
-        "• Временные заметки поверх любых окон и игр (Ctrl + Alt + N) — автосохранение, закрепление, сворачивание, списки дел и таймеры-напоминания.\n" +
-        "• Полная настройка любых горячих клавиш в разделе «Настройки».";
+        "• Калибровка стиков любых геймпадов в разделе «Управление» — работает по беспроводному подключению (Bluetooth / 2.4 ГГц) и по USB для PlayStation, Xbox, 8BitDo, Switch и любых HID/XInput контроллеров.\n" +
+        "• Живые радары обоих стиков и триггеров (60 Гц), тест дрифта и округлости 360°, пошаговая калибровка центра и радиуса с записью в системные параметры Windows и настройкой мёртвых зон.\n" +
+        "• Для PlayStation DualShock 4 / DualSense по USB также доступна аппаратная калибровка в ОЗУ и запись во Flash-память контроллера + тест вибрации для Xbox и PlayStation.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -398,7 +399,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "QR-код для ссылок по ПКМ и горячей клавише, временные заметки поверх окон со списками дел и таймерами, настройка любых горячих клавиш.");
+                "Калибровка стиков любых геймпадов (PS, Xbox, 8BitDo и др.) по Bluetooth, 2.4 ГГц и USB: живые радары, тест дрифта и округлости 360°, мёртвые зоны и аппаратная калибровка Sony.");
         }
     }
 

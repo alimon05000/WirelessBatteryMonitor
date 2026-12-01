@@ -165,6 +165,43 @@ public sealed class DeviceControlService : IDisposable
                 result.Add(cd);
             }
 
+            // 2b. Discover any active XInput 1.4 gamepads (Xbox BT / Xbox Wireless Adapter / USB / 8BitDo X-Input)
+            //     that were not already paired to a ConfigurableDevice above
+            var claimedXInputSlots = result
+                .Where(d => d.XInputSlot.HasValue)
+                .Select(d => d.XInputSlot!.Value)
+                .ToHashSet();
+
+            for (uint slot = 0; slot < 4; slot++)
+            {
+                if (claimedXInputSlots.Contains(slot))
+                    continue;
+
+                if (XInputNative.XInputGetState(slot, out _) != XInputNative.ERROR_SUCCESS)
+                    continue;
+
+                string id = $"xinput:{slot}";
+                if (!usedIds.Add(id))
+                    continue;
+
+                bool isWired = XInputNative.XInputGetBatteryInformation(slot, XInputNative.BATTERY_DEVTYPE_GAMEPAD, out var batt) == XInputNative.ERROR_SUCCESS &&
+                               batt.BatteryType == XInputNative.BATTERY_TYPE_WIRED;
+
+                var cd = new ConfigurableDevice
+                {
+                    Id = id,
+                    Name = slot == 0 ? "Xbox / XInput Геймпад" : $"Xbox / XInput Геймпад #{slot + 1}",
+                    DeviceType = DeviceType.Gamepad,
+                    ConnectionType = isWired ? ConnectionType.WiredUsb : ConnectionType.XboxWireless,
+                    IsConnected = true,
+                    VendorId = 0x045E,
+                    XInputSlot = slot
+                };
+
+                AttachCapabilities(cd, hidDevices, lampDevices);
+                result.Add(cd);
+            }
+
             // 3. Any standalone Windows 11 LampArray RGB devices not already linked by ContainerId
             foreach (var lamp in lampDevices)
             {
@@ -208,8 +245,8 @@ public sealed class DeviceControlService : IDisposable
             {
                 int c = b.IsConnected.CompareTo(a.IsConnected);
                 if (c != 0) return c;
-                int hw = (b.Capabilities.SupportsHardwareDpi || b.Capabilities.SupportsHardwareRgb)
-                    .CompareTo(a.Capabilities.SupportsHardwareDpi || a.Capabilities.SupportsHardwareRgb);
+                int hw = (b.Capabilities.SupportsHardwareDpi || b.Capabilities.SupportsHardwareRgb || b.Capabilities.SupportsGamepadCalibration)
+                    .CompareTo(a.Capabilities.SupportsHardwareDpi || a.Capabilities.SupportsHardwareRgb || a.Capabilities.SupportsGamepadCalibration);
                 if (hw != 0) return hw;
                 return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
             });
@@ -248,6 +285,59 @@ public sealed class DeviceControlService : IDisposable
         {
             caps.SupportsKeyRemap = true;
             caps.SupportsKeyboardRepeat = true;
+        }
+        else if (cd.DeviceType == DeviceType.Gamepad)
+        {
+            caps.SupportsGamepadCalibration = true;
+
+            // Resolve XInput slot from Id (e.g. "xinput:0") or matching connected XInput slot for non-Sony/Nintendo gamepads
+            if (!cd.XInputSlot.HasValue && cd.Id.StartsWith("xinput:", StringComparison.OrdinalIgnoreCase) &&
+                uint.TryParse(cd.Id["xinput:".Length..], out uint parsedSlot) && parsedSlot < 4)
+            {
+                cd.XInputSlot = parsedSlot;
+            }
+
+            // Match raw HID Gamepad/Joystick interface for live reading and exact VID/PID resolution
+            var hidGamepad = FindMatchingHidGamepad(cd, hidDevices);
+            if (hidGamepad is not null)
+            {
+                if (string.IsNullOrWhiteSpace(cd.HidPath))
+                    cd.HidPath = hidGamepad.DevicePath;
+                cd.VendorId ??= hidGamepad.VendorId;
+                cd.ProductId ??= hidGamepad.ProductId;
+                cd.ContainerId ??= hidGamepad.ContainerId;
+            }
+
+            bool isPlayStation = cd.VendorId.HasValue && cd.ProductId.HasValue &&
+                                 (PlayStationReportParser.IsDualShock4(cd.VendorId.Value, cd.ProductId.Value) ||
+                                  PlayStationReportParser.IsDualSense(cd.VendorId.Value, cd.ProductId.Value));
+            bool isNintendo = cd.VendorId == 0x057E;
+
+            // If this is an Xbox / X-Input gamepad (wireless BT, 2.4G adapter, or USB) without an explicit slot, probe live XInput slot 0
+            if (!cd.XInputSlot.HasValue && !isPlayStation && !isNintendo &&
+                (cd.VendorId == 0x045E ||
+                 cd.ConnectionType == ConnectionType.XboxWireless ||
+                 cd.Name.Contains("Xbox", StringComparison.OrdinalIgnoreCase) ||
+                 cd.Name.Contains("XInput", StringComparison.OrdinalIgnoreCase) ||
+                 cd.Name.Contains("8BitDo", StringComparison.OrdinalIgnoreCase)))
+            {
+                for (uint s = 0; s < 4; s++)
+                {
+                    if (XInputNative.XInputGetState(s, out _) == XInputNative.ERROR_SUCCESS)
+                    {
+                        cd.XInputSlot = s;
+                        break;
+                    }
+                }
+            }
+
+            if (cd.XInputSlot.HasValue)
+            {
+                caps.SupportsGamepadRumble = true;
+                caps.SupportsXInputRumble = true;
+                if (string.IsNullOrEmpty(caps.HardwareBackendName))
+                    caps.HardwareBackendName = "XInput / DirectInput";
+            }
         }
 
         // Link Logitech HID++ 2.0 long interface (20-byte report) if applicable
@@ -289,6 +379,8 @@ public sealed class DeviceControlService : IDisposable
                 ? "DualSense Lightbar (HID)"
                 : "DualShock 4 Lightbar (HID)";
             caps.SupportsGamepadRumble = true;
+            caps.SupportsGamepadCalibration = true;
+            caps.SupportsPlayStationHardwareCalibration = true;
             caps.HardwareBackendName = "PlayStation HID";
         }
 
@@ -424,10 +516,95 @@ public sealed class DeviceControlService : IDisposable
         return await ApplyDeviceConfigInternalAsync(device, config, ct);
     }
 
-    public Task<bool> TestGamepadRumbleAsync(ConfigurableDevice device, CancellationToken ct = default)
+    public async Task<bool> TestGamepadRumbleAsync(ConfigurableDevice device, CancellationToken ct = default)
     {
-        ActiveProfile.DeviceConfigs.TryGetValue(device.Id, out var cfg);
-        return PlayStationControlBackend.TestRumbleAsync(device, cfg, ct);
+        if (device.Capabilities.SupportsPlayStationHardwareCalibration && !string.IsNullOrWhiteSpace(device.HidPath))
+        {
+            ActiveProfile.DeviceConfigs.TryGetValue(device.Id, out var cfg);
+            return await PlayStationControlBackend.TestRumbleAsync(device, cfg, ct);
+        }
+
+        if (device.XInputSlot.HasValue)
+        {
+            return await TestXInputRumbleAsync(device.XInputSlot.Value, ct);
+        }
+
+        // Fallback: if generic XInput pad is connected on slot 0
+        if (device.DeviceType == DeviceType.Gamepad &&
+            XInputNative.XInputGetState(0, out _) == XInputNative.ERROR_SUCCESS)
+        {
+            return await TestXInputRumbleAsync(0, ct);
+        }
+
+        return false;
+    }
+
+    private static async Task<bool> TestXInputRumbleAsync(uint slot, CancellationToken ct)
+    {
+        try
+        {
+            var vib = new XInputNative.XINPUT_VIBRATION
+            {
+                wLeftMotorSpeed = 36000,
+                wRightMotorSpeed = 28000
+            };
+
+            if (XInputNative.XInputSetState(slot, ref vib) != XInputNative.ERROR_SUCCESS)
+                return false;
+
+            await Task.Delay(340, ct);
+
+            vib.wLeftMotorSpeed = 0;
+            vib.wRightMotorSpeed = 0;
+            XInputNative.XInputSetState(slot, ref vib);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            var off = new XInputNative.XINPUT_VIBRATION();
+            XInputNative.XInputSetState(slot, ref off);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            LogService.Warn($"XInput rumble test warning: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static HidNative.HidDeviceInfo? FindMatchingHidGamepad(
+        ConfigurableDevice cd,
+        List<HidNative.HidDeviceInfo> hidDevices)
+    {
+        var gamepads = hidDevices
+            .Where(h => h.UsagePage == 0x01 && h.Usage is 0x04 or 0x05)
+            .ToList();
+
+        if (gamepads.Count == 0)
+            return null;
+
+        if (cd.ContainerId.HasValue && cd.ContainerId != Guid.Empty)
+        {
+            var byContainer = gamepads.FirstOrDefault(h => h.ContainerId == cd.ContainerId);
+            if (byContainer is not null)
+                return byContainer;
+        }
+
+        if (cd.VendorId.HasValue && cd.ProductId.HasValue)
+        {
+            var byVidPid = gamepads.FirstOrDefault(h => h.VendorId == cd.VendorId && h.ProductId == cd.ProductId);
+            if (byVidPid is not null)
+                return byVidPid;
+        }
+
+        if (cd.VendorId.HasValue)
+        {
+            var byVid = gamepads.FirstOrDefault(h => h.VendorId == cd.VendorId);
+            if (byVid is not null)
+                return byVid;
+        }
+
+        return null;
     }
 
     private async Task<(bool Success, string Message)> ApplyDeviceConfigInternalAsync(
@@ -454,13 +631,32 @@ public sealed class DeviceControlService : IDisposable
         }
 
         // 2. PlayStation DualShock 4 / DualSense real hardware Lightbar RGB
-        if (device.IsConnected && device.Capabilities.SupportsGamepadRumble && config.RgbConfigured)
+        if (device.IsConnected && device.Capabilities.SupportsPlayStationHardwareCalibration && config.RgbConfigured)
         {
             var (ok, msg) = await PlayStationControlBackend.ApplyLightbarAsync(device, config, ct);
             if (ok)
             {
                 anySuccess = true;
                 messages.Add(msg);
+            }
+        }
+
+        // 2b. Universal Gamepad DirectInput System Calibration (Wireless BT / 2.4G / Wired USB)
+        if (device.Capabilities.SupportsGamepadCalibration &&
+            config.GamepadCalibration is { ApplyToWindowsDirectInput: true } gpCal &&
+            (gpCal.LeftStick.IsCalibrated || gpCal.RightStick.IsCalibrated) &&
+            device.VendorId.HasValue && device.ProductId.HasValue)
+        {
+            var axisMap = DirectInputAxisMap.ForDevice(device.VendorId, device.ProductId);
+            var (ok, _) = WindowsDirectInputCalibrator.ApplySystemCalibration(
+                device.VendorId.Value,
+                device.ProductId.Value,
+                gpCal,
+                axisMap);
+            if (ok)
+            {
+                anySuccess = true;
+                messages.Add("Калибровка стиков применена");
             }
         }
 

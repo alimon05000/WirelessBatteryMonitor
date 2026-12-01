@@ -24,7 +24,9 @@ public sealed class ConfigurableDeviceItemViewModel : ObservableObject
             var tags = new List<string>();
             if (Model.Capabilities.SupportsHardwareDpi) tags.Add("DPI");
             if (Model.Capabilities.SupportsHardwarePollingRate) tags.Add("Гц");
+            if (Model.Capabilities.SupportsGamepadCalibration) tags.Add("Стики");
             if (Model.Capabilities.SupportsHardwareRgb) tags.Add("RGB");
+            if (Model.Capabilities.SupportsGamepadRumble && tags.Count < 3) tags.Add("Вибро");
             if (Model.Capabilities.SupportsKeyRemap) tags.Add("Клавиши");
             if (Model.Capabilities.SupportsMouseButtonRemap && tags.Count < 2) tags.Add("Кнопки");
             return string.Join(" · ", tags);
@@ -186,6 +188,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     public ObservableCollection<MouseButtonRemapViewModel> MouseButtonRemaps { get; } = new();
     public ObservableCollection<int> SupportedPollingRates { get; } = new();
     public ObservableCollection<int> DpiQuickPresets { get; } = new();
+    public GamepadCalibrationViewModel GamepadCalibration { get; }
 
     public IReadOnlyList<KeyOption> AvailableKeys => VirtualKeyCatalog.CommonKeys;
     public IReadOnlyList<ActionOption> AvailableActions => VirtualKeyCatalog.RemapActions;
@@ -303,6 +306,10 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     public bool SupportsHardwareRgb => Caps?.SupportsHardwareRgb ?? false;
     public bool SupportsRgbEffects => Caps?.SupportsRgbEffects ?? false;
     public bool SupportsGamepadRumble => Caps?.SupportsGamepadRumble ?? false;
+    public bool SupportsGamepadCalibration => Caps?.SupportsGamepadCalibration ?? false;
+    public string GamepadRumbleSubtitle => Caps?.SupportsPlayStationHardwareCalibration == true
+        ? "Проверка моторов вибрации DualShock 4 / DualSense"
+        : "Проверка моторов вибрации Xbox / XInput (беспроводной и USB)";
     public bool ShowRgbNotSupportedHint => _selectedDevice is not null && !SupportsHardwareRgb &&
                                            _selectedDevice.Model.DeviceType is DeviceType.Keyboard or DeviceType.Mouse;
     public string RgbBackendLabel => Caps?.RgbBackendLabel ?? string.Empty;
@@ -503,6 +510,11 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         _controlService = controlService;
         _dispatcher = dispatcher;
 
+        GamepadCalibration = new GamepadCalibrationViewModel(
+            dispatcher,
+            OnGamepadCalibrationSaved,
+            ShowStatus);
+
         CreateProfileCommand = new RelayCommand(ExecuteCreateProfile);
         DuplicateProfileCommand = new RelayCommand(ExecuteDuplicateProfile);
         RenameProfileCommand = new RelayCommand(ExecuteRenameProfile);
@@ -540,6 +552,24 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
 
         ReloadProfilesList();
         RebuildDevicesList(_controlService.CurrentDevices);
+    }
+
+    public void SetLivePollingActive(bool active)
+    {
+        GamepadCalibration.SetLivePollingAllowed(active);
+    }
+
+    private void OnGamepadCalibrationSaved(GamepadCalibrationSettings calibration)
+    {
+        if (_selectedDevice is null || _isLoadingSelection)
+            return;
+
+        _settingsService.Update(s =>
+        {
+            var active = s.GetActiveProfile();
+            var cfg = active.GetOrCreateDeviceConfig(_selectedDevice.Id);
+            cfg.GamepadCalibration = calibration.Clone();
+        });
     }
 
     public void SelectDeviceById(string deviceId)
@@ -725,6 +755,11 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             cfg.RgbSpeed = RgbSpeed;
         }
 
+        if (SupportsGamepadCalibration)
+        {
+            cfg.GamepadCalibration = GamepadCalibration.ExportSettings();
+        }
+
         return cfg;
     }
 
@@ -740,6 +775,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
 
             if (_selectedDevice is null)
             {
+                GamepadCalibration.BindDevice(null, null);
                 OnPropertyChanged(nameof(HasKeyRemaps));
                 return;
             }
@@ -803,6 +839,9 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             _rgbBrightness = saved is { RgbConfigured: true } ? saved.RgbBrightness : 100;
             _rgbSpeed = saved is { RgbConfigured: true } ? saved.RgbSpeed : 50;
 
+            // Universal Gamepad Stick Calibration
+            GamepadCalibration.BindDevice(_selectedDevice.Model, saved?.GamepadCalibration);
+
             OnPropertyChanged(nameof(Dpi));
             OnPropertyChanged(nameof(DpiDisplay));
             OnPropertyChanged(nameof(PollingRateHz));
@@ -840,6 +879,8 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SupportsHardwareRgb));
         OnPropertyChanged(nameof(SupportsRgbEffects));
         OnPropertyChanged(nameof(SupportsGamepadRumble));
+        OnPropertyChanged(nameof(SupportsGamepadCalibration));
+        OnPropertyChanged(nameof(GamepadRumbleSubtitle));
         OnPropertyChanged(nameof(ShowRgbNotSupportedHint));
         OnPropertyChanged(nameof(RgbBackendLabel));
         OnPropertyChanged(nameof(ActiveRgbModeChoices));
@@ -905,5 +946,6 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     {
         _controlService.ConfigurableDevicesChanged -= OnConfigurableDevicesChanged;
         _controlService.ActiveProfileChanged -= OnActiveProfileChanged;
+        GamepadCalibration.Dispose();
     }
 }
