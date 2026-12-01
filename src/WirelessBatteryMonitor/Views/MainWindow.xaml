@@ -775,6 +775,223 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Section 2.2: Optional Winter Desktop Mode (Snow, Garlands, Snowplow, Live Wallpaper) -->
+                <TextBlock Text="Зима на рабочем столе ❄️ (по желанию)"
+                           FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Margin="4,6,0,8"/>
+                <Border Style="{StaticResource SettingsGroupCardStyle}">
+                    <StackPanel>
+                        <Grid Margin="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Включить снег на рабочем столе" FontSize="13.5" FontWeight="Medium"/>
+                                <TextBlock Text="Снег ложится на окна и панель задач, смахивается курсором; 0% нагрузки в выключенном состоянии и без влияния на мышь"
+                                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterEnabled, Mode=TwoWay}"/>
+                        </Grid>
+
+                        <StackPanel Visibility="{Binding WinterEnabled, Converter={StaticResource BoolToVis}}">
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Quick interactive fun actions -->
+                            <WrapPanel Orientation="Horizontal" Margin="0,12,0,6">
+                                <Button Content="🚜 Вызвать снегоуборщик"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Padding="12,6" Margin="0,0,8,6"
+                                        Command="{Binding TriggerSnowplowCommand}"/>
+                                <Button Content="⛄ Слепить снеговика"
+                                        Style="{StaticResource FluentButtonStyle}"
+                                        Padding="12,6" Margin="0,0,8,6"
+                                        Command="{Binding SpawnSnowmanCommand}"/>
+                                <Button Content="🧹 Смахнуть все сугробы"
+                                        Style="{StaticResource FluentButtonStyle}"
+                                        Padding="12,6" Margin="0,0,0,6"
+                                        Command="{Binding ClearSnowCommand}"/>
+                            </WrapPanel>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Snow intensity -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Интенсивность снегопада" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Количество снежинок и сила зимнего ветра" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Width="210"
+                                          Style="{StaticResource FluentComboBoxStyle}"
+                                          ItemsSource="{Binding SnowIntensityChoices}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding WinterIntensity, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Snow accumulation on windows & cursor sweeping -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Сугробы на открытых окнах и панели задач" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Снег аккуратно оседает на верхних краях окон и внизу экрана" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterAccumulateOnWindows, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Смахивание сугробов курсором и лепка снеговиков" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Проведите мышкой по сугробу на окне — снег разлетится искрами и скатается в мини-снеговика (без хуков мыши)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterCursorSweep, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Festive window garlands -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Гирлянды на окнах" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Праздничные огоньки вдоль верхнего края открытых окон" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterEnableGarlands, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12" Visibility="{Binding WinterEnableGarlands, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Режим анимации гирлянд" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="1" Width="210"
+                                          Style="{StaticResource FluentComboBoxStyle}"
+                                          ItemsSource="{Binding GarlandModeChoices}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding WinterGarlandMode, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Autonomous snowplow cleaner -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Снегоуборщик внизу экрана" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Когда намело сугроб над панелью задач, выезжает уборщик и сгребает снег" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterEnableSnowplow, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding WinterEnableSnowplow, Converter={StaticResource BoolToVis}}">
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Кто будет чистить снег" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" Width="210"
+                                              Style="{StaticResource FluentComboBoxStyle}"
+                                              ItemsSource="{Binding SnowplowVehicleChoices}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding WinterPlowVehicle, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <!-- Custom photo picker & automatic background removal -->
+                                <Border CornerRadius="9" Padding="12,10" Margin="0,0,0,12"
+                                        Background="{DynamicResource SubtleBackgroundBrush}"
+                                        Visibility="{Binding IsCustomPlowVehicleSelected, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Своя картинка на отвале (кот, друг, логотип)" FontSize="12.5" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding WinterCustomPlowImageName}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Выбрать фото..."
+                                                    Style="{StaticResource FluentButtonStyle}"
+                                                    Padding="11,5"
+                                                    Command="{Binding PickCustomPlowImageCommand}"/>
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Автоматически убирать фон у фото" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                            <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterRemoveCustomBackground, Mode=TwoWay}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Non-destructive Live Winter Wallpaper -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Живые зимние обои" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Домик с дымом из трубы или зимнее крыльцо. Ваши настоящие обои Windows не затрагиваются" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Width="210"
+                                          Style="{StaticResource FluentComboBoxStyle}"
+                                          ItemsSource="{Binding WinterWallpaperChoices}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding WinterWallpaperScene, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
+                            <!-- Auto-pause in fullscreen games -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Автопауза в полноэкранных играх и видео" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Мгновенно останавливает анимацию в играх — 0% влияния на FPS" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterPauseInFullscreen, Mode=TwoWay}"/>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Section 2.5: Quick Tools & Custom Hotkeys (QR Code & Floating Notes) -->
                 <TextBlock Text="Инструменты и горячие клавиши (QR-код и Заметки)"
                            FontSize="13" FontWeight="SemiBold"

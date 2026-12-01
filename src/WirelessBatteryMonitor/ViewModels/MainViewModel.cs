@@ -105,6 +105,36 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         new("Кбит/с · Мбит/с", NetworkSpeedUnit.BitsPerSecond)
     ];
 
+    public IReadOnlyList<ChoiceItem<SnowIntensity>> SnowIntensityChoices { get; } =
+    [
+        new("Лёгкий снежок", SnowIntensity.Light),
+        new("Средний снегопад", SnowIntensity.Medium),
+        new("Настоящая метель", SnowIntensity.Blizzard)
+    ];
+
+    public IReadOnlyList<ChoiceItem<GarlandMode>> GarlandModeChoices { get; } =
+    [
+        new("Мерцание огоньков", GarlandMode.Twinkle),
+        new("Бегущая волна", GarlandMode.Wave),
+        new("Тёплый золотой свет", GarlandMode.WarmGlow)
+    ];
+
+    public IReadOnlyList<ChoiceItem<SnowplowVehicle>> SnowplowVehicleChoices { get; } =
+    [
+        new("Трактор", SnowplowVehicle.Tractor),
+        new("Ретро-трактор", SnowplowVehicle.RetroTractor),
+        new("Снегоход", SnowplowVehicle.Snowmobile),
+        new("Пингвин с лопатой", SnowplowVehicle.Penguin),
+        new("Своя картинка (фото)", SnowplowVehicle.CustomImage)
+    ];
+
+    public IReadOnlyList<ChoiceItem<WinterWallpaperScene>> WinterWallpaperChoices { get; } =
+    [
+        new("Выключены (ваши обои)", WinterWallpaperScene.None),
+        new("Домик в зимнем лесу", WinterWallpaperScene.CabinInForest),
+        new("Зимнее крыльцо", WinterWallpaperScene.WinterPorch)
+    ];
+
     public DeviceControlViewModel? DeviceControl { get; set; }
     public AudioCenterViewModel? AudioCenter { get; set; }
     public NotesManagerViewModel? NotesManager { get; set; }
@@ -122,11 +152,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand DismissUpdateBannerCommand { get; }
     public RelayCommand DismissWhatsNewCommand { get; }
     public RelayCommand ResetDefaultHotkeysCommand { get; }
+    public RelayCommand TriggerSnowplowCommand { get; }
+    public RelayCommand SpawnSnowmanCommand { get; }
+    public RelayCommand ClearSnowCommand { get; }
+    public RelayCommand PickCustomPlowImageCommand { get; }
 
     public event EventHandler? TaskbarLayoutChanged;
     public event EventHandler? UpdateInstallLaunched;
     public event EventHandler? HotkeysChanged;
     public event EventHandler<bool>? RightClickQrSettingChanged;
+    public event EventHandler? WinterSettingsChanged;
+    public event EventHandler? TriggerSnowplowRequested;
+    public event EventHandler? SpawnSnowmanRequested;
+    public event EventHandler? ClearSnowRequested;
 
     public bool IsDevicesView
     {
@@ -385,9 +423,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Полная поддержка беспроводных наушников MCHOSE V9 Turbo+ (3837:600A), V9 Pro (291D:385D), S9 Pro, X9 — обнаружение, иконка гарнитуры и точный заряд по радиоканалу 2.4 ГГц (протокол 0x55 0x65 на UsagePage 0xFF90) с защитой от битых кадров 0x1A.\n" +
-        "• Расширена поддержка всех моделей MCHOSE: новое поколение 4D-мышей (K7 Ultra / K7 V2 Ultra+ / A5 V3 / A7 V3), мышь G7 (A8A5:2255), A7 / L7 / G3 и клавиатуры G87 / G75 / K99.\n" +
-        "• Сохранены все оптимизации плавности мыши 1000–8000 Гц (Raw Input, фоновый аудиоцентр, кэш HID) и калибровка стиков любых геймпадов.";
+        "• Новое по желанию — «Зима на рабочем столе» (Настройки / меню трея): снег ложится мягкими сугробами на открытые окна и панель задач, смахивается курсором и лепится в снеговиков (0% влияния на мышь, автопауза в играх).\n" +
+        "• Гирлянды на окнах (мерцание / бегущая волна / тёплый свет), 5 снегоуборщиков внизу экрана (Трактор, Ретро-трактор, Снегоход, Пингвин с лопатой или Своя картинка с автоудалением фона) и живые зимние обои («Домик в зимнем лесу» и «Зимнее крыльцо» без изменения обоев Windows).\n" +
+        "• Также в приложении: наушники MCHOSE V9 Turbo+ / V9 Pro / S9 / X9, полная линейка MCHOSE, калибровка стиков любых геймпадов, QR-код по ПКМ и заметки поверх окон.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -399,7 +437,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Добавлены беспроводные наушники MCHOSE V9 Turbo+ / V9 Pro / S9 / X9 (2.4 ГГц) и расширена поддержка всех мышей и клавиатур MCHOSE.");
+                "Зимнее обновление (включается в Настройках): снег на окнах и панели задач, гирлянды, снеговики, 5 снегоуборщиков со своим фото и живые зимние обои!");
         }
     }
 
@@ -778,6 +816,148 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    // === Optional Winter Desktop Mode ("Зима на рабочем столе") ===
+
+    public bool WinterEnabled
+    {
+        get => _settingsService.Current.Winter.Enabled;
+        set
+        {
+            if (_settingsService.Current.Winter.Enabled == value) return;
+            _settingsService.Update(s => s.Winter.Enabled = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public SnowIntensity WinterIntensity
+    {
+        get => _settingsService.Current.Winter.Intensity;
+        set
+        {
+            if (_settingsService.Current.Winter.Intensity == value) return;
+            _settingsService.Update(s => s.Winter.Intensity = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool WinterAccumulateOnWindows
+    {
+        get => _settingsService.Current.Winter.AccumulateOnWindows;
+        set
+        {
+            if (_settingsService.Current.Winter.AccumulateOnWindows == value) return;
+            _settingsService.Update(s => s.Winter.AccumulateOnWindows = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool WinterCursorSweep
+    {
+        get => _settingsService.Current.Winter.CursorSweepEnabled;
+        set
+        {
+            if (_settingsService.Current.Winter.CursorSweepEnabled == value) return;
+            _settingsService.Update(s => s.Winter.CursorSweepEnabled = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool WinterEnableGarlands
+    {
+        get => _settingsService.Current.Winter.EnableGarlands;
+        set
+        {
+            if (_settingsService.Current.Winter.EnableGarlands == value) return;
+            _settingsService.Update(s => s.Winter.EnableGarlands = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public GarlandMode WinterGarlandMode
+    {
+        get => _settingsService.Current.Winter.GarlandStyle;
+        set
+        {
+            if (_settingsService.Current.Winter.GarlandStyle == value) return;
+            _settingsService.Update(s => s.Winter.GarlandStyle = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool WinterEnableSnowplow
+    {
+        get => _settingsService.Current.Winter.EnableSnowplow;
+        set
+        {
+            if (_settingsService.Current.Winter.EnableSnowplow == value) return;
+            _settingsService.Update(s => s.Winter.EnableSnowplow = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public SnowplowVehicle WinterPlowVehicle
+    {
+        get => _settingsService.Current.Winter.PlowVehicle;
+        set
+        {
+            if (_settingsService.Current.Winter.PlowVehicle == value) return;
+            _settingsService.Update(s => s.Winter.PlowVehicle = value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomPlowVehicleSelected));
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool IsCustomPlowVehicleSelected => _settingsService.Current.Winter.PlowVehicle == SnowplowVehicle.CustomImage;
+
+    public string WinterCustomPlowImageName =>
+        string.IsNullOrWhiteSpace(_settingsService.Current.Winter.CustomPlowImagePath)
+            ? "Файл не выбран (по умолчанию трактор)"
+            : System.IO.Path.GetFileName(_settingsService.Current.Winter.CustomPlowImagePath);
+
+    public bool WinterRemoveCustomBackground
+    {
+        get => _settingsService.Current.Winter.RemoveCustomImageBackground;
+        set
+        {
+            if (_settingsService.Current.Winter.RemoveCustomImageBackground == value) return;
+            _settingsService.Update(s => s.Winter.RemoveCustomImageBackground = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public WinterWallpaperScene WinterWallpaperScene
+    {
+        get => _settingsService.Current.Winter.WallpaperScene;
+        set
+        {
+            if (_settingsService.Current.Winter.WallpaperScene == value) return;
+            _settingsService.Update(s => s.Winter.WallpaperScene = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool WinterPauseInFullscreen
+    {
+        get => _settingsService.Current.Winter.PauseInFullscreen;
+        set
+        {
+            if (_settingsService.Current.Winter.PauseInFullscreen == value) return;
+            _settingsService.Update(s => s.Winter.PauseInFullscreen = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public MainViewModel(
         SettingsService settingsService,
         DeviceMonitorService monitorService,
@@ -834,6 +1014,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             });
             RaiseHotkeyDisplayChanged();
             HotkeysChanged?.Invoke(this, EventArgs.Empty);
+        });
+        TriggerSnowplowCommand = new RelayCommand(() => TriggerSnowplowRequested?.Invoke(this, EventArgs.Empty));
+        SpawnSnowmanCommand = new RelayCommand(() => SpawnSnowmanRequested?.Invoke(this, EventArgs.Empty));
+        ClearSnowCommand = new RelayCommand(() => ClearSnowRequested?.Invoke(this, EventArgs.Empty));
+        PickCustomPlowImageCommand = new RelayCommand(() =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Выберите фото или картинку для снегоуборщика (кот, друг, логотип)",
+                Filter = "Изображения (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|Все файлы (*.*)|*.*"
+            };
+            if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.FileName))
+            {
+                _settingsService.Update(s =>
+                {
+                    s.Winter.CustomPlowImagePath = dlg.FileName;
+                    s.Winter.PlowVehicle = SnowplowVehicle.CustomImage;
+                });
+                OnPropertyChanged(nameof(WinterPlowVehicle));
+                OnPropertyChanged(nameof(IsCustomPlowVehicleSelected));
+                OnPropertyChanged(nameof(WinterCustomPlowImageName));
+                WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+            }
         });
 
         _monitorService.DevicesUpdated += OnDevicesUpdated;

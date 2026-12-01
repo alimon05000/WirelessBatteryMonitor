@@ -5,6 +5,7 @@ using WirelessBatteryMonitor.Services;
 using WirelessBatteryMonitor.Services.Audio;
 using WirelessBatteryMonitor.Services.DeviceControl;
 using WirelessBatteryMonitor.Services.Tools;
+using WirelessBatteryMonitor.Services.Winter;
 using WirelessBatteryMonitor.ViewModels;
 using WirelessBatteryMonitor.Views;
 
@@ -32,6 +33,7 @@ public partial class App : System.Windows.Application
     private GlobalHotkeyService? _globalHotkeyService;
     private RightClickQrService? _rightClickQrService;
     private FloatingNotesManager? _floatingNotesManager;
+    private WinterDesktopService? _winterDesktopService;
     private UpdateService? _updateService;
     private NotificationService? _notificationService;
     private TrayIconService? _trayIconService;
@@ -116,7 +118,8 @@ public partial class App : System.Windows.Application
         _trayIconService = new TrayIconService(
             _settingsService.Current.ShowTaskbarWidget,
             _settingsService.Current.ShowNetworkSpeedInTaskbar,
-            _settingsService.Current.ShowAudioWidgetInTaskbar);
+            _settingsService.Current.ShowAudioWidgetInTaskbar,
+            _settingsService.Current.Winter.Enabled);
         _notificationService = new NotificationService(
             _settingsService,
             fallbackBalloon: (title, msg, warn) => Dispatcher.BeginInvoke(() => _trayIconService?.ShowBalloonFallback(title, msg, warn)));
@@ -162,6 +165,7 @@ public partial class App : System.Windows.Application
         _qrContextPillWindow = new QrContextPillWindow();
         _globalHotkeyService = new GlobalHotkeyService(_settingsService);
         _rightClickQrService = new RightClickQrService(Dispatcher);
+        _winterDesktopService = new WinterDesktopService(_settingsService, Dispatcher);
 
         _mainViewModel.ApplyHotkeyRegistrationStatus(_globalHotkeyService.LastStatus);
 
@@ -193,6 +197,15 @@ public partial class App : System.Windows.Application
         _mainViewModel.RightClickQrSettingChanged += (_, enabled) =>
             _rightClickQrService.SetEnabled(enabled);
 
+        _mainViewModel.WinterSettingsChanged += (_, _) =>
+        {
+            _winterDesktopService.ApplyCurrentSettings();
+            _trayIconService?.SetWinterModeChecked(_settingsService.Current.Winter.Enabled);
+        };
+        _mainViewModel.TriggerSnowplowRequested += (_, _) => _winterDesktopService.TriggerSnowplowNow();
+        _mainViewModel.SpawnSnowmanRequested += (_, _) => _winterDesktopService.SpawnSnowmanNow();
+        _mainViewModel.ClearSnowRequested += (_, _) => _winterDesktopService.ClearAllSnow();
+
         _rightClickQrService.SetEnabled(_settingsService.Current.EnableRightClickQrMenu);
 
         // Wire UI & tray interactions
@@ -206,6 +219,7 @@ public partial class App : System.Windows.Application
         _trayIconService.ToggleTaskbarWidgetRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowTaskbarWidget = enabled);
         _trayIconService.ToggleAudioWidgetRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowAudioWidgetInTaskbar = enabled);
         _trayIconService.ToggleNetworkSpeedRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowNetworkSpeedInTaskbar = enabled);
+        _trayIconService.ToggleWinterModeRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.WinterEnabled = enabled);
         _trayIconService.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
 
         _flyoutWindow.OpenMainWindowRequested += (_, _) => _mainWindow.ShowAndActivate(openSettings: false);
@@ -281,8 +295,9 @@ public partial class App : System.Windows.Application
         // Start taskbar strip lifecycle (auto-shows once active wireless devices appear)
         _taskbarStripWindow.UpdatePositionAndVisibility();
 
-        // Restore pinned/open floating notes on desktop and show post-update "Что нового" notification & banner
+        // Restore pinned/open floating notes on desktop, optional winter mode, and show post-update "Что нового" notification & banner
         _floatingNotesManager.RestoreOpenDesktopNotes();
+        _winterDesktopService.ApplyCurrentSettings();
         _mainViewModel.CheckAndShowPostUpdateWhatsNew();
 
         if (!string.IsNullOrWhiteSpace(startupQrPayload))
@@ -382,6 +397,7 @@ public partial class App : System.Windows.Application
         try { _qrContextPillWindow?.Close(); } catch { }
         try { _qrPopupWindow?.Close(); } catch { }
         try { _floatingNotesManager?.Dispose(); } catch { }
+        try { _winterDesktopService?.Dispose(); } catch { }
         try { _globalHotkeyService?.Dispose(); } catch { }
         try { _rightClickQrService?.Dispose(); } catch { }
         try { _notesManagerViewModel?.Dispose(); } catch { }

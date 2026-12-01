@@ -18,6 +18,7 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _taskbarStripItem;
     private readonly ToolStripMenuItem _audioWidgetItem;
     private readonly ToolStripMenuItem _networkSpeedItem;
+    private readonly ToolStripMenuItem _winterModeItem;
     private readonly ToolStripMenuItem _profilesMenuItem;
     private Icon? _currentDynamicIcon;
     private string _lastTooltip = string.Empty;
@@ -34,6 +35,7 @@ public sealed class TrayIconService : IDisposable
     public event EventHandler<bool>? ToggleTaskbarWidgetRequested;
     public event EventHandler<bool>? ToggleAudioWidgetRequested;
     public event EventHandler<bool>? ToggleNetworkSpeedRequested;
+    public event EventHandler<bool>? ToggleWinterModeRequested;
     public event EventHandler<string>? ProfileSelected;
     public event EventHandler? ExitRequested;
 
@@ -41,7 +43,7 @@ public sealed class TrayIconService : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
-    public TrayIconService(bool taskbarWidgetEnabled, bool networkSpeedEnabled = false, bool audioWidgetEnabled = true)
+    public TrayIconService(bool taskbarWidgetEnabled, bool networkSpeedEnabled = false, bool audioWidgetEnabled = true, bool winterModeEnabled = false)
     {
         var menu = new ContextMenuStrip
         {
@@ -82,6 +84,13 @@ public sealed class TrayIconService : IDisposable
         };
         _networkSpeedItem.Click += (_, _) => ToggleNetworkSpeedRequested?.Invoke(this, _networkSpeedItem.Checked);
 
+        _winterModeItem = new ToolStripMenuItem("Снег на рабочем столе ❄️")
+        {
+            CheckOnClick = true,
+            Checked = winterModeEnabled
+        };
+        _winterModeItem.Click += (_, _) => ToggleWinterModeRequested?.Invoke(this, _winterModeItem.Checked);
+
         _profilesMenuItem = new ToolStripMenuItem("Профиль");
 
         var refreshItem = new ToolStripMenuItem("Обновить устройства");
@@ -102,6 +111,7 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(_taskbarStripItem);
         menu.Items.Add(_audioWidgetItem);
         menu.Items.Add(_networkSpeedItem);
+        menu.Items.Add(_winterModeItem);
         menu.Items.Add(refreshItem);
         menu.Items.Add(settingsItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -156,6 +166,12 @@ public sealed class TrayIconService : IDisposable
             _lastIconKey = iconKey;
             UpdateDynamicIcon(lowestPct, connected.Count, anyCharging, isTaskbarDark);
         }
+    }
+
+    public void SetWinterModeChecked(bool enabled)
+    {
+        if (!_disposed)
+            _winterModeItem.Checked = enabled;
     }
 
     public void UpdateProfilesMenu(IReadOnlyList<UserProfile> profiles, string? activeProfileId)
