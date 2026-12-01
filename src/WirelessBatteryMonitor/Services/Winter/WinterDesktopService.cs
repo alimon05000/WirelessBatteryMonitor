@@ -10,18 +10,20 @@ namespace WirelessBatteryMonitor.Services.Winter;
 /// <summary>
 /// Orchestrates the optional Winter Desktop Mode ("Зима на рабочем столе"):
 /// - Zero hooks, zero mouse stutter (reads cursor passively via GetCursorPos inside 30 FPS render tick)
-/// - Supports Варежка (Mitten), Лопата (Shovel), and interactive Снежки (roll &amp; stack snowballs -> snowmen!)
-/// - Full Windows 11 24H2/25H2 RaisedDesktop + Classic WorkerW Live Winter Wallpaper support
-/// - Zero background cost when disabled (windows &amp; timers are completely destroyed when off!)
+/// - Supports Варежка (Mitten), Лопата (Shovel), interactive Снежки (roll &amp; stack snowballs -> snowmen),
+///   falling snow avalanches when hiding/minimizing windows, and optional Red Winter Mouse Cursor
+/// - Native Win32/WinForms WS_EX_LAYERED Live Winter Wallpaper host (Windows 10 &amp; Windows 11 24H2/25H2)
+/// - Zero background cost when disabled (windows, timers, and custom cursor are completely cleaned up when off!)
 /// - Automatically pauses in fullscreen games &amp; videos (0% game FPS impact)
 /// </summary>
 public sealed class WinterDesktopService : IDisposable
 {
     private readonly SettingsService _settingsService;
     private readonly Dispatcher _dispatcher;
+    private readonly WinterCursorService _cursorService = new();
 
     private WinterSnowOverlayWindow? _overlayWindow;
-    private WinterWallpaperWindow? _wallpaperWindow;
+    private WinterWallpaperHost? _wallpaperHost;
     private WinterToolbarWindow? _toolbarWindow;
     private WinterSnowEngine? _engine;
     private DispatcherTimer? _frameTimer;
@@ -70,6 +72,18 @@ public sealed class WinterDesktopService : IDisposable
                 if (!s.Winter.Enabled)
                     s.Winter.Enabled = true;
             });
+            ApplySettingsOnUiThread();
+            SettingsExternallyChanged?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    public void ToggleRedWinterCursor(bool enabled)
+    {
+        if (_disposed) return;
+        _dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+            _settingsService.Update(s => s.Winter.RedWinterCursor = enabled);
             ApplySettingsOnUiThread();
             SettingsExternallyChanged?.Invoke(this, EventArgs.Empty);
         });
@@ -134,21 +148,27 @@ public sealed class WinterDesktopService : IDisposable
             return;
         }
 
-        // 1. Manage Live Wallpaper window (Windows 11 24H2/25H2 RaisedDesktop + Classic WorkerW)
+        // Apply or restore optional Red Winter Mouse Cursor (always paused during fullscreen games)
+        _cursorService.SetEnabled(_activeSettings.RedWinterCursor && !_pausedForFullscreen);
+
+        // 1. Manage Native Win32/WinForms Live Wallpaper Host (Windows 10 & Windows 11 24H2/25H2)
         if (_activeSettings.WallpaperScene != WinterWallpaperScene.None)
         {
-            if (_wallpaperWindow is null)
+            if (_wallpaperHost is null || _wallpaperHost.IsDisposed)
             {
-                _wallpaperWindow = new WinterWallpaperWindow();
-                _wallpaperWindow.Show();
+                _wallpaperHost = new WinterWallpaperHost();
+                _wallpaperHost.ShowAndAttach(_activeSettings.WallpaperScene, _wallpaperElapsed);
             }
-            _wallpaperWindow.SyncToPrimaryScreen();
-            _wallpaperWindow.UpdateFrame(_activeSettings.WallpaperScene, _wallpaperElapsed);
+            else
+            {
+                _wallpaperHost.SyncToPrimaryScreen();
+                _wallpaperHost.UpdateFrame(_activeSettings.WallpaperScene, _wallpaperElapsed, force: true);
+            }
         }
-        else if (_wallpaperWindow is not null)
+        else if (_wallpaperHost is not null)
         {
-            _wallpaperWindow.ShutdownCleanly();
-            _wallpaperWindow = null;
+            _wallpaperHost.ShutdownCleanly();
+            _wallpaperHost = null;
         }
 
         // 2. Ensure snow overlay is active
@@ -207,7 +227,7 @@ public sealed class WinterDesktopService : IDisposable
             _toolbarWindow = null;
         }
 
-        // 4. Start 30 FPS render tick & 450 ms background EnumWindows scanner
+        // 4. Start 30 FPS render tick & responsive 250 ms background EnumWindows scanner
         if (_frameTimer is null)
         {
             _lastFrameTick = Stopwatch.GetTimestamp();
@@ -223,7 +243,7 @@ public sealed class WinterDesktopService : IDisposable
         {
             _windowScanTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
             {
-                Interval = TimeSpan.FromMilliseconds(450)
+                Interval = TimeSpan.FromMilliseconds(250) // Snappy response when hiding/minimizing windows!
             };
             _windowScanTimer.Tick += (_, _) => QueueBackgroundWindowScan();
             _windowScanTimer.Start();
@@ -267,10 +287,10 @@ public sealed class WinterDesktopService : IDisposable
         _engine.Step(dt, _activeSettings, cx, cy, hasCursor);
         _overlayWindow.RedrawFrame();
 
-        if (_wallpaperWindow is not null && _activeSettings.WallpaperScene != WinterWallpaperScene.None)
+        if (_wallpaperHost is { IsDisposed: false } && _activeSettings.WallpaperScene != WinterWallpaperScene.None)
         {
             _wallpaperElapsed += Math.Clamp(dt, 0.001, 0.08);
-            _wallpaperWindow.UpdateFrame(_activeSettings.WallpaperScene, _wallpaperElapsed);
+            _wallpaperHost.UpdateFrame(_activeSettings.WallpaperScene, _wallpaperElapsed);
         }
     }
 
@@ -283,7 +303,7 @@ public sealed class WinterDesktopService : IDisposable
             return;
 
         IntPtr overlayHwnd = _overlayWindow.Hwnd;
-        IntPtr wallpaperHwnd = _wallpaperWindow?.Hwnd ?? IntPtr.Zero;
+        IntPtr wallpaperHwnd = _wallpaperHost is { IsDisposed: false } ? _wallpaperHost.Hwnd : IntPtr.Zero;
         IntPtr toolbarHwnd = _toolbarWindow?.Hwnd ?? IntPtr.Zero;
         double scale = _dpiScale;
         double sw = _engine.ScreenWidth;
@@ -309,7 +329,9 @@ public sealed class WinterDesktopService : IDisposable
                         _pausedForFullscreen = fullscreen;
                         if (fullscreen)
                         {
-                            // Auto-exit Snowball capture mode if user launches a fullscreen game!
+                            // Auto-exit Snowball capture mode & temporarily restore standard cursor in games!
+                            _cursorService.SetEnabled(false);
+
                             if (_activeSettings.CursorTool == WinterCursorTool.Snowball)
                             {
                                 _activeSettings.CursorTool = WinterCursorTool.Mitten;
@@ -320,14 +342,16 @@ public sealed class WinterDesktopService : IDisposable
                             }
 
                             if (_overlayWindow.IsVisible) _overlayWindow.Hide();
-                            if (_wallpaperWindow is { IsVisible: true }) _wallpaperWindow.Hide();
+                            if (_wallpaperHost is { IsDisposed: false, Visible: true }) _wallpaperHost.Hide();
                             if (_toolbarWindow is { IsVisible: true }) _toolbarWindow.Hide();
                         }
                         else
                         {
+                            _cursorService.SetEnabled(_activeSettings.RedWinterCursor);
+
                             if (!_overlayWindow.IsVisible) _overlayWindow.Show();
-                            if (_wallpaperWindow is not null && _activeSettings.WallpaperScene != WinterWallpaperScene.None && !_wallpaperWindow.IsVisible)
-                                _wallpaperWindow.Show();
+                            if (_wallpaperHost is { IsDisposed: false } && _activeSettings.WallpaperScene != WinterWallpaperScene.None && !_wallpaperHost.Visible)
+                                _wallpaperHost.Show();
                             if (_toolbarWindow is not null && _activeSettings.ShowWinterToolbar && !_toolbarWindow.IsVisible)
                                 _toolbarWindow.Show();
                             _lastFrameTick = Stopwatch.GetTimestamp();
@@ -336,7 +360,7 @@ public sealed class WinterDesktopService : IDisposable
 
                     if (!fullscreen)
                     {
-                        _wallpaperWindow?.MaintainLayering();
+                        _wallpaperHost?.MaintainLayering();
                         if (rects is not null)
                             _engine.SyncDesktopWindows(rects);
                     }
@@ -353,6 +377,7 @@ public sealed class WinterDesktopService : IDisposable
     private void StopEverythingOnUiThread()
     {
         _pausedForFullscreen = false;
+        _cursorService.SetEnabled(false);
 
         if (_frameTimer is not null)
         {
@@ -385,10 +410,10 @@ public sealed class WinterDesktopService : IDisposable
             _overlayWindow = null;
         }
 
-        if (_wallpaperWindow is not null)
+        if (_wallpaperHost is not null)
         {
-            try { _wallpaperWindow.ShutdownCleanly(); } catch { }
-            _wallpaperWindow = null;
+            try { _wallpaperHost.ShutdownCleanly(); } catch { }
+            _wallpaperHost = null;
         }
 
         _engine = null;
@@ -407,5 +432,7 @@ public sealed class WinterDesktopService : IDisposable
                 _dispatcher.Invoke(StopEverythingOnUiThread);
         }
         catch { }
+
+        _cursorService.Dispose();
     }
 }

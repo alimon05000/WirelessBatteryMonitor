@@ -33,9 +33,12 @@ internal static class WinterDesktopNative
     private const int GWL_EXSTYLE = -20;
 
     private const int WS_CHILD = 0x40000000;
+    private const int WS_CLIPSIBLINGS = 0x04000000;
     private const int WS_POPUP = unchecked((int)0x80000000);
     private const int WS_CAPTION = 0x00C00000;
     private const int WS_THICKFRAME = 0x00040000;
+    private const uint GW_HWNDPREV = 3;
+    private const uint GW_HWNDNEXT = 2;
 
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
@@ -141,6 +144,9 @@ internal static class WinterDesktopNative
     private static extern IntPtr GetParent(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int nIndex);
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -154,6 +160,14 @@ internal static class WinterDesktopNative
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, [MarshalAs(UnmanagedType.Bool)] bool bErase);
+
+    public static void ApplyOpaqueLayeredAttributes(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+        SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+    }
 
     /// <summary>
     /// Makes a WPF overlay 100% click-through, non-activating, and hidden from Alt+Tab.
@@ -215,19 +229,19 @@ internal static class WinterDesktopNative
 
                 if (isRaisedDesktop && (progmanDefView != IntPtr.Zero || progmanWorkerW != IntPtr.Zero))
                 {
-                    // Required for child window rendering inside WS_EX_NOREDIRECTIONBITMAP Progman:
-                    // convert to WS_CHILD + WS_EX_LAYERED with full alpha (255)!
+                    // Windows 11 24H2 / 25H2 Raised Desktop:
+                    // Per Microsoft SetParent docs: call SetParent first, then clear WS_POPUP / set WS_CHILD,
+                    // apply WS_EX_LAYERED + SetLayeredWindowAttributes(255), and slot strictly behind SHELLDLL_DefView!
+                    SetParent(hwnd, progman);
+
                     int st = GetWindowLong(hwnd, GWL_STYLE);
-                    SetWindowLong(hwnd, GWL_STYLE, (st & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD);
+                    SetWindowLong(hwnd, GWL_STYLE, (st & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD | WS_CLIPSIBLINGS);
 
                     int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
                     SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
                     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
-                    SetParent(hwnd, progman);
-
                     var (relX, relY, w, h) = ComputePrimaryRectInParent(progman);
-                    // Place immediately AFTER (behind) SHELLDLL_DefView so desktop icons stay visible & clickable on top!
                     IntPtr insertAfter = progmanDefView != IntPtr.Zero ? progmanDefView : HWND_TOP;
                     SetWindowPos(hwnd, insertAfter, relX, relY, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
                     if (progmanWorkerW != IntPtr.Zero)
@@ -235,8 +249,11 @@ internal static class WinterDesktopNative
                         SetWindowPos(progmanWorkerW, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                     }
                     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    InvalidateRect(hwnd, IntPtr.Zero, false);
 
-                    LogService.Info($"Winter live wallpaper attached via RaisedDesktop (Progman=0x{progman.ToInt64():X}, DefView=0x{progmanDefView.ToInt64():X}, rect={relX},{relY} {w}x{h}).");
+                    IntPtr prev = GetWindow(hwnd, GW_HWNDPREV);
+                    IntPtr next = GetWindow(hwnd, GW_HWNDNEXT);
+                    LogService.Info($"Winter live wallpaper attached via RaisedDesktop (Progman=0x{progman.ToInt64():X}, DefView=0x{progmanDefView.ToInt64():X}, WorkerW=0x{progmanWorkerW.ToInt64():X}, prev=0x{prev.ToInt64():X}, next=0x{next.ToInt64():X}, vis={IsWindowVisible(hwnd)}, rect={relX},{relY} {w}x{h}).");
                     return new WallpaperAttachResult(WallpaperAttachMode.RaisedProgman, progman, progmanDefView, progmanWorkerW);
                 }
 
@@ -255,17 +272,19 @@ internal static class WinterDesktopNative
                 if (siblingWorkerW != IntPtr.Zero)
                 {
                     int st = GetWindowLong(hwnd, GWL_STYLE);
-                    SetWindowLong(hwnd, GWL_STYLE, (st & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD);
+                    SetWindowLong(hwnd, GWL_STYLE, (st & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD | WS_CLIPSIBLINGS);
 
                     int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
-                    SetWindowLong(hwnd, GWL_EXSTYLE, (ex & ~WS_EX_LAYERED) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
                     SetParent(hwnd, siblingWorkerW);
+                    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
                     var (relX, relY, w, h) = ComputePrimaryRectInParent(siblingWorkerW);
                     SetWindowPos(hwnd, IntPtr.Zero, relX, relY, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 
-                    LogService.Info($"Winter live wallpaper attached via Classic WorkerW (0x{siblingWorkerW.ToInt64():X}, rect={relX},{relY} {w}x{h}).");
+                    LogService.Info($"Winter live wallpaper attached via Classic WorkerW (0x{siblingWorkerW.ToInt64():X}, vis={IsWindowVisible(hwnd)}, rect={relX},{relY} {w}x{h}).");
                     return new WallpaperAttachResult(WallpaperAttachMode.ClassicWorkerW, siblingWorkerW, IntPtr.Zero, siblingWorkerW);
                 }
             }
@@ -277,10 +296,12 @@ internal static class WinterDesktopNative
 
         // Path C: Universal fallback — top-level borderless non-activating window anchored at desktop bottom
         int fbEx = GetWindowLong(hwnd, GWL_EXSTYLE);
-        SetWindowLong(hwnd, GWL_EXSTYLE, (fbEx & ~WS_EX_LAYERED) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        SetWindowLong(hwnd, GWL_EXSTYLE, fbEx | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
         int pw = Math.Max(320, GetSystemMetrics(SM_CXSCREEN));
         int ph = Math.Max(240, GetSystemMetrics(SM_CYSCREEN));
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, pw, ph, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         LogService.Info("Winter live wallpaper anchored via HWND_BOTTOM fallback.");
         return new WallpaperAttachResult(WallpaperAttachMode.FallbackBottom, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
     }

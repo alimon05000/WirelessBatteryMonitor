@@ -249,4 +249,71 @@ public sealed class WinterDesktopTests
         Assert.Empty(engineShovel.Snowballs);
         Assert.True(engineShovel.ClearWaveProgress < 0);
     }
+
+    [Fact]
+    public void WinterSnowEngine_HidingSnowCoveredWindowCascadesSnowDownOntoTaskbar()
+    {
+        var engine = new WinterSnowEngine(1000, 600, 560, seed: 33);
+        var cfg = new WinterDesktopSettings
+        {
+            Enabled = true,
+            AccumulateOnWindows = true,
+            EnableSnowplow = false
+        };
+
+        // Track one open window at Y=180 and pile thick snow on top of it
+        engine.SyncDesktopWindows([new DesktopWindowRect(42, Left: 200, Top: 180, Right: 520, Bottom: 420)]);
+        var winSurf = engine.WindowSurfaces[0];
+        for (double x = 210; x <= 510; x += 6)
+            winSurf.DepositAt(x, 12f);
+
+        Assert.Equal(0.0, engine.TaskbarSurface.GetAverageHeight());
+
+        // User minimizes/hides the window -> snow immediately spawns falling clumps!
+        engine.SyncDesktopWindows(Array.Empty<DesktopWindowRect>());
+        Assert.Empty(engine.WindowSurfaces);
+
+        int activeClumps = 0;
+        foreach (var c in engine.FallingClumps)
+            if (c.Active) activeClumps++;
+        Assert.True(activeClumps > 20, $"Expected falling avalanche clumps, got {activeClumps}");
+
+        // Advance simulation ~1.5s so the falling avalanche reaches the taskbar snowbank
+        for (int f = 0; f < 55; f++)
+            engine.Step(0.033, cfg, 0, 0, cursorValid: false);
+
+        // Taskbar snow directly beneath the hidden window (X=210..510) must now have accumulated!
+        int underBin = engine.TaskbarSurface.WorldXToBin(360);
+        Assert.True(engine.TaskbarSurface.Heights[underBin] > 4.0f,
+            $"Expected falling snow from hidden window to pile up on taskbar, got height={engine.TaskbarSurface.Heights[underBin]}");
+    }
+
+    [Fact]
+    public void WinterCursorService_GeneratesCrispRedWinterArrowAndHandBitmaps()
+    {
+        using var arrow = WinterCursorService.RenderRedWinterArrowBitmap(48);
+        using var hand = WinterCursorService.RenderRedWinterHandBitmap(48);
+
+        Assert.Equal(48, arrow.Width);
+        Assert.Equal(48, arrow.Height);
+        Assert.Equal(48, hand.Width);
+        Assert.Equal(48, hand.Height);
+
+        // Far corner must be transparent
+        Assert.Equal(0, arrow.GetPixel(47, 47).A);
+        Assert.Equal(0, hand.GetPixel(47, 0).A);
+
+        // Interior pixels must contain vibrant crimson red (R >> G && R >> B)
+        int redPixels = 0;
+        for (int y = 0; y < 48; y++)
+        {
+            for (int x = 0; x < 48; x++)
+            {
+                var px = arrow.GetPixel(x, y);
+                if (px.A > 200 && px.R > 160 && px.R > px.G + 80 && px.R > px.B + 80)
+                    redPixels++;
+            }
+        }
+        Assert.True(redPixels > 80, $"Expected rich red pointer interior pixels, found {redPixels}");
+    }
 }

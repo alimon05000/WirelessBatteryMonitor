@@ -37,6 +37,22 @@ public struct SnowBurstParticle
     public bool IsSmoke;   // Subtle tractor exhaust / cabin smoke puff
 }
 
+/// <summary>
+/// A physical snow clump shed when a desktop window is minimized, hidden, closed, or dragged sharply.
+/// Falls down with gravity and accumulates directly onto lower open windows or the bottom taskbar snowbank!
+/// </summary>
+public struct FallingSnowClump
+{
+    public bool Active;
+    public double X;
+    public double Y;
+    public double Vx;
+    public double Vy;
+    public double Radius;
+    public float SnowAmount;
+    public double FlutterPhase;
+}
+
 public sealed class SnowdriftSurface
 {
     public const double BinWidthPx = 6.0;
@@ -194,12 +210,14 @@ public sealed class WinterSnowEngine
     public const long TaskbarSurfaceKey = -1001L;
     public const int MaxFlakes = 320;
     public const int MaxBurstParticles = 240;
+    public const int MaxFallingClumps = 380;
     public const int MaxSnowmen = 8;
     public const int MaxSnowballs = 16;
 
     private readonly Random _rng;
     private readonly SnowflakeParticle[] _flakes = new SnowflakeParticle[MaxFlakes];
     private readonly SnowBurstParticle[] _bursts = new SnowBurstParticle[MaxBurstParticles];
+    private readonly FallingSnowClump[] _fallingClumps = new FallingSnowClump[MaxFallingClumps];
     private readonly Dictionary<long, SnowdriftSurface> _windowSurfaces = new();
     private readonly List<SnowdriftSurface> _orderedWindowSurfaces = new();
     private readonly List<WindowSnowman> _snowmen = new();
@@ -207,6 +225,7 @@ public sealed class WinterSnowEngine
 
     private int _activeFlakeCount = 180;
     private int _burstCursor;
+    private int _clumpCursor;
     private int _nextSnowballId = 1;
     private double _lastCursorX = double.NaN;
     private double _lastCursorY = double.NaN;
@@ -223,6 +242,7 @@ public sealed class WinterSnowEngine
 
     public ReadOnlySpan<SnowflakeParticle> ActiveFlakes => _flakes.AsSpan(0, _activeFlakeCount);
     public ReadOnlySpan<SnowBurstParticle> BurstParticles => _bursts;
+    public ReadOnlySpan<FallingSnowClump> FallingClumps => _fallingClumps;
     public IReadOnlyList<SnowdriftSurface> WindowSurfaces => _orderedWindowSurfaces;
     public IReadOnlyList<WindowSnowman> Snowmen => _snowmen;
     public IReadOnlyList<SnowballEntity> Snowballs => _snowballs;
@@ -296,6 +316,12 @@ public sealed class WinterSnowEngine
             }
             else
             {
+                // If user sharply moved a snow-covered window (>28px jump), shed loose snow downward!
+                double movedDist = Math.Abs(rect.Top - surface.Top) + Math.Abs(clampedLeft - surface.Left);
+                if (movedDist > 28.0)
+                {
+                    SpawnAvalancheFromSurface(surface, fraction: 0.55f);
+                }
                 surface.UpdateBounds(clampedLeft, rect.Top, clampedRight);
             }
 
@@ -321,18 +347,31 @@ public sealed class WinterSnowEngine
             _orderedWindowSurfaces.Add(surface);
         }
 
-        // Prune closed/minimized windows and release any snowmen/snowballs attached to them
+        // Hidden / minimized / closed windows cascade ALL their snow & snowmen down onto the bottom taskbar snowbank!
         var toRemove = _windowSurfaces.Keys.Where(k => !seen.Contains(k)).ToList();
         foreach (var k in toRemove)
         {
+            if (_windowSurfaces.TryGetValue(k, out var hiddenSurface))
+            {
+                SpawnAvalancheFromSurface(hiddenSurface, fraction: 1.0f);
+
+                for (int m = _snowmen.Count - 1; m >= 0; m--)
+                {
+                    if (_snowmen[m].SurfaceKey == k)
+                    {
+                        SpawnAvalancheFromSnowman(_snowmen[m], hiddenSurface);
+                        _snowmen.RemoveAt(m);
+                    }
+                }
+            }
+
             _windowSurfaces.Remove(k);
-            _snowmen.RemoveAll(s => s.SurfaceKey == k);
             for (int i = 0; i < _snowballs.Count; i++)
             {
                 if (_snowballs[i].SurfaceKey == k)
                 {
                     _snowballs[i].SurfaceKey = 0; // Gently fall to lower window or taskbar
-                    _snowballs[i].Vy = 12;
+                    _snowballs[i].Vy = 18;
                 }
             }
         }
@@ -385,6 +424,7 @@ public sealed class WinterSnowEngine
             s.Clear();
         _snowmen.Clear();
         _snowballs.Clear();
+        Array.Clear(_fallingClumps);
         ActiveHeldSnowball = null;
         SnapTargetSnowball = null;
         Plow.IsActive = false;
@@ -759,6 +799,9 @@ public sealed class WinterSnowEngine
         // 3. Update physical snowballs (gravity, rolling on window edges/taskbar, automatic landing stack!)
         UpdateSnowballs(dt);
 
+        // 3.5. Update falling snow avalanche clumps shed from hidden/minimized windows -> pile up on taskbar!
+        UpdateFallingClumps(dt, settings);
+
         // 4. Animate window snowmen pop-in
         for (int i = 0; i < _snowmen.Count; i++)
         {
@@ -796,6 +839,139 @@ public sealed class WinterSnowEngine
 
             if (p.Life <= 0 || p.Y > ScreenHeight + 16)
                 p.Active = false;
+        }
+    }
+
+    private void SpawnAvalancheFromSurface(SnowdriftSurface surf, float fraction)
+    {
+        if (surf.BinCount < 2) return;
+
+        // Keep total clump count lush and readable even on very wide windows
+        int step = surf.BinCount > 75 ? 2 : 1;
+        int burstSkip = 0;
+
+        for (int b = 0; b < surf.BinCount; b += step)
+        {
+            if (surf.Occluded[b]) continue;
+            float h = surf.Heights[b];
+            if (h <= 0.7f) continue;
+
+            float shed = h * Math.Clamp(fraction, 0.1f, 1.0f);
+            surf.Heights[b] = Math.Max(0f, h - shed);
+
+            double wx = surf.BinToWorldX(b);
+            double wy = surf.Top - h * 0.45;
+            int clumpsHere = shed >= 8.5f ? 2 : 1;
+
+            for (int c = 0; c < clumpsHere; c++)
+            {
+                ref var clump = ref _fallingClumps[_clumpCursor];
+                _clumpCursor = (_clumpCursor + 1) % _fallingClumps.Length;
+                clump.Active = true;
+                clump.X = wx + (_rng.NextDouble() - 0.5) * 14.0;
+                clump.Y = wy - c * 7.0 + (_rng.NextDouble() - 0.5) * 14.0;
+                clump.Vx = (_rng.NextDouble() - 0.5) * 76.0;
+                // Natural organic snow shower: larger heavy clumps drop faster while fine powder trails behind!
+                clump.Vy = -22.0 + _rng.NextDouble() * 125.0;
+                clump.Radius = Math.Clamp(2.0 + shed * 0.19 + _rng.NextDouble() * 1.5, 2.0, 5.2);
+                clump.SnowAmount = Math.Clamp((shed * step) / clumpsHere * 0.72f, 0.8f, 6.5f);
+                clump.FlutterPhase = _rng.NextDouble() * Math.PI * 2.0;
+            }
+
+            if (++burstSkip % 5 == 0)
+            {
+                SpawnSnowBurst(wx, wy, count: 2, baseVx: (_rng.NextDouble() - 0.5) * 45, baseVy: -15);
+            }
+        }
+    }
+
+    private void SpawnAvalancheFromSnowman(WindowSnowman sm, SnowdriftSurface surf)
+    {
+        double wx = surf.Left + sm.RelativeX;
+        double wy = surf.Top - 16.0 * sm.Scale;
+
+        for (int i = 0; i < 16; i++)
+        {
+            ref var clump = ref _fallingClumps[_clumpCursor];
+            _clumpCursor = (_clumpCursor + 1) % _fallingClumps.Length;
+            clump.Active = true;
+            clump.X = wx + (_rng.NextDouble() - 0.5) * 20.0;
+            clump.Y = wy + (_rng.NextDouble() - 0.5) * 20.0;
+            clump.Vx = (_rng.NextDouble() - 0.5) * 65.0;
+            clump.Vy = 12.0 + _rng.NextDouble() * 60.0;
+            clump.Radius = 2.6 + _rng.NextDouble() * 2.4;
+            clump.SnowAmount = 2.0f;
+            clump.FlutterPhase = _rng.NextDouble() * Math.PI * 2.0;
+        }
+
+        SpawnSnowBurst(wx, wy, count: 10, baseVx: 0, baseVy: -35);
+    }
+
+    private void UpdateFallingClumps(double dt, WinterDesktopSettings settings)
+    {
+        for (int i = 0; i < _fallingClumps.Length; i++)
+        {
+            ref var c = ref _fallingClumps[i];
+            if (!c.Active) continue;
+
+            double prevY = c.Y;
+            // Heavier larger snow clumps accelerate faster; light powdery flakes flutter gently behind!
+            double sizeFactor = Math.Clamp(c.Radius / 3.6, 0.52, 1.35);
+            c.Vy = Math.Min(430.0 * sizeFactor, c.Vy + (480.0 * sizeFactor) * dt);
+            c.X += (c.Vx + Math.Sin(_elapsedTime * 4.5 + c.FlutterPhase) * (24.0 / sizeFactor)) * dt;
+            c.Vx *= Math.Pow(0.65, dt);
+            c.Y += c.Vy * dt;
+
+            if (c.X < 2) c.X = 2;
+            else if (c.X > ScreenWidth - 2) c.X = ScreenWidth - 2;
+
+            bool landed = false;
+
+            // Can catch on a lower visible window edge along the way down
+            if (settings.AccumulateOnWindows)
+            {
+                for (int w = 0; w < _orderedWindowSurfaces.Count; w++)
+                {
+                    var surf = _orderedWindowSurfaces[w];
+                    if (c.X < surf.Left + 3 || c.X > surf.Right - 3) continue;
+                    int bin = surf.WorldXToBin(c.X);
+                    if (bin < 0 || surf.Occluded[bin]) continue;
+
+                    double snowTop = surf.Top - surf.Heights[bin];
+                    if (prevY <= snowTop + 6.0 && c.Y >= snowTop)
+                    {
+                        surf.DepositAt(c.X, c.SnowAmount * 0.72f);
+                        if (_rng.NextDouble() < 0.35)
+                            SpawnSnowBurst(c.X, snowTop - 2, count: 2, baseVx: c.Vx * 0.35, baseVy: -36);
+                        c.Active = false;
+                        landed = true;
+                        break;
+                    }
+                }
+            }
+
+            // Land and pile up directly on the bottom taskbar snowbank!
+            if (!landed)
+            {
+                int tbBin = TaskbarSurface.WorldXToBin(c.X);
+                double tbSnowTop = tbBin >= 0 ? TaskbarSurface.Top - TaskbarSurface.Heights[tbBin] : TaskbarTopY;
+                if (c.Y >= tbSnowTop)
+                {
+                    if (settings.AccumulateOnWindows)
+                    {
+                        TaskbarSurface.DepositAt(c.X, c.SnowAmount);
+                    }
+                    if (_rng.NextDouble() < 0.42)
+                    {
+                        SpawnSnowBurst(c.X, tbSnowTop - 3, count: 2, baseVx: c.Vx * 0.4 + (_rng.NextDouble() - 0.5) * 45, baseVy: -42 - _rng.NextDouble() * 30);
+                    }
+                    c.Active = false;
+                }
+                else if (c.Y > ScreenHeight + 16)
+                {
+                    c.Active = false;
+                }
+            }
         }
     }
 

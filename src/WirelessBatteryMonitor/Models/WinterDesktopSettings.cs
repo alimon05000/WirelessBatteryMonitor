@@ -51,6 +51,7 @@ public sealed class WinterDesktopSettings
     public bool AccumulateOnWindows { get; set; } = true;
     public bool CursorSweepEnabled { get; set; } = true;
     public WinterCursorTool CursorTool { get; set; } = WinterCursorTool.Mitten;
+    public bool RedWinterCursor { get; set; }
     public bool ShowWinterToolbar { get; set; } = true;
     public bool EnableGarlands { get; set; } = true;
     public GarlandMode GarlandStyle { get; set; } = GarlandMode.Twinkle;

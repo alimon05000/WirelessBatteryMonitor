@@ -200,7 +200,10 @@ public partial class App : System.Windows.Application
         _mainViewModel.WinterSettingsChanged += (_, _) =>
         {
             _winterDesktopService.ApplyCurrentSettings();
-            _trayIconService?.SetWinterState(_settingsService.Current.Winter.Enabled, _settingsService.Current.Winter.CursorTool);
+            _trayIconService?.SetWinterState(
+                _settingsService.Current.Winter.Enabled,
+                _settingsService.Current.Winter.CursorTool,
+                _settingsService.Current.Winter.RedWinterCursor);
         };
         _mainViewModel.TriggerSnowplowRequested += (_, _) => _winterDesktopService.TriggerSnowplowNow();
         _mainViewModel.SpawnSnowmanRequested += (_, _) => _winterDesktopService.SpawnSnowmanNow();
@@ -209,7 +212,10 @@ public partial class App : System.Windows.Application
         _winterDesktopService.SettingsExternallyChanged += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             _mainViewModel.RefreshWinterStateFromSettings();
-            _trayIconService?.SetWinterState(_settingsService.Current.Winter.Enabled, _settingsService.Current.Winter.CursorTool);
+            _trayIconService?.SetWinterState(
+                _settingsService.Current.Winter.Enabled,
+                _settingsService.Current.Winter.CursorTool,
+                _settingsService.Current.Winter.RedWinterCursor);
         });
 
         _rightClickQrService.SetEnabled(_settingsService.Current.EnableRightClickQrMenu);
@@ -227,6 +233,7 @@ public partial class App : System.Windows.Application
         _trayIconService.ToggleNetworkSpeedRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.ShowNetworkSpeedInTaskbar = enabled);
         _trayIconService.ToggleWinterModeRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.WinterEnabled = enabled);
         _trayIconService.WinterToolSelected += (_, tool) => _winterDesktopService.SetCursorTool(tool);
+        _trayIconService.ToggleRedWinterCursorRequested += (_, enabled) => _winterDesktopService.ToggleRedWinterCursor(enabled);
         _trayIconService.ClearAllSnowRequested += (_, _) => _winterDesktopService.ClearAllSnow();
         _trayIconService.TriggerSnowplowRequested += (_, _) => _winterDesktopService.TriggerSnowplowNow();
         _trayIconService.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
@@ -307,6 +314,10 @@ public partial class App : System.Windows.Application
         // Restore pinned/open floating notes on desktop, optional winter mode, and show post-update "Что нового" notification & banner
         _floatingNotesManager.RestoreOpenDesktopNotes();
         _winterDesktopService.ApplyCurrentSettings();
+        _trayIconService.SetWinterState(
+            _settingsService.Current.Winter.Enabled,
+            _settingsService.Current.Winter.CursorTool,
+            _settingsService.Current.Winter.RedWinterCursor);
         _mainViewModel.CheckAndShowPostUpdateWhatsNew();
 
         if (!string.IsNullOrWhiteSpace(startupQrPayload))

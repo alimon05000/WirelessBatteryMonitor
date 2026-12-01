@@ -851,6 +851,21 @@
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}"/>
 
+                            <!-- Optional Festive Red Winter Mouse Cursor -->
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Красный зимний курсор мыши" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Праздничный красный курсор со снежинкой и белой окантовкой (автоматически возвращается к обычному в играх и при выключении)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterRedCursor, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+
                             <!-- Snow intensity -->
                             <Grid Margin="0,12">
                                 <Grid.ColumnDefinitions>

@@ -218,6 +218,15 @@ public sealed class WinterSnowRenderer : FrameworkElement
                 dc.DrawEllipse(FlakeNearBrush, null, new Point(f.X, f.Y), f.Radius, f.Radius);
         }
 
+        // 6.5. Falling snow avalanche clumps shed when hiding/minimizing windows -> cascading onto taskbar!
+        var clumps = engine.FallingClumps;
+        for (int i = 0; i < clumps.Length; i++)
+        {
+            ref readonly var c = ref clumps[i];
+            if (!c.Active) continue;
+            dc.DrawEllipse(SnowFillBrush, SnowEdgePen, new Point(c.X, c.Y), c.Radius, c.Radius * 0.92);
+        }
+
         // 7. Flying brushed snow spray & tractor smoke puffs
         var bursts = engine.BurstParticles;
         for (int i = 0; i < bursts.Length; i++)

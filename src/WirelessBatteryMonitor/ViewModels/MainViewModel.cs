@@ -430,9 +430,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Снежки и снеговики ⛄: включайте инструмент «Снежки» (на мини-панели, в Настройках или трее), катайте растущие снежные шары по сугробам и ставьте их друг на друга — из 3 шаров прямо на окне или панели задач получается снеговик!\n" +
-        "• Варежка и лопата 🧤🧹: мягкая варежка и широкая лопата для смахивания сугробов курсором (без хуков мыши — 0% лагов), кнопка «Убрать всё сразу» со снежной волной и компактная мини-панель инструментов.\n" +
-        "• Исправлены живые зимние обои на Windows 11 24H2 / 25H2 (Домик в зимнем лесу и Зимнее крыльцо теперь надёжно отображаются за иконками рабочего стола, не трогая ваши системные обои).";
+        "• Лавина падающего снега при скрытии окон ❄️: когда вы сворачиваете, закрываете или резко двигаете окно, накопившийся на нём снег (и снеговики!) красиво осыпается вниз с физикой гравитации прямо на панель задач, где копится сугроб!\n" +
+        "• Красный зимний курсор мыши 🔴❄️ (по желанию в Настройках и трее): чёткий праздничный красный курсор со снежинкой и белой обводкой, 0% влияния на мышь (работает на аппаратном курсорном слое Windows) и автоматическое восстановление обычного курсора в играх и при выходе.\n" +
+        "• Переписанный нативный Win32-движок живых зимних обоев («Домик в зимнем лесу» и «Зимнее крыльцо») — теперь реально отображаются за иконками рабочего стола на Windows 11 24H2 / 25H2 и Windows 10!";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -444,7 +444,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Снежки и снеговики (катай и ставь шары друг на друга), Варежка и Лопата + уборка всего снега сразу и фикс живых обоев для Windows 11 24H2/25H2!");
+                "Осыпание снега вниз при скрытии окон, опциональный красный зимний курсор мыши и нативный фикс живых обоев для Windows 11 24H2/25H2!");
         }
     }
 
@@ -897,11 +897,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    public bool WinterRedCursor
+    {
+        get => _settingsService.Current.Winter.RedWinterCursor;
+        set
+        {
+            if (_settingsService.Current.Winter.RedWinterCursor == value) return;
+            _settingsService.Update(s => s.Winter.RedWinterCursor = value);
+            OnPropertyChanged();
+            WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public void RefreshWinterStateFromSettings()
     {
         OnPropertyChanged(nameof(WinterEnabled));
         OnPropertyChanged(nameof(WinterCursorTool));
         OnPropertyChanged(nameof(WinterShowToolbar));
+        OnPropertyChanged(nameof(WinterRedCursor));
     }
 
     public bool WinterEnableGarlands

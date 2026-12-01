@@ -23,6 +23,7 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _winterMittenItem;
     private readonly ToolStripMenuItem _winterSnowballItem;
     private readonly ToolStripMenuItem _winterShovelItem;
+    private readonly ToolStripMenuItem _winterRedCursorItem;
     private readonly ToolStripMenuItem _profilesMenuItem;
     private Icon? _currentDynamicIcon;
     private string _lastTooltip = string.Empty;
@@ -41,6 +42,7 @@ public sealed class TrayIconService : IDisposable
     public event EventHandler<bool>? ToggleNetworkSpeedRequested;
     public event EventHandler<bool>? ToggleWinterModeRequested;
     public event EventHandler<WinterCursorTool>? WinterToolSelected;
+    public event EventHandler<bool>? ToggleRedWinterCursorRequested;
     public event EventHandler? ClearAllSnowRequested;
     public event EventHandler? TriggerSnowplowRequested;
     public event EventHandler<string>? ProfileSelected;
@@ -117,10 +119,17 @@ public sealed class TrayIconService : IDisposable
         var plowItem = new ToolStripMenuItem("🚜 Вызвать снегоуборщик");
         plowItem.Click += (_, _) => TriggerSnowplowRequested?.Invoke(this, EventArgs.Empty);
 
+        _winterRedCursorItem = new ToolStripMenuItem("Красный зимний курсор ❄️")
+        {
+            CheckOnClick = true
+        };
+        _winterRedCursorItem.Click += (_, _) => ToggleRedWinterCursorRequested?.Invoke(this, _winterRedCursorItem.Checked);
+
         _winterToolsMenu.DropDownItems.Add(_winterMittenItem);
         _winterToolsMenu.DropDownItems.Add(_winterSnowballItem);
         _winterToolsMenu.DropDownItems.Add(_winterShovelItem);
         _winterToolsMenu.DropDownItems.Add(new ToolStripSeparator());
+        _winterToolsMenu.DropDownItems.Add(_winterRedCursorItem);
         _winterToolsMenu.DropDownItems.Add(clearSnowItem);
         _winterToolsMenu.DropDownItems.Add(plowItem);
 
@@ -202,7 +211,7 @@ public sealed class TrayIconService : IDisposable
         }
     }
 
-    public void SetWinterState(bool enabled, WinterCursorTool tool)
+    public void SetWinterState(bool enabled, WinterCursorTool tool, bool redWinterCursor = false)
     {
         if (_disposed) return;
         _winterModeItem.Checked = enabled;
@@ -210,6 +219,7 @@ public sealed class TrayIconService : IDisposable
         _winterMittenItem.Checked = tool == WinterCursorTool.Mitten;
         _winterSnowballItem.Checked = tool == WinterCursorTool.Snowball;
         _winterShovelItem.Checked = tool == WinterCursorTool.Shovel;
+        _winterRedCursorItem.Checked = redWinterCursor;
     }
 
     public void SetWinterModeChecked(bool enabled)
