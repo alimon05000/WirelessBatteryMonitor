@@ -208,6 +208,8 @@ public partial class App : System.Windows.Application
         _mainViewModel.TriggerSnowplowRequested += (_, _) => _winterDesktopService.TriggerSnowplowNow();
         _mainViewModel.SpawnSnowmanRequested += (_, _) => _winterDesktopService.SpawnSnowmanNow();
         _mainViewModel.ClearSnowRequested += (_, _) => _winterDesktopService.ClearAllSnow();
+        _mainViewModel.QuickCreateNoteRequested += (_, _) => _floatingNotesManager.OpenNewQuickNote(isTemporary: true);
+        _mainViewModel.QuickOpenQrRequested += (_, _) => OpenQrFromClipboard();
 
         _winterDesktopService.SettingsExternallyChanged += (_, _) => Dispatcher.BeginInvoke(() =>
         {

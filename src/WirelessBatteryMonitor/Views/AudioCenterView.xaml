@@ -7,14 +7,14 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
-                  Padding="24,16,24,24">
-        <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
+                  Padding="24,18,12,28">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch">
             <!-- Header -->
-            <Grid Margin="0,0,0,14">
+            <Grid Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="Аудиоцентр"
                                FontFamily="{StaticResource DisplayFont}"
-                               FontSize="22" FontWeight="SemiBold"/>
+                               FontSize="23" FontWeight="SemiBold"/>
                     <TextBlock Text="Переключение наушников и колонок, микрофон и отдельная громкость каждого приложения"
                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
                 </StackPanel>
@@ -54,6 +54,7 @@
                             </StackPanel>
                             <TextBlock Text="{Binding MasterVolumeText}"
                                        FontFamily="{StaticResource DisplayFont}"
+                                       Typography.NumeralAlignment="Tabular"
                                        FontSize="18" FontWeight="Bold"
                                        Foreground="{DynamicResource AccentBrush}"
                                        HorizontalAlignment="Right" VerticalAlignment="Center"/>
@@ -140,6 +141,7 @@
                             </StackPanel>
                             <TextBlock Text="{Binding MicVolumeText}"
                                        FontFamily="{StaticResource DisplayFont}"
+                                       Typography.NumeralAlignment="Tabular"
                                        FontSize="18" FontWeight="Bold"
                                        HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <TextBlock.Style>
@@ -199,25 +201,43 @@
             </Grid>
 
             <!-- PER-APPLICATION VOLUME MIXER -->
-            <TextBlock Text="Громкость приложений"
-                       FontSize="13.5" FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       Margin="4,2,0,8"/>
+            <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
+                <TextBlock Text="&#xE9E9;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock Text="Громкость приложений"
+                           FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
 
-            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="16,8">
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="10,6">
                 <Grid>
                     <StackPanel Visibility="{Binding HasNoAppSessions, Converter={StaticResource BoolToVis}}"
-                                HorizontalAlignment="Center" Margin="0,30">
-                        <TextBlock Text="Нет активных аудиоприложений" FontSize="13.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Запустите браузер, игру, Discord или плеер — они сразу появятся здесь" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                                HorizontalAlignment="Center" Margin="0,32">
+                        <Border Width="48" Height="48" CornerRadius="12" Background="{DynamicResource SubtleBackgroundBrush}" HorizontalAlignment="Center" Margin="0,0,0,10">
+                            <TextBlock Text="&#xE767;" FontFamily="{StaticResource FluentIconFont}" FontSize="20"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Нет активных аудиоприложений" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Запустите браузер, игру, Discord или плеер — они сразу появятся здесь" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding AppSessions}"
                                   Visibility="{Binding HasAppSessions, Converter={StaticResource BoolToVis}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:AudioAppSessionViewModel}">
-                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,12" Opacity="{Binding RowOpacity}">
-                                    <Grid>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,3" Opacity="{Binding RowOpacity}">
+                                    <Border CornerRadius="8" Padding="8,9">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="210"/>
@@ -283,7 +303,8 @@
                                                    Typography.NumeralAlignment="Tabular"
                                                    FontSize="13" FontWeight="SemiBold"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
+                                        </Grid>
+                                    </Border>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

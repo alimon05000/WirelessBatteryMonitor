@@ -1,25 +1,34 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Windows 11 Dark Palette -->
-    <Color x:Key="AppBgColor">#1C1F26</Color>
-    <Color x:Key="SurfaceColor">#CC262A33</Color>
-    <Color x:Key="SurfaceHoverColor">#E02F3541</Color>
-    <Color x:Key="CardBgColor">#D8272C36</Color>
-    <Color x:Key="CardBorderColor">#1FFFFFFF</Color>
-    <Color x:Key="SubtleBgColor">#12FFFFFF</Color>
-    <Color x:Key="SubtleHoverColor">#20FFFFFF</Color>
-    <Color x:Key="DividerColor">#18FFFFFF</Color>
+    <!-- Windows 11 Refined Dark Palette (v1.8.0 layered surface hierarchy) -->
+    <Color x:Key="AppBgColor">#141820</Color>
+    <Color x:Key="SidebarBgColor">#191E28</Color>
+    <Color x:Key="SidebarBorderColor">#18FFFFFF</Color>
+    <Color x:Key="SurfaceColor">#E61D222D</Color>
+    <Color x:Key="SurfaceHoverColor">#F0282F3D</Color>
+    <Color x:Key="CardBgColor">#EA202531</Color>
+    <Color x:Key="CardBorderColor">#1BFFFFFF</Color>
+    <Color x:Key="CardHoverBorderColor">#4D60CDFF</Color>
+    <Color x:Key="SubtleBgColor">#11FFFFFF</Color>
+    <Color x:Key="SubtleHoverColor">#1EFFFFFF</Color>
+    <Color x:Key="DividerColor">#15FFFFFF</Color>
 
-    <Color x:Key="TextPrimaryColor">#F4F6FA</Color>
-    <Color x:Key="TextSecondaryColor">#A7B0C0</Color>
-    <Color x:Key="TextTertiaryColor">#798396</Color>
+    <Color x:Key="TextPrimaryColor">#F3F6FB</Color>
+    <Color x:Key="TextSecondaryColor">#A4AEBF</Color>
+    <Color x:Key="TextTertiaryColor">#748096</Color>
 
     <Color x:Key="AccentColor">#60CDFF</Color>
-    <Color x:Key="AccentHoverColor">#7BD6FF</Color>
-    <Color x:Key="AccentSoftColor">#2460CDFF</Color>
+    <Color x:Key="AccentHoverColor">#80D8FF</Color>
+    <Color x:Key="AccentSoftColor">#2260CDFF</Color>
+    <Color x:Key="WinterAccentColor">#7DD3FC</Color>
+    <Color x:Key="WinterSoftColor">#1E38BDF8</Color>
 
-    <Color x:Key="FlyoutBgColor">#F020242D</Color>
+    <Color x:Key="FlyoutBgColor">#F41C212B</Color>
     <Color x:Key="FlyoutBorderColor">#28FFFFFF</Color>
+
+    <Color x:Key="ScrollThumbColor">#6A9AA8BF</Color>
+    <Color x:Key="ScrollThumbHoverColor">#B8C7D3E6</Color>
+    <Color x:Key="ScrollTrackHoverColor">#16FFFFFF</Color>
 
     <Color x:Key="BatteryGreenColor">#22C55E</Color>
     <Color x:Key="BatteryYellowColor">#F59E0B</Color>
@@ -28,10 +37,13 @@
     <SolidColorBrush x:Key="BatteryTrackBrush" Color="#20FFFFFF"/>
 
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBgColor}"/>
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBgColor}"/>
+    <SolidColorBrush x:Key="SidebarBorderBrush" Color="{StaticResource SidebarBorderColor}"/>
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}"/>
     <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHoverColor}"/>
     <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBgColor}"/>
     <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource CardBorderColor}"/>
+    <SolidColorBrush x:Key="CardHoverBorderBrush" Color="{StaticResource CardHoverBorderColor}"/>
     <SolidColorBrush x:Key="SubtleBackgroundBrush" Color="{StaticResource SubtleBgColor}"/>
     <SolidColorBrush x:Key="SubtleHoverBrush" Color="{StaticResource SubtleHoverColor}"/>
     <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource DividerColor}"/>
@@ -43,10 +55,19 @@
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}"/>
-    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#0B1320"/>
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#091321"/>
+    <SolidColorBrush x:Key="WinterAccentBrush" Color="{StaticResource WinterAccentColor}"/>
+    <SolidColorBrush x:Key="WinterSoftBrush" Color="{StaticResource WinterSoftColor}"/>
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#1F22C55E"/>
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#24F59E0B"/>
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#26EF4444"/>
 
     <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="{StaticResource FlyoutBgColor}"/>
     <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{StaticResource FlyoutBorderColor}"/>
+
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="{StaticResource ScrollThumbColor}"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="{StaticResource ScrollThumbHoverColor}"/>
+    <SolidColorBrush x:Key="ScrollTrackHoverBrush" Color="{StaticResource ScrollTrackHoverColor}"/>
 
     <SolidColorBrush x:Key="BatteryGreenBrush" Color="{StaticResource BatteryGreenColor}"/>
     <SolidColorBrush x:Key="BatteryYellowBrush" Color="{StaticResource BatteryYellowColor}"/>

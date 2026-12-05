@@ -32,6 +32,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isControlView;
     private bool _isAudioView;
     private bool _isNotesView;
+    private bool _isWinterView;
+    private string _settingsCategory = "All";
     private bool _isFlyoutAudioTab;
     private bool _isMainWindowVisible;
     private bool _isFlyoutVisible;
@@ -44,6 +46,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isTaskbarDark = true;
     private int _connectedCount;
     private int _totalKnownCount;
+    private int _lowBatteryCount;
+    private int _chargingCount;
     private string _taskbarOverflowText = string.Empty;
     private bool _hasTaskbarOverflow;
 
@@ -158,7 +162,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ShowAudioViewCommand { get; }
     public RelayCommand ShowNotesViewCommand { get; }
     public RelayCommand ShowControlViewCommand { get; }
+    public RelayCommand ShowWinterViewCommand { get; }
     public RelayCommand ShowSettingsViewCommand { get; }
+    public RelayCommand ToggleQuickThemeCommand { get; }
+    public RelayCommand ToggleWinterQuickCommand { get; }
+    public RelayCommand QuickCreateNoteCommand { get; }
+    public RelayCommand QuickOpenQrCommand { get; }
     public RelayCommand ConfigureDeviceCommand { get; }
     public RelayCommand ResetTaskbarOffsetCommand { get; }
     public RelayCommand CheckForUpdatesCommand { get; }
@@ -179,10 +188,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? TriggerSnowplowRequested;
     public event EventHandler? SpawnSnowmanRequested;
     public event EventHandler? ClearSnowRequested;
+    public event EventHandler? QuickCreateNoteRequested;
+    public event EventHandler? QuickOpenQrRequested;
 
     public bool IsDevicesView
     {
-        get => !_isSettingsView && !_isControlView && !_isAudioView && !_isNotesView;
+        get => !_isSettingsView && !_isControlView && !_isAudioView && !_isNotesView && !_isWinterView;
         set
         {
             if (value)
@@ -191,6 +202,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _isControlView = false;
                 _isAudioView = false;
                 _isNotesView = false;
+                _isWinterView = false;
                 RaiseNavigationChanged();
             }
         }
@@ -208,6 +220,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isSettingsView = false;
                     _isControlView = false;
                     _isNotesView = false;
+                    _isWinterView = false;
                 }
                 RaiseNavigationChanged();
             }
@@ -226,6 +239,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isSettingsView = false;
                     _isControlView = false;
                     _isAudioView = false;
+                    _isWinterView = false;
                 }
                 RaiseNavigationChanged();
             }
@@ -242,6 +256,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 if (value)
                 {
                     _isSettingsView = false;
+                    _isAudioView = false;
+                    _isNotesView = false;
+                    _isWinterView = false;
+                }
+                RaiseNavigationChanged();
+            }
+        }
+    }
+
+    public bool IsWinterView
+    {
+        get => _isWinterView;
+        set
+        {
+            if (SetProperty(ref _isWinterView, value))
+            {
+                if (value)
+                {
+                    _isSettingsView = false;
+                    _isControlView = false;
                     _isAudioView = false;
                     _isNotesView = false;
                 }
@@ -262,11 +296,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isControlView = false;
                     _isAudioView = false;
                     _isNotesView = false;
+                    _isWinterView = false;
                 }
                 RaiseNavigationChanged();
             }
         }
     }
+
+    public string CurrentSectionBreadcrumb =>
+        _isAudioView ? "Аудиоцентр" :
+        _isNotesView ? "Заметки и QR-код" :
+        _isControlView ? "Управление устройствами" :
+        _isWinterView ? "Зима на рабочем столе" :
+        _isSettingsView ? "Настройки" :
+        "Устройства";
 
     private void RaiseNavigationChanged()
     {
@@ -274,9 +317,67 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsAudioView));
         OnPropertyChanged(nameof(IsNotesView));
         OnPropertyChanged(nameof(IsControlView));
+        OnPropertyChanged(nameof(IsWinterView));
         OnPropertyChanged(nameof(IsSettingsView));
+        OnPropertyChanged(nameof(CurrentSectionBreadcrumb));
         UpdateAudioFastMeterState();
     }
+
+    // === Categorized Settings Quick-Filter Tabs ===
+    public string SettingsCategory
+    {
+        get => _settingsCategory;
+        set
+        {
+            if (SetProperty(ref _settingsCategory, value))
+            {
+                OnPropertyChanged(nameof(IsSettingsCatAll));
+                OnPropertyChanged(nameof(IsSettingsCatGeneral));
+                OnPropertyChanged(nameof(IsSettingsCatTaskbar));
+                OnPropertyChanged(nameof(IsSettingsCatTools));
+                OnPropertyChanged(nameof(IsSettingsCatNotifications));
+                OnPropertyChanged(nameof(IsSettingsCatDevices));
+                OnPropertyChanged(nameof(IsSettingsCatAbout));
+                OnPropertyChanged(nameof(ShowSettingsGeneral));
+                OnPropertyChanged(nameof(ShowSettingsTaskbar));
+                OnPropertyChanged(nameof(ShowSettingsTools));
+                OnPropertyChanged(nameof(ShowSettingsNotifications));
+                OnPropertyChanged(nameof(ShowSettingsDevices));
+                OnPropertyChanged(nameof(ShowSettingsAbout));
+            }
+        }
+    }
+
+    public bool IsSettingsCatAll { get => _settingsCategory == "All"; set { if (value) SettingsCategory = "All"; } }
+    public bool IsSettingsCatGeneral { get => _settingsCategory == "General"; set { if (value) SettingsCategory = "General"; } }
+    public bool IsSettingsCatTaskbar { get => _settingsCategory == "Taskbar"; set { if (value) SettingsCategory = "Taskbar"; } }
+    public bool IsSettingsCatTools { get => _settingsCategory == "Tools"; set { if (value) SettingsCategory = "Tools"; } }
+    public bool IsSettingsCatNotifications { get => _settingsCategory == "Notifications"; set { if (value) SettingsCategory = "Notifications"; } }
+    public bool IsSettingsCatDevices { get => _settingsCategory == "Devices"; set { if (value) SettingsCategory = "Devices"; } }
+    public bool IsSettingsCatAbout { get => _settingsCategory == "About"; set { if (value) SettingsCategory = "About"; } }
+
+    public bool ShowSettingsGeneral => _settingsCategory is "All" or "General";
+    public bool ShowSettingsTaskbar => _settingsCategory is "All" or "Taskbar";
+    public bool ShowSettingsTools => _settingsCategory is "All" or "Tools";
+    public bool ShowSettingsNotifications => _settingsCategory is "All" or "Notifications";
+    public bool ShowSettingsDevices => _settingsCategory is "All" or "Devices";
+    public bool ShowSettingsAbout => _settingsCategory is "All" or "About";
+
+    // === Home Dashboard KPI Helpers ===
+    public bool HasConnectedBadge => _connectedCount > 0;
+    public int LowBatteryCount => _lowBatteryCount;
+    public int ChargingCount => _chargingCount;
+    public bool HasLowBatteryDevices => _lowBatteryCount > 0;
+    public bool HasChargingDevices => _chargingCount > 0;
+    public string BatteryHealthSummaryText =>
+        _connectedCount == 0 ? "Нет активных" :
+        _lowBatteryCount > 0 ? $"Низкий заряд: {_lowBatteryCount}" :
+        "Заряд в норме";
+    public string ChargingSummaryText => $"Заряжается: {_chargingCount}";
+
+    // === Sidebar Quick Theme Toggle ===
+    public string QuickThemeGlyph => _themeService.IsDarkTheme ? "\uE706" : "\uE708";
+    public string QuickThemeLabel => _themeService.IsDarkTheme ? "Светлая тема" : "Тёмная тема";
 
     public bool IsFlyoutDevicesTab
     {
@@ -437,9 +538,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Исправлена работа живых зимних обоев («Домик в зимнем лесу» и «Зимнее крыльцо») при запущенном Steam Wallpaper Engine / Lively и на Windows 11 24H2 / 25H2: режим «Авто» автоматически показывает зимнюю сцену поверх Wallpaper Engine и строго под всеми открытыми окнами (плюс в Настройках доступен ручной выбор слоя).\n" +
-        "• Лавина падающего снега при скрытии окон ❄️: когда вы сворачиваете, закрываете или резко двигаете окно, снег и снеговики осыпаются вниз прямо на панель задач, где копится сугроб.\n" +
-        "• Красный зимний курсор мыши 🔴❄️ (по желанию в Настройках и трее): праздничный красный курсор со снежинкой, 0% влияния на мышь и автовозврат в играх.";
+        "• Полностью обновлённый интерфейс и навигация Windows 11: удобное левое меню с иконками, счётчиком активных устройств, быстрым переключением темы (светлая/тёмная) и горячими клавишами Ctrl+1..Ctrl+6.\n" +
+        "• Отдельный раздел «Зимний режим» ❄️ в меню с мгновенным выбором инструментов (Варежка / Снежки / Лопата) в 1 клик, а в «Настройках» — удобные вкладки-фильтры по категориям без долгой прокрутки.\n" +
+        "• Исправлен боковой скроллбар во всех разделах: теперь его удобно зажимать мышкой и тянуть вверх/вниз (плюс клик по дорожке и подсветка при перетаскивании), на главном экране добавлены сводка заряда и быстрые действия.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -451,7 +552,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Живые зимние обои теперь работают мгновенно даже при запущенном Wallpaper Engine (и на Windows 11 25H2), плюс осыпание снега при скрытии окон и красный зимний курсор!");
+                "Обновлённый интуитивный интерфейс с левой панелью навигации, отдельным разделом «Зимний режим», вкладками в Настройках и удобным перетаскиваемым боковым скроллбаром!");
         }
     }
 
@@ -840,9 +941,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (_settingsService.Current.Winter.Enabled == value) return;
             _settingsService.Update(s => s.Winter.Enabled = value);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsWinterDisabled));
+            OnPropertyChanged(nameof(WinterStatusBadgeText));
             WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    public bool IsWinterDisabled => !_settingsService.Current.Winter.Enabled;
+    public string WinterStatusBadgeText => _settingsService.Current.Winter.Enabled ? "Вкл" : "Выкл";
 
     public SnowIntensity WinterIntensity
     {
@@ -888,8 +994,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (_settingsService.Current.Winter.CursorTool == value) return;
             _settingsService.Update(s => s.Winter.CursorTool = value);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsWinterToolMitten));
+            OnPropertyChanged(nameof(IsWinterToolSnowball));
+            OnPropertyChanged(nameof(IsWinterToolShovel));
             WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    public bool IsWinterToolMitten
+    {
+        get => _settingsService.Current.Winter.CursorTool == WinterCursorTool.Mitten;
+        set { if (value) WinterCursorTool = WinterCursorTool.Mitten; }
+    }
+
+    public bool IsWinterToolSnowball
+    {
+        get => _settingsService.Current.Winter.CursorTool == WinterCursorTool.Snowball;
+        set { if (value) WinterCursorTool = WinterCursorTool.Snowball; }
+    }
+
+    public bool IsWinterToolShovel
+    {
+        get => _settingsService.Current.Winter.CursorTool == WinterCursorTool.Shovel;
+        set { if (value) WinterCursorTool = WinterCursorTool.Shovel; }
     }
 
     public bool WinterShowToolbar
@@ -919,7 +1046,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public void RefreshWinterStateFromSettings()
     {
         OnPropertyChanged(nameof(WinterEnabled));
+        OnPropertyChanged(nameof(IsWinterDisabled));
+        OnPropertyChanged(nameof(WinterStatusBadgeText));
         OnPropertyChanged(nameof(WinterCursorTool));
+        OnPropertyChanged(nameof(IsWinterToolMitten));
+        OnPropertyChanged(nameof(IsWinterToolSnowball));
+        OnPropertyChanged(nameof(IsWinterToolShovel));
         OnPropertyChanged(nameof(WinterShowToolbar));
         OnPropertyChanged(nameof(WinterRedCursor));
     }
@@ -1059,7 +1191,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ShowAudioViewCommand = new RelayCommand(() => IsAudioView = true);
         ShowNotesViewCommand = new RelayCommand(() => IsNotesView = true);
         ShowControlViewCommand = new RelayCommand(() => IsControlView = true);
+        ShowWinterViewCommand = new RelayCommand(() => IsWinterView = true);
         ShowSettingsViewCommand = new RelayCommand(() => IsSettingsView = true);
+        ToggleQuickThemeCommand = new RelayCommand(() =>
+        {
+            Theme = _themeService.IsDarkTheme ? AppTheme.Light : AppTheme.Dark;
+            OnPropertyChanged(nameof(QuickThemeGlyph));
+            OnPropertyChanged(nameof(QuickThemeLabel));
+        });
+        ToggleWinterQuickCommand = new RelayCommand(() => WinterEnabled = !WinterEnabled);
+        QuickCreateNoteCommand = new RelayCommand(() => QuickCreateNoteRequested?.Invoke(this, EventArgs.Empty));
+        QuickOpenQrCommand = new RelayCommand(() => QuickOpenQrRequested?.Invoke(this, EventArgs.Empty));
         ConfigureDeviceCommand = new RelayCommand(param =>
         {
             if (param is string devId && DeviceControl is not null)
@@ -1115,6 +1257,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _monitorService.DevicesUpdated += OnDevicesUpdated;
         _monitorService.BluetoothStateChanged += OnBluetoothStateChanged;
         _themeService.TaskbarThemeChanged += OnTaskbarThemeChanged;
+        _themeService.ThemeChanged += OnAppThemeChanged;
         if (_networkSpeedService is not null)
         {
             _networkSpeedService.SpeedUpdated += OnNetworkSpeedUpdated;
@@ -1192,11 +1335,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var taskbarAllConnected = new List<DeviceCardViewModel>();
 
         int connectedCount = 0;
+        int lowBatteryCount = 0;
+        int chargingCount = 0;
+        int lowThreshold = Math.Clamp(settings.LowBatteryThreshold, 5, 50);
 
         foreach (var dev in _latestRawDevices)
         {
             if (dev.IsConnected)
+            {
                 connectedCount++;
+                if (dev.IsCharging)
+                    chargingCount++;
+                else if (dev.BatteryPercent.HasValue && dev.BatteryPercent.Value <= lowThreshold)
+                    lowBatteryCount++;
+            }
 
             if (!_cardCache.TryGetValue(dev.Id, out var card))
             {
@@ -1241,7 +1393,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         ConnectedCount = connectedCount;
         TotalKnownCount = _latestRawDevices.Count;
+        _lowBatteryCount = lowBatteryCount;
+        _chargingCount = chargingCount;
 
+        OnPropertyChanged(nameof(HasConnectedBadge));
+        OnPropertyChanged(nameof(LowBatteryCount));
+        OnPropertyChanged(nameof(ChargingCount));
+        OnPropertyChanged(nameof(HasLowBatteryDevices));
+        OnPropertyChanged(nameof(HasChargingDevices));
+        OnPropertyChanged(nameof(BatteryHealthSummaryText));
+        OnPropertyChanged(nameof(ChargingSummaryText));
         OnPropertyChanged(nameof(HasMainDevices));
         OnPropertyChanged(nameof(HasNoMainDevices));
         OnPropertyChanged(nameof(HasFlyoutDevices));
@@ -1419,7 +1580,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _monitorService.DevicesUpdated -= OnDevicesUpdated;
         _monitorService.BluetoothStateChanged -= OnBluetoothStateChanged;
         _themeService.TaskbarThemeChanged -= OnTaskbarThemeChanged;
+        _themeService.ThemeChanged -= OnAppThemeChanged;
         if (_networkSpeedService is not null)
             _networkSpeedService.SpeedUpdated -= OnNetworkSpeedUpdated;
+    }
+
+    private void OnAppThemeChanged(object? sender, bool isDark)
+    {
+        _dispatcher.BeginInvoke(() =>
+        {
+            OnPropertyChanged(nameof(QuickThemeGlyph));
+            OnPropertyChanged(nameof(QuickThemeLabel));
+        });
     }
 }

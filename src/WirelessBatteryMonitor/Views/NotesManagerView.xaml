@@ -13,7 +13,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header + Quick Actions -->
-        <Grid Grid.Row="0" Margin="24,16,24,10">
+        <Grid Grid.Row="0" Margin="24,18,22,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -22,7 +22,7 @@
             <StackPanel>
                 <TextBlock Text="Заметки и быстрый QR"
                            FontFamily="{StaticResource DisplayFont}"
-                           FontSize="22" FontWeight="SemiBold"/>
+                           FontSize="23" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding SubtitleText}"
                            FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
             </StackPanel>
@@ -49,7 +49,7 @@
         </Grid>
 
         <!-- Filter Pills + Search + Clear Temporary -->
-        <Grid Grid.Row="1" Margin="24,0,24,12">
+        <Grid Grid.Row="1" Margin="24,0,22,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -66,13 +66,21 @@
             <Grid Grid.Column="1" Margin="14,0,10,0">
                 <TextBox x:Name="SearchBox"
                          Style="{StaticResource FluentTextBoxStyle}"
+                         Padding="32,7,10,7"
                          FontSize="12.5"
                          ToolTip="Поиск по заметкам и задачам"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Text="&#xE721;"
+                           FontFamily="{StaticResource FluentIconFont}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource TextTertiaryBrush}"
+                           Margin="11,0,0,0"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False"/>
                 <TextBlock Text="Поиск по заметкам..."
                            FontSize="12.5"
                            Foreground="{DynamicResource TextTertiaryBrush}"
-                           Margin="12,0,0,0"
+                           Margin="32,0,0,0"
                            VerticalAlignment="Center"
                            IsHitTestVisible="False">
                     <TextBlock.Style>
@@ -99,21 +107,31 @@
         <ScrollViewer Grid.Row="2"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="20,2,20,24">
+                      Padding="18,2,10,28">
             <Grid>
                 <!-- Empty State -->
                 <StackPanel Visibility="{Binding HasNoNotes, Converter={StaticResource BoolToVis}}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,60">
-                    <Border Width="62" Height="62" CornerRadius="16" Background="{DynamicResource SubtleBackgroundBrush}" HorizontalAlignment="Center">
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,56">
+                    <Border Width="62" Height="62" CornerRadius="16" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
                         <TextBlock Text="&#xE70B;" FontFamily="{StaticResource FluentIconFont}" FontSize="26"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                   Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="Заметок пока нет"
                                FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold"
                                HorizontalAlignment="Center" Margin="0,14,0,6"/>
-                    <TextBlock Text="Нажмите «+ Быстрая заметка» или назначенную горячую клавишу (по умолчанию Ctrl + Alt + N), чтобы мгновенно открыть заметку поверх игры, браузера или любой программы."
+                    <TextBlock Text="Нажмите кнопку ниже или горячую клавишу (по умолчанию Ctrl + Alt + N), чтобы мгновенно открыть заметку поверх игры, браузера или любой программы."
                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                TextAlignment="Center" TextWrapping="Wrap" MaxWidth="440"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button Content="+ Создать первую заметку"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Padding="14,8" Margin="0,0,8,0"
+                                Command="{Binding CreateQuickNoteCommand}"/>
+                        <Button Content="+ Список дел"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="12,8"
+                                Command="{Binding CreateChecklistNoteCommand}"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Responsive WrapPanel -->

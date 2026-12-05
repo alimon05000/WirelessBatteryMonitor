@@ -6,15 +6,25 @@
              TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
              FontFamily="{StaticResource PrimaryFont}">
 
-    <Grid Margin="20,14,20,16">
+    <Grid Margin="24,18,10,16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <!-- Page Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,12,12">
+            <TextBlock Text="Управление и профили"
+                       FontFamily="{StaticResource DisplayFont}"
+                       FontSize="23" FontWeight="SemiBold"/>
+            <TextBlock Text="DPI, частота опроса, подсветка, переназначение клавиш и калибровка стиков геймпадов"
+                       FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+        </StackPanel>
+
         <!-- ==================== TOP NAMED PROFILES BAR ==================== -->
-        <Border Grid.Row="0" Style="{StaticResource SettingsGroupCardStyle}" Padding="16,12" Margin="0,0,0,12">
+        <Border Grid.Row="1" Style="{StaticResource SettingsGroupCardStyle}" Padding="16,11" Margin="0,0,12,12">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -119,8 +129,8 @@
         </Border>
 
         <!-- Status Feedback Toast Bar -->
-        <Border Grid.Row="1"
-                Margin="0,0,0,10"
+        <Border Grid.Row="2"
+                Margin="0,0,12,10"
                 Padding="12,7"
                 CornerRadius="8"
                 Background="{DynamicResource AccentSoftBrush}"
@@ -141,10 +151,10 @@
         </Border>
 
         <!-- ==================== MAIN TWO-COLUMN STUDIO ==================== -->
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="246"/>
-                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="236"/>
+                <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -237,13 +247,21 @@
             <ScrollViewer Grid.Column="2"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
-                          Padding="0,0,4,0">
+                          Padding="0,0,10,16">
                 <Grid>
                     <!-- Empty Selection -->
                     <StackPanel Visibility="{Binding HasNoSelectedDevice, Converter={StaticResource BoolToVis}}"
-                                VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,60">
-                        <TextBlock Text="Выберите устройство слева для настройки"
-                                   FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,56">
+                        <Border Width="54" Height="54" CornerRadius="14" Background="{DynamicResource SubtleBackgroundBrush}" HorizontalAlignment="Center" Margin="0,0,0,12">
+                            <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource FluentIconFont}" FontSize="24"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Выберите устройство слева"
+                                   FontFamily="{StaticResource DisplayFont}" FontSize="15.5" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Здесь настраиваются DPI, подсветка, клавиши, пресеты и калибровка стиков геймпада."
+                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" Margin="0,5,0,0"/>
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding HasSelectedDevice, Converter={StaticResource BoolToVis}}">
