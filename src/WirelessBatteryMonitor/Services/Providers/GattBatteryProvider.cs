@@ -62,9 +62,17 @@ internal sealed class GattBatteryProvider : IDeviceProvider
                     .AsTask(timeoutCts.Token);
 
                 if (servicesResult.Status != GattCommunicationStatus.Success || servicesResult.Services.Count == 0)
+                {
+                    servicesResult = await bleDevice
+                        .GetGattServicesForUuidAsync(BatteryServiceUuid, BluetoothCacheMode.Uncached)
+                        .AsTask(timeoutCts.Token);
+                }
+
+                if (servicesResult.Status != GattCommunicationStatus.Success || servicesResult.Services.Count == 0)
                     continue;
 
                 int? batteryLevel = null;
+                bool readLiveUncached = false;
                 foreach (var service in servicesResult.Services)
                 {
                     using (service)
@@ -74,9 +82,17 @@ internal sealed class GattBatteryProvider : IDeviceProvider
                             .AsTask(timeoutCts.Token);
 
                         if (charsResult.Status != GattCommunicationStatus.Success || charsResult.Characteristics.Count == 0)
+                        {
+                            charsResult = await service
+                                .GetCharacteristicsForUuidAsync(BatteryLevelCharUuid, BluetoothCacheMode.Uncached)
+                                .AsTask(timeoutCts.Token);
+                        }
+
+                        if (charsResult.Status != GattCommunicationStatus.Success || charsResult.Characteristics.Count == 0)
                             continue;
 
                         var batteryChar = charsResult.Characteristics[0];
+                        // Prefer live Uncached ATT radio read (bypasses Windows frozen BLE cache on Xbox Series X|S etc.)
                         var readResult = await batteryChar
                             .ReadValueAsync(BluetoothCacheMode.Uncached)
                             .AsTask(timeoutCts.Token);
@@ -88,6 +104,24 @@ internal sealed class GattBatteryProvider : IDeviceProvider
                             if (level <= 100)
                             {
                                 batteryLevel = level;
+                                readLiveUncached = true;
+                                break;
+                            }
+                        }
+
+                        // Fallback to OS-cached GATT value if Uncached was denied/unreachable by Windows HOGP driver
+                        var cachedResult = await batteryChar
+                            .ReadValueAsync(BluetoothCacheMode.Cached)
+                            .AsTask(timeoutCts.Token);
+
+                        if (cachedResult.Status == GattCommunicationStatus.Success && cachedResult.Value is { Length: >= 1 })
+                        {
+                            using var reader = DataReader.FromBuffer(cachedResult.Value);
+                            byte level = reader.ReadByte();
+                            if (level <= 100)
+                            {
+                                batteryLevel = level;
+                                readLiveUncached = false;
                                 break;
                             }
                         }
@@ -102,10 +136,17 @@ internal sealed class GattBatteryProvider : IDeviceProvider
 
                     ulong? mac = bleDevice.BluetoothAddress != 0 ? bleDevice.BluetoothAddress : null;
                     string name = !string.IsNullOrWhiteSpace(bleDevice.Name) ? bleDevice.Name : devInfo.Name;
+                    bool isXbox = Parsers.XboxBatteryParser.IsXboxName(name);
+
+                    // Live uncached BLE read always gets 100 confidence; OS-cached 100% on Xbox gets lower confidence (55)
+                    // so a real non-100% reading from HID 0x04 or XInput can override a stuck Windows cache.
+                    int confidence = readLiveUncached
+                        ? 100
+                        : (isXbox && batteryLevel.Value >= 98 ? 55 : 75);
 
                     readings.Add(new DeviceReading
                     {
-                        ProviderName = "GATT Battery (0x180F)",
+                        ProviderName = readLiveUncached ? "GATT Battery (0x180F)" : "GATT Battery (Cached)",
                         FallbackId = mac.HasValue ? $"bt:{mac.Value:x12}" : $"gatt:{devInfo.Id}",
                         ContainerId = containerId,
                         BluetoothAddress = mac,
@@ -115,7 +156,7 @@ internal sealed class GattBatteryProvider : IDeviceProvider
                         ConnectionType = ConnectionType.BluetoothLE,
                         BatteryPercent = batteryLevel.Value,
                         BatteryStatus = BatteryStatus.Discharging,
-                        BatteryConfidence = 100,
+                        BatteryConfidence = confidence,
                         IsConnected = true
                     });
                 }

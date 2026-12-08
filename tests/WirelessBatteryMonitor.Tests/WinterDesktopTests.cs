@@ -150,11 +150,12 @@ public sealed class WinterDesktopTests
         try
         {
             var s1 = new SettingsService(path);
-            Assert.False(s1.Current.Winter.Enabled); // Opt-in: disabled by default!
+            Assert.True(s1.Current.Winter.Enabled); // Enabled by default starting v1.8.1!
+            Assert.True(s1.Current.Winter.DefaultEnabledMigrationV181Applied);
 
             s1.Update(s =>
             {
-                s.Winter.Enabled = true;
+                s.Winter.Enabled = false;
                 s.Winter.Intensity = SnowIntensity.Blizzard;
                 s.Winter.GarlandStyle = GarlandMode.Wave;
                 s.Winter.PlowVehicle = SnowplowVehicle.Penguin;
@@ -164,7 +165,7 @@ public sealed class WinterDesktopTests
             });
 
             var s2 = new SettingsService(path);
-            Assert.True(s2.Current.Winter.Enabled);
+            Assert.False(s2.Current.Winter.Enabled); // Manual toggle OFF must stay respected!
             Assert.Equal(SnowIntensity.Blizzard, s2.Current.Winter.Intensity);
             Assert.Equal(GarlandMode.Wave, s2.Current.Winter.GarlandStyle);
             Assert.Equal(SnowplowVehicle.Penguin, s2.Current.Winter.PlowVehicle);
@@ -319,5 +320,66 @@ public sealed class WinterDesktopTests
             }
         }
         Assert.True(redPixels > 80, $"Expected rich red pointer interior pixels, found {redPixels}");
+    }
+
+    [Fact]
+    public void SettingsService_UpgradeFromLegacyConfig_EnablesSnowOnceThenRespectsManualOff()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"wbm_winter_mig_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, "settings.json");
+
+        try
+        {
+            // Simulate a v1.8.0 settings.json where Winter.Enabled was false and migration flag didn't exist yet
+            File.WriteAllText(path, """{ "winter": { "enabled": false, "intensity": "Medium" } }""");
+
+            // First launch after v1.8.1 update: migration enables snow automatically once!
+            var upgraded = new SettingsService(path);
+            Assert.True(upgraded.Current.Winter.Enabled);
+            Assert.True(upgraded.Current.Winter.DefaultEnabledMigrationV181Applied);
+
+            // User explicitly turns snow OFF -> must remain OFF on next restart
+            upgraded.Update(s => s.Winter.Enabled = false);
+
+            var nextLaunch = new SettingsService(path);
+            Assert.False(nextLaunch.Current.Winter.Enabled);
+            Assert.True(nextLaunch.Current.Winter.DefaultEnabledMigrationV181Applied);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void WinterSnowEngine_OccludesFallingSnowBehindOpenAndMaximizedWindows()
+    {
+        var engine = new WinterSnowEngine(1920, 1080, 1032, seed: 11);
+        long v0 = engine.OcclusionVersion;
+
+        engine.SyncDesktopWindows(new[]
+        {
+            // Normal window at (300..900, 150..650) -> both occludes falling snow AND collects top snowdrift!
+            new DesktopWindowRect(HandleKey: 10, Left: 300, Top: 150, Right: 900, Bottom: 650),
+            // Maximized window at (0..1920, 0..1032) -> no top snowdrift room, MUST still occlude falling snow!
+            new DesktopWindowRect(HandleKey: 20, Left: 0, Top: 0, Right: 1920, Bottom: 1032)
+        });
+
+        Assert.True(engine.OcclusionVersion > v0);
+        Assert.Equal(2, engine.OccludingWindows.Count);
+        Assert.Single(engine.WindowSurfaces); // Only HandleKey 10 has Top >= 12
+
+        // Flake strictly inside the open window is occluded (goes behind window)
+        Assert.True(engine.IsFlakeFullyOccluded(600, 400, 3.0));
+        // Flake in taskbar area below maximized window (Y=1050) is NOT occluded
+        Assert.False(engine.IsFlakeFullyOccluded(600, 1050, 3.0));
+
+        // Now test single non-maximized window: area above Top (Y=120) and beside window (X=100) stays visible!
+        engine.SyncDesktopWindows([new DesktopWindowRect(HandleKey: 10, Left: 300, Top: 150, Right: 900, Bottom: 650)]);
+        Assert.Single(engine.OccludingWindows);
+        Assert.True(engine.IsFlakeFullyOccluded(600, 350, 3.0));
+        Assert.False(engine.IsFlakeFullyOccluded(600, 140, 3.0)); // Falling toward top drift -> visible!
+        Assert.False(engine.IsFlakeFullyOccluded(120, 350, 3.0)); // Open desktop to the left -> visible!
     }
 }

@@ -55,7 +55,7 @@ public sealed class WinterWallpaperHost : Form
     private WallpaperAttachResult _attach;
     private bool _isAttached;
     private bool _hasRenderedOnce;
-    private int _frameSkipCounter;
+    private double _lastRenderedElapsed = double.NegativeInfinity;
 
     public IntPtr Hwnd => IsHandleCreated ? Handle : IntPtr.Zero;
     public WinterWallpaperLayerMode AppliedLayerMode { get; private set; }
@@ -183,10 +183,12 @@ public sealed class WinterWallpaperHost : Form
         if (IsDisposed || scene == WinterWallpaperScene.None)
             return;
 
-        // Smooth 15 FPS for gentle chimney smoke, stars, lantern sway & garlands (tiny CPU footprint!)
-        if (!force && _hasRenderedOnce && (++_frameSkipCounter % 2 != 0))
+        // Time-based ~13.3 FPS throttle for gentle chimney smoke, stars, lantern sway & garlands
+        // (stays light and consistent even when the snow overlay runs at 60–144 FPS!)
+        if (!force && _hasRenderedOnce && (elapsedSeconds - _lastRenderedElapsed) < 0.075 && elapsedSeconds >= _lastRenderedElapsed)
             return;
 
+        _lastRenderedElapsed = elapsedSeconds;
         RenderSceneToBuffer(scene, elapsedSeconds);
         if (IsHandleCreated && Visible)
         {

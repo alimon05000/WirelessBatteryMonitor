@@ -40,11 +40,16 @@ public sealed class SettingsService
             _settingsFilePath = Path.Combine(folder, "settings.json");
         }
 
-        Current = LoadInternal();
+        Current = LoadInternal(out bool needsPersist);
+        if (needsPersist)
+        {
+            try { Save(); } catch { }
+        }
     }
 
-    private AppSettings LoadInternal()
+    private AppSettings LoadInternal(out bool needsPersist)
     {
+        needsPersist = false;
         lock (_sync)
         {
             try
@@ -56,6 +61,16 @@ public sealed class SettingsService
                     if (loaded is not null)
                     {
                         loaded.Normalize();
+
+                        // One-time v1.8.1 update migration: enable Winter Snow mode by default for existing users upgrading.
+                        // Once applied, turning Snow off manually is permanently respected on future launches.
+                        if (!loaded.Winter.DefaultEnabledMigrationV181Applied)
+                        {
+                            loaded.Winter.Enabled = true;
+                            loaded.Winter.DefaultEnabledMigrationV181Applied = true;
+                            needsPersist = true;
+                        }
+
                         return loaded;
                     }
                 }
@@ -66,6 +81,8 @@ public sealed class SettingsService
             }
 
             var defaults = new AppSettings();
+            defaults.Winter.Enabled = true;
+            defaults.Winter.DefaultEnabledMigrationV181Applied = true;
             defaults.Normalize();
             return defaults;
         }

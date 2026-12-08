@@ -27,10 +27,7 @@ public sealed class WinterSnowRenderer : FrameworkElement
     private static readonly Pen SnowEdgePen = FreezePen(Color.FromArgb(145, 200, 222, 248), 1.1);
     private static readonly Pen GarlandWirePen = FreezePen(Color.FromArgb(165, 36, 46, 62), 1.4);
 
-    // Pre-frozen snowflake brushes per depth layer
-    private static readonly SolidColorBrush FlakeFarBrush = FreezeBrush(Color.FromArgb(140, 232, 244, 255));
-    private static readonly SolidColorBrush FlakeMidBrush = FreezeBrush(Color.FromArgb(205, 242, 250, 255));
-    private static readonly SolidColorBrush FlakeNearBrush = FreezeBrush(Color.FromArgb(245, 255, 255, 255));
+    // Pre-frozen smoke puff brush
     private static readonly RadialGradientBrush SmokePuffBrush = FreezeRadial(
         Color.FromArgb(120, 228, 236, 246), Color.FromArgb(42, 214, 224, 238), Color.FromArgb(0, 210, 220, 235));
 
@@ -116,9 +113,38 @@ public sealed class WinterSnowRenderer : FrameworkElement
     private static readonly Typeface UiTypeface = new("Segoe UI");
     private static readonly FormattedText SculptHintText = BuildSculptHintText();
 
+    private sealed record DriftSegmentCache(Point ShadowA, Point ShadowB, StreamGeometry Geom);
+    private sealed class SurfaceDriftCache
+    {
+        public long Version;
+        public List<DriftSegmentCache> Segments { get; } = new();
+    }
+
+    private sealed class GarlandWireCache
+    {
+        public double Left;
+        public double Top;
+        public double Right;
+        public long OcclusionHash;
+        public StreamGeometry? Wire;
+    }
+
     private WinterSnowEngine? _engine;
     private WinterDesktopSettings _settings = new();
     private BitmapSource? _customPlowSprite;
+
+    // Pre-baked frozen soft snow-orb sprites (textured quads -> silky 60+ FPS on GPU with minimal CPU cost!)
+    private BitmapSource? _flakeFarSprite;
+    private BitmapSource? _flakeMidSprite;
+    private BitmapSource? _flakeNearSprite;
+
+    // Cached frozen desktop clip geometry (FullScreen \ Union(OpenWindows)) — rebuilt ONLY when windows move!
+    private Geometry? _cachedDesktopClip;
+    private long _cachedClipVersion = -1;
+
+    // Cached frozen StreamGeometry for snowdrifts & garland wires — eliminates ~600 Bezier allocations/sec!
+    private readonly Dictionary<long, SurfaceDriftCache> _driftCache = new();
+    private readonly Dictionary<long, GarlandWireCache> _garlandCache = new();
 
     public WinterSnowRenderer()
     {
@@ -131,6 +157,7 @@ public sealed class WinterSnowRenderer : FrameworkElement
         _engine = engine;
         _settings = settings;
         _customPlowSprite = customPlowSprite;
+        _cachedClipVersion = -1;
         InvalidateVisual();
     }
 
@@ -139,25 +166,128 @@ public sealed class WinterSnowRenderer : FrameworkElement
         _customPlowSprite = sprite;
     }
 
+    private void EnsureFlakeSprites()
+    {
+        if (_flakeFarSprite is not null)
+            return;
+
+        _flakeFarSprite = BakeSnowflakeSprite(Color.FromArgb(155, 232, 244, 255), Color.FromArgb(48, 224, 240, 255));
+        _flakeMidSprite = BakeSnowflakeSprite(Color.FromArgb(215, 244, 251, 255), Color.FromArgb(75, 235, 247, 255));
+        _flakeNearSprite = BakeSnowflakeSprite(Color.FromArgb(248, 255, 255, 255), Color.FromArgb(95, 240, 249, 255));
+    }
+
+    private static BitmapSource BakeSnowflakeSprite(Color coreColor, Color haloColor)
+    {
+        const int size = 16;
+        var brush = new RadialGradientBrush
+        {
+            GradientOrigin = new Point(0.5, 0.5),
+            Center = new Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5
+        };
+        brush.GradientStops.Add(new GradientStop(coreColor, 0.0));
+        brush.GradientStops.Add(new GradientStop(coreColor, 0.48));
+        brush.GradientStops.Add(new GradientStop(haloColor, 0.78));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, coreColor.R, coreColor.G, coreColor.B), 1.0));
+        brush.Freeze();
+
+        var dv = new DrawingVisual();
+        using (var ctx = dv.RenderOpen())
+        {
+            ctx.DrawEllipse(brush, null, new Point(size * 0.5, size * 0.5), size * 0.5, size * 0.5);
+        }
+
+        var rtb = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+        rtb.Freeze();
+        return rtb;
+    }
+
+    private Geometry? GetDesktopSnowClip(WinterSnowEngine engine)
+    {
+        if (engine.OcclusionVersion == _cachedClipVersion)
+            return _cachedDesktopClip;
+
+        _cachedClipVersion = engine.OcclusionVersion;
+        var windows = engine.OccludingWindows;
+        if (windows.Count == 0)
+        {
+            _cachedDesktopClip = null;
+            return null;
+        }
+
+        Geometry clip = new RectangleGeometry(new Rect(0, 0, engine.ScreenWidth, engine.ScreenHeight));
+        for (int i = 0; i < windows.Count; i++)
+        {
+            var r = windows[i];
+            double x1 = Math.Max(0, r.Left);
+            double y1 = Math.Max(0, r.Top + 1.0); // Leave 1px top rim unclipped so flakes seamlessly enter window snowdrifts
+            double x2 = Math.Min(engine.ScreenWidth, r.Right);
+            double y2 = Math.Min(engine.ScreenHeight, r.Bottom);
+            if (x2 > x1 && y2 > y1)
+            {
+                clip = Geometry.Combine(clip, new RectangleGeometry(new Rect(x1, y1, x2 - x1, y2 - y1)), GeometryCombineMode.Exclude, null);
+            }
+        }
+        clip.Freeze();
+        _cachedDesktopClip = clip;
+        return _cachedDesktopClip;
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         var engine = _engine;
         if (engine is null)
             return;
 
+        EnsureFlakeSprites();
         double t = engine.ElapsedTime;
 
-        // 1. Background (far) snowflakes
+        // 1. ALL falling snowflakes (far, mid, near) & cascading snow avalanches — STRICTLY CLIPPED BEHIND OPEN WINDOWS!
+        //    Snow never flies across open user apps, yet smoothly enters window top snowdrifts & taskbar snowbanks.
+        var desktopClip = GetDesktopSnowClip(engine);
+        if (desktopClip is not null)
+            dc.PushClip(desktopClip);
+
         var flakes = engine.ActiveFlakes;
         for (int i = 0; i < flakes.Length; i++)
         {
             ref readonly var f = ref flakes[i];
-            if (f.Layer == 0)
-                dc.DrawEllipse(FlakeFarBrush, null, new Point(f.X, f.Y), f.Radius, f.Radius);
+            double spriteR = f.Radius * 1.25;
+            if (engine.IsFlakeFullyOccluded(f.X, f.Y, spriteR))
+                continue;
+
+            var sprite = f.Layer switch
+            {
+                0 => _flakeFarSprite!,
+                1 => _flakeMidSprite!,
+                _ => _flakeNearSprite!
+            };
+            double size = spriteR * 2.0;
+            dc.DrawImage(sprite, new Rect(f.X - spriteR, f.Y - spriteR, size, size));
         }
 
-        // 2. Window top-edge snowdrifts & festive garlands (drawn bottom-to-top Z-order)
+        // Falling snow avalanche clumps shed when hiding/minimizing windows -> fall behind remaining foreground windows onto taskbar!
+        var clumps = engine.FallingClumps;
+        for (int i = 0; i < clumps.Length; i++)
+        {
+            ref readonly var c = ref clumps[i];
+            if (!c.Active) continue;
+            if (engine.IsFlakeFullyOccluded(c.X, c.Y, c.Radius + 1.0)) continue;
+            dc.DrawEllipse(SnowFillBrush, SnowEdgePen, new Point(c.X, c.Y), c.Radius, c.Radius * 0.92);
+        }
+
+        if (desktopClip is not null)
+            dc.Pop();
+
+        // 2. Window top-edge snowdrifts & festive garlands (drawn bottom-to-top Z-order, cached StreamGeometry!)
         var windows = engine.WindowSurfaces;
+        if (_driftCache.Count > 28)
+            _driftCache.Clear();
+        if (_garlandCache.Count > 28)
+            _garlandCache.Clear();
+
         for (int i = windows.Count - 1; i >= 0; i--)
         {
             var surf = windows[i];
@@ -208,26 +338,7 @@ public sealed class WinterSnowRenderer : FrameworkElement
         if (engine.ClearWaveProgress >= 0)
             DrawClearWave(dc, engine.ClearWaveProgress, engine.ScreenWidth, engine.ScreenHeight);
 
-        // 6. Mid & Near snowflakes (foreground parallax)
-        for (int i = 0; i < flakes.Length; i++)
-        {
-            ref readonly var f = ref flakes[i];
-            if (f.Layer == 1)
-                dc.DrawEllipse(FlakeMidBrush, null, new Point(f.X, f.Y), f.Radius, f.Radius);
-            else if (f.Layer == 2)
-                dc.DrawEllipse(FlakeNearBrush, null, new Point(f.X, f.Y), f.Radius, f.Radius);
-        }
-
-        // 6.5. Falling snow avalanche clumps shed when hiding/minimizing windows -> cascading onto taskbar!
-        var clumps = engine.FallingClumps;
-        for (int i = 0; i < clumps.Length; i++)
-        {
-            ref readonly var c = ref clumps[i];
-            if (!c.Active) continue;
-            dc.DrawEllipse(SnowFillBrush, SnowEdgePen, new Point(c.X, c.Y), c.Radius, c.Radius * 0.92);
-        }
-
-        // 7. Flying brushed snow spray & tractor smoke puffs
+        // 6. Flying brushed snow spray & tractor smoke puffs
         var bursts = engine.BurstParticles;
         for (int i = 0; i < bursts.Length; i++)
         {
@@ -235,45 +346,65 @@ public sealed class WinterSnowRenderer : FrameworkElement
             if (!p.Active || p.Life <= 0.02) continue;
 
             double r = p.Radius * (p.IsSmoke ? 1.0 : Math.Clamp(p.Life + 0.25, 0.3, 1.0));
-            dc.DrawEllipse(p.IsSmoke ? SmokePuffBrush : FlakeNearBrush, null, new Point(p.X, p.Y), r, r);
+            if (p.IsSmoke)
+                dc.DrawEllipse(SmokePuffBrush, null, new Point(p.X, p.Y), r, r);
+            else
+                dc.DrawImage(_flakeNearSprite!, new Rect(p.X - r * 1.2, p.Y - r * 1.2, r * 2.4, r * 2.4));
         }
 
-        // 8. Animated Cursor Tool visual (Варежка / Лопата — appears cleanly near snowdrifts!)
+        // 7. Animated Cursor Tool visual (Варежка / Лопата — appears cleanly near snowdrifts!)
         if (engine.CursorVisualAlpha > 0.04)
         {
             DrawCursorToolVisual(dc, engine, _settings.CursorTool);
         }
 
-        // 9. Compact interactive Snowball Sculpting hint pill (only when Snowball tool is active!)
+        // 8. Compact interactive Snowball Sculpting hint pill (only when Snowball tool is active!)
         if (_settings.CursorTool == WinterCursorTool.Snowball)
         {
             DrawSnowballModeBanner(dc, engine.ScreenWidth);
         }
     }
 
-    private static void DrawSnowdriftSurface(DrawingContext dc, SnowdriftSurface surf)
+    private void DrawSnowdriftSurface(DrawingContext dc, SnowdriftSurface surf)
     {
         int n = surf.BinCount;
         if (n < 2) return;
 
-        // Draw each contiguous non-zero snow segment as a smooth pillowy rounded drift
-        int segStart = -1;
-        for (int i = 0; i <= n; i++)
+        if (!_driftCache.TryGetValue(surf.HandleKey, out var cache) || cache.Version != surf.GeometryVersion)
         {
-            bool hasSnow = i < n && !surf.Occluded[i] && surf.Heights[i] > 0.6f;
-            if (hasSnow && segStart < 0)
+            cache ??= new SurfaceDriftCache();
+            cache.Version = surf.GeometryVersion;
+            cache.Segments.Clear();
+
+            int segStart = -1;
+            for (int i = 0; i <= n; i++)
             {
-                segStart = i;
+                bool hasSnow = i < n && !surf.Occluded[i] && surf.Heights[i] > 0.6f;
+                if (hasSnow && segStart < 0)
+                {
+                    segStart = i;
+                }
+                else if (!hasSnow && segStart >= 0)
+                {
+                    cache.Segments.Add(BuildDriftSegment(surf, segStart, i - 1));
+                    segStart = -1;
+                }
             }
-            else if (!hasSnow && segStart >= 0)
-            {
-                DrawDriftSegment(dc, surf, segStart, i - 1);
-                segStart = -1;
-            }
+
+            _driftCache[surf.HandleKey] = cache;
+        }
+
+        var segments = cache.Segments;
+        for (int i = 0; i < segments.Count; i++)
+        {
+            var seg = segments[i];
+            // Subtle icy underside shadow so white snow pops cleanly on bright light-theme windows too!
+            dc.DrawLine(SnowShadowPen, seg.ShadowA, seg.ShadowB);
+            dc.DrawGeometry(SnowFillBrush, SnowEdgePen, seg.Geom);
         }
     }
 
-    private static void DrawDriftSegment(DrawingContext dc, SnowdriftSurface surf, int startBin, int endBin)
+    private static DriftSegmentCache BuildDriftSegment(SnowdriftSurface surf, int startBin, int endBin)
     {
         double baseY = surf.Top + (surf.IsTaskbar ? 2.0 : 1.0);
         double x0 = surf.Left + startBin * SnowdriftSurface.BinWidthPx;
@@ -304,12 +435,10 @@ public sealed class WinterSnowRenderer : FrameworkElement
         }
         geom.Freeze();
 
-        // Subtle icy underside shadow so white snow pops cleanly on bright light-theme windows too!
-        dc.DrawLine(SnowShadowPen, new Point(x0, baseY + 0.5), new Point(xEnd, baseY + 0.5));
-        dc.DrawGeometry(SnowFillBrush, SnowEdgePen, geom);
+        return new DriftSegmentCache(new Point(x0, baseY + 0.5), new Point(xEnd, baseY + 0.5), geom);
     }
 
-    private static void DrawWindowGarland(DrawingContext dc, SnowdriftSurface surf, GarlandMode mode, double t)
+    private void DrawWindowGarland(DrawingContext dc, SnowdriftSurface surf, GarlandMode mode, double t)
     {
         if (surf.Width < 160)
             return;
@@ -320,44 +449,61 @@ public sealed class WinterSnowRenderer : FrameworkElement
         if (endX <= startX + 30)
             return;
 
-        // Draw draped wire between visible (non-occluded) segments
-        var wireGeom = new StreamGeometry();
-        using (var ctx = wireGeom.Open())
+        // Cached draped wire geometry (rebuilt ONLY when window bounds or occlusion change!)
+        if (!_garlandCache.TryGetValue(surf.HandleKey, out var wireCache) ||
+            Math.Abs(wireCache.Left - surf.Left) > 0.5 ||
+            Math.Abs(wireCache.Top - surf.Top) > 0.5 ||
+            Math.Abs(wireCache.Right - surf.Right) > 0.5 ||
+            wireCache.OcclusionHash != surf.OcclusionHash)
         {
-            bool started = false;
-            double prevX = startX;
-            double prevY = surf.Top + 2.5;
-            int idx = 0;
-
-            for (double x = startX; x <= endX; x += bulbSpacing, idx++)
+            var wireGeom = new StreamGeometry();
+            using (var ctx = wireGeom.Open())
             {
-                int bin = surf.WorldXToBin(x);
-                if (bin < 0 || surf.Occluded[bin])
-                {
-                    started = false;
-                    continue;
-                }
+                bool started = false;
+                double prevX = startX;
+                double prevY = surf.Top + 2.5;
+                int idx = 0;
 
-                double sag = (idx % 2 == 0) ? 2.2 : 5.6;
-                double y = surf.Top + sag;
+                for (double x = startX; x <= endX; x += bulbSpacing, idx++)
+                {
+                    int bin = surf.WorldXToBin(x);
+                    if (bin < 0 || surf.Occluded[bin])
+                    {
+                        started = false;
+                        continue;
+                    }
 
-                if (!started)
-                {
-                    ctx.BeginFigure(new Point(x, y), isFilled: false, isClosed: false);
-                    started = true;
+                    double sag = (idx % 2 == 0) ? 2.2 : 5.6;
+                    double y = surf.Top + sag;
+
+                    if (!started)
+                    {
+                        ctx.BeginFigure(new Point(x, y), isFilled: false, isClosed: false);
+                        started = true;
+                    }
+                    else
+                    {
+                        double midX = (prevX + x) * 0.5;
+                        double midY = Math.Max(prevY, y) + 2.2;
+                        ctx.QuadraticBezierTo(new Point(midX, midY), new Point(x, y), isStroked: true, isSmoothJoin: true);
+                    }
+                    prevX = x;
+                    prevY = y;
                 }
-                else
-                {
-                    double midX = (prevX + x) * 0.5;
-                    double midY = Math.Max(prevY, y) + 2.2;
-                    ctx.QuadraticBezierTo(new Point(midX, midY), new Point(x, y), isStroked: true, isSmoothJoin: true);
-                }
-                prevX = x;
-                prevY = y;
             }
+            wireGeom.Freeze();
+
+            wireCache ??= new GarlandWireCache();
+            wireCache.Left = surf.Left;
+            wireCache.Top = surf.Top;
+            wireCache.Right = surf.Right;
+            wireCache.OcclusionHash = surf.OcclusionHash;
+            wireCache.Wire = wireGeom;
+            _garlandCache[surf.HandleKey] = wireCache;
         }
-        wireGeom.Freeze();
-        dc.DrawGeometry(null, GarlandWirePen, wireGeom);
+
+        if (wireCache.Wire is not null)
+            dc.DrawGeometry(null, GarlandWirePen, wireCache.Wire);
 
         // Draw glowing LED bulbs along the wire
         int bulbIdx = 0;

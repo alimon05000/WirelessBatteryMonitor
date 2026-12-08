@@ -45,15 +45,16 @@ public enum WinterCursorTool
 }
 
 /// <summary>
-/// Optional Winter Desktop experience ("Зима на рабочем столе"):
-/// falling snow accumulating on real windows &amp; taskbar, Mitten/Shovel cursor sweeping,
-/// rollable stackable snowballs -> snowmen, festive window garlands, 5 snowplow cleaners
-/// (including custom photo with auto BG removal), and non-destructive live winter wallpaper scenes.
-/// Disabled by default; zero overhead when off.
+/// Winter Desktop experience ("Зима на рабочем столе"):
+/// smooth 60+ FPS falling snow clipped strictly behind open windows while accumulating on window top edges &amp; taskbar,
+/// Mitten/Shovel cursor sweeping, rollable stackable snowballs -> snowmen, festive window garlands,
+/// 5 snowplow cleaners (including custom photo with auto BG removal), and non-destructive live winter wallpaper scenes.
+/// Enabled by default (starting v1.8.1); zero overhead when toggled off or paused in fullscreen games.
 /// </summary>
 public sealed class WinterDesktopSettings
 {
-    public bool Enabled { get; set; }
+    public bool Enabled { get; set; } = true;
+    public bool DefaultEnabledMigrationV181Applied { get; set; }
     public SnowIntensity Intensity { get; set; } = SnowIntensity.Medium;
     public bool AccumulateOnWindows { get; set; } = true;
     public bool CursorSweepEnabled { get; set; } = true;

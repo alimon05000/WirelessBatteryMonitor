@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WirelessBatteryMonitor.Models;
@@ -8,16 +9,21 @@ using WirelessBatteryMonitor.Views;
 namespace WirelessBatteryMonitor.Services.Winter;
 
 /// <summary>
-/// Orchestrates the optional Winter Desktop Mode ("Зима на рабочем столе"):
-/// - Zero hooks, zero mouse stutter (reads cursor passively via GetCursorPos inside 30 FPS render tick)
+/// Orchestrates the Winter Desktop experience ("Зима на рабочем столе"):
+/// - VSync-locked smooth 60+ FPS CompositionTarget.Rendering loop with uniform frame pacing
+/// - Falling snow strictly clipped BEHIND open desktop windows while still accumulating on top edges &amp; taskbar
+/// - Zero hooks, zero mouse stutter (reads cursor passively via GetCursorPos inside render tick)
 /// - Supports Варежка (Mitten), Лопата (Shovel), interactive Снежки (roll &amp; stack snowballs -> snowmen),
 ///   falling snow avalanches when hiding/minimizing windows, and optional Red Winter Mouse Cursor
 /// - Native Win32/WinForms WS_EX_LAYERED Live Winter Wallpaper host (Windows 10 &amp; Windows 11 24H2/25H2)
-/// - Zero background cost when disabled (windows, timers, and custom cursor are completely cleaned up when off!)
-/// - Automatically pauses in fullscreen games &amp; videos (0% game FPS impact)
+/// - Zero background cost when disabled or paused in fullscreen games &amp; videos (0% game FPS impact)
 /// </summary>
 public sealed class WinterDesktopService : IDisposable
 {
+    // Uniform VSync pacing threshold (11.8 ms):
+    // 60 Hz -> 60 FPS (every 1st), 75 Hz -> 75 FPS (1st), 120 Hz -> 60 FPS (2nd), 144 Hz -> 72 FPS (2nd), 240 Hz -> 80 FPS (3rd).
+    private const double MinFrameIntervalSec = 0.0118;
+
     private readonly SettingsService _settingsService;
     private readonly Dispatcher _dispatcher;
     private readonly WinterCursorService _cursorService = new();
@@ -26,7 +32,7 @@ public sealed class WinterDesktopService : IDisposable
     private WinterWallpaperHost? _wallpaperHost;
     private WinterToolbarWindow? _toolbarWindow;
     private WinterSnowEngine? _engine;
-    private DispatcherTimer? _frameTimer;
+    private bool _renderingHooked;
     private DispatcherTimer? _windowScanTimer;
 
     private WinterDesktopSettings _activeSettings = new();
@@ -235,23 +241,19 @@ public sealed class WinterDesktopService : IDisposable
             _toolbarWindow = null;
         }
 
-        // 4. Start 30 FPS render tick & responsive 250 ms background EnumWindows scanner
-        if (_frameTimer is null)
+        // 4. Start VSync-locked 60+ FPS CompositionTarget.Rendering loop & snappy 160 ms background EnumWindows scanner
+        if (!_renderingHooked && !_pausedForFullscreen)
         {
             _lastFrameTick = Stopwatch.GetTimestamp();
-            _frameTimer = new DispatcherTimer(DispatcherPriority.Render, _dispatcher)
-            {
-                Interval = TimeSpan.FromMilliseconds(33) // Smooth 30 FPS, tiny CPU footprint
-            };
-            _frameTimer.Tick += OnFrameTick;
-            _frameTimer.Start();
+            CompositionTarget.Rendering += OnCompositionRendering;
+            _renderingHooked = true;
         }
 
         if (_windowScanTimer is null)
         {
             _windowScanTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
             {
-                Interval = TimeSpan.FromMilliseconds(250) // Snappy response when hiding/minimizing windows!
+                Interval = TimeSpan.FromMilliseconds(160) // Fast occlusion & avalanche response when moving/hiding windows!
             };
             _windowScanTimer.Tick += (_, _) => QueueBackgroundWindowScan();
             _windowScanTimer.Start();
@@ -268,17 +270,17 @@ public sealed class WinterDesktopService : IDisposable
         }
     }
 
-    private void OnFrameTick(object? sender, EventArgs e)
+    private void OnCompositionRendering(object? sender, EventArgs e)
     {
-        if (_disposed || _engine is null || _overlayWindow is null)
+        if (_disposed || _engine is null || _overlayWindow is null || _pausedForFullscreen)
             return;
 
         long now = Stopwatch.GetTimestamp();
         double dt = (double)(now - _lastFrameTick) / Stopwatch.Frequency;
-        _lastFrameTick = now;
-
-        if (_pausedForFullscreen)
+        if (dt < MinFrameIntervalSec)
             return;
+
+        _lastFrameTick = now;
 
         // Passive cursor read (ZERO hooks, NEVER delays or stutters mouse movement!)
         bool hasCursor = false;
@@ -317,14 +319,14 @@ public sealed class WinterDesktopService : IDisposable
         double sw = _engine.ScreenWidth;
         double sh = _engine.ScreenHeight;
         bool pauseFullscreen = _activeSettings.PauseInFullscreen;
-        bool needWindows = _activeSettings.AccumulateOnWindows || _activeSettings.EnableGarlands;
 
         Task.Run(() =>
         {
             try
             {
                 bool fullscreen = pauseFullscreen && TaskbarNative.IsFullscreenAppActive(overlayHwnd);
-                List<DesktopWindowRect>? rects = (!fullscreen && needWindows)
+                // Always scan open desktop windows when not fullscreen so falling snow stays strictly behind open apps!
+                List<DesktopWindowRect>? rects = !fullscreen
                     ? WinterDesktopNative.EnumerateVisibleWindowRects(scale, sw, sh, overlayHwnd, wallpaperHwnd, toolbarHwnd)
                     : null;
 
@@ -337,6 +339,13 @@ public sealed class WinterDesktopService : IDisposable
                         _pausedForFullscreen = fullscreen;
                         if (fullscreen)
                         {
+                            // Unhook CompositionTarget.Rendering completely during fullscreen games -> 0% CPU wakeups!
+                            if (_renderingHooked)
+                            {
+                                CompositionTarget.Rendering -= OnCompositionRendering;
+                                _renderingHooked = false;
+                            }
+
                             // Auto-exit Snowball capture mode & temporarily restore standard cursor in games!
                             _cursorService.SetEnabled(false);
 
@@ -363,6 +372,11 @@ public sealed class WinterDesktopService : IDisposable
                             if (_toolbarWindow is not null && _activeSettings.ShowWinterToolbar && !_toolbarWindow.IsVisible)
                                 _toolbarWindow.Show();
                             _lastFrameTick = Stopwatch.GetTimestamp();
+                            if (!_renderingHooked)
+                            {
+                                CompositionTarget.Rendering += OnCompositionRendering;
+                                _renderingHooked = true;
+                            }
                         }
                     }
 
@@ -387,11 +401,10 @@ public sealed class WinterDesktopService : IDisposable
         _pausedForFullscreen = false;
         _cursorService.SetEnabled(false);
 
-        if (_frameTimer is not null)
+        if (_renderingHooked)
         {
-            _frameTimer.Stop();
-            _frameTimer.Tick -= OnFrameTick;
-            _frameTimer = null;
+            CompositionTarget.Rendering -= OnCompositionRendering;
+            _renderingHooked = false;
         }
 
         if (_windowScanTimer is not null)

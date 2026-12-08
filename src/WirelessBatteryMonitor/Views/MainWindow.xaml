@@ -794,7 +794,7 @@
                                 <TextBlock Text="Зима на рабочем столе"
                                            FontFamily="{StaticResource DisplayFont}"
                                            FontSize="20" FontWeight="SemiBold"/>
-                                <TextBlock Text="Снег на окнах и панели задач, снежки, гирлянды, снегоуборщики и живые обои. 0% нагрузки при выключении и без влияния на мышь."
+                                <TextBlock Text="Плавный снег 60+ FPS строго за открытыми окнами, сугробы на окнах и панели задач, снежки, гирлянды, снегоуборщики и живые обои. 0% нагрузки в играх и при выключении."
                                            FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                            TextWrapping="Wrap" Margin="0,3,0,0"/>
                             </StackPanel>

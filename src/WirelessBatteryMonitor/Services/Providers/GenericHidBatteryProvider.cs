@@ -65,10 +65,12 @@ internal sealed class GenericHidBatteryProvider : IDeviceProvider
                 continue;
             }
 
-            // Skip known PlayStation/Switch gamepads (handled by HidControllerProvider) and UPS/ACPI internal batteries
+            // Skip known PlayStation/Switch/Xbox gamepads (handled by dedicated bitfield/report parsers!)
+            // Xbox HID Report 0x04 uses packed bitfields (e.g. 0x84 = 132 = EMPTY!) which naive linear scaling clamps to 100%!
             if (Parsers.PlayStationReportParser.IsDualShock4(dev.VendorId, dev.ProductId) ||
                 Parsers.PlayStationReportParser.IsDualSense(dev.VendorId, dev.ProductId) ||
-                Parsers.SwitchReportParser.IsSwitchController(dev.VendorId, dev.ProductId))
+                Parsers.SwitchReportParser.IsSwitchController(dev.VendorId, dev.ProductId) ||
+                Parsers.XboxBatteryParser.IsXboxController(dev.VendorId, dev.ProductId))
             {
                 continue;
             }

@@ -66,9 +66,22 @@ public sealed class SnowdriftSurface
     public float[] Heights { get; private set; }
     public bool[] Occluded { get; private set; }
     public double RolledSnowScore { get; set; }
+    public long GeometryVersion { get; private set; } = 1;
+    public long OcclusionHash { get; private set; }
 
     public double Width => Right - Left;
     public int BinCount => Heights.Length;
+
+    public void MarkDirty() => GeometryVersion++;
+
+    internal void SetOcclusionHash(long hash)
+    {
+        if (OcclusionHash != hash)
+        {
+            OcclusionHash = hash;
+            GeometryVersion++;
+        }
+    }
 
     public SnowdriftSurface(long handleKey, bool isTaskbar, double left, double top, double right, double maxHeightPx)
     {
@@ -86,6 +99,7 @@ public sealed class SnowdriftSurface
 
     public void UpdateBounds(double left, double top, double right)
     {
+        bool moved = Math.Abs(left - Left) > 0.5 || Math.Abs(top - Top) > 0.5 || Math.Abs(right - Right) > 0.5;
         bool resized = Math.Abs((right - left) - (Right - Left)) > BinWidthPx;
         Left = left;
         Top = top;
@@ -100,6 +114,9 @@ public sealed class SnowdriftSurface
             Heights = next;
             Occluded = new bool[newBins];
         }
+
+        if (moved || resized)
+            GeometryVersion++;
     }
 
     public double GetAverageHeight()
@@ -137,6 +154,7 @@ public sealed class SnowdriftSurface
     {
         Array.Clear(Heights);
         RolledSnowScore = 0;
+        GeometryVersion++;
     }
 
     private void AddBin(int idx, float delta)
@@ -154,7 +172,12 @@ public sealed class SnowdriftSurface
         }
 
         float cap = (float)(MaxHeightPx * edgeFactor);
-        Heights[idx] = Math.Min(cap, Heights[idx] + delta);
+        float next = Math.Min(cap, Heights[idx] + delta);
+        if (Math.Abs(next - Heights[idx]) > 0.01f)
+        {
+            Heights[idx] = next;
+            GeometryVersion++;
+        }
     }
 }
 
@@ -220,6 +243,7 @@ public sealed class WinterSnowEngine
     private readonly FallingSnowClump[] _fallingClumps = new FallingSnowClump[MaxFallingClumps];
     private readonly Dictionary<long, SnowdriftSurface> _windowSurfaces = new();
     private readonly List<SnowdriftSurface> _orderedWindowSurfaces = new();
+    private readonly List<DesktopWindowRect> _occludingWindows = new();
     private readonly List<WindowSnowman> _snowmen = new();
     private readonly List<SnowballEntity> _snowballs = new();
 
@@ -244,6 +268,8 @@ public sealed class WinterSnowEngine
     public ReadOnlySpan<SnowBurstParticle> BurstParticles => _bursts;
     public ReadOnlySpan<FallingSnowClump> FallingClumps => _fallingClumps;
     public IReadOnlyList<SnowdriftSurface> WindowSurfaces => _orderedWindowSurfaces;
+    public IReadOnlyList<DesktopWindowRect> OccludingWindows => _occludingWindows;
+    public long OcclusionVersion { get; private set; } = 1;
     public IReadOnlyList<WindowSnowman> Snowmen => _snowmen;
     public IReadOnlyList<SnowballEntity> Snowballs => _snowballs;
     public SnowballEntity? ActiveHeldSnowball { get; private set; }
@@ -275,6 +301,25 @@ public sealed class WinterSnowEngine
         ScreenHeight = Math.Max(240, screenHeight);
         TaskbarTopY = Math.Clamp(taskbarTopY, 100, ScreenHeight);
         TaskbarSurface.UpdateBounds(0, TaskbarTopY, ScreenWidth);
+        OcclusionVersion++;
+    }
+
+    /// <summary>
+    /// Fast AABB occlusion test: returns true when a snowflake circle lies completely inside any open window
+    /// (excluding the 1px top rim so flakes seamlessly reach and land on window top snowdrifts).
+    /// </summary>
+    public bool IsFlakeFullyOccluded(double x, double y, double radius)
+    {
+        for (int i = 0; i < _occludingWindows.Count; i++)
+        {
+            var r = _occludingWindows[i];
+            if (x - radius >= r.Left && x + radius <= r.Right &&
+                y - radius >= r.Top + 1.0 && y + radius <= r.Bottom)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void ApplyIntensity(SnowIntensity intensity)
@@ -288,11 +333,57 @@ public sealed class WinterSnowEngine
     }
 
     /// <summary>
-    /// Updates tracked open desktop windows in Z-order (index 0 = topmost foreground window),
-    /// clipping occluded segments of lower windows so snow never floats over foreground apps.
+    /// Updates tracked open desktop windows in Z-order (index 0 = topmost foreground window):
+    /// 1) Populates OccludingWindows (ALL visible open windows including maximized ones) so falling snow
+    ///    is clipped strictly behind every open window and never flies over user apps.
+    /// 2) Populates WindowSurfaces (windows with space along their top edge) for snowdrifts &amp; garlands,
+    ///    clipping occluded segments of lower windows.
     /// </summary>
     public void SyncDesktopWindows(IReadOnlyList<DesktopWindowRect> visibleWindowsTopToBottom)
     {
+        // 1. Update full occluding window rect list (change-tracked so WPF clip geometry rebuilds only when windows move)
+        var nextOccluding = new List<DesktopWindowRect>(visibleWindowsTopToBottom.Count);
+        for (int i = 0; i < visibleWindowsTopToBottom.Count; i++)
+        {
+            var rect = visibleWindowsTopToBottom[i];
+            if (rect.Width < 100 || rect.Height < 50)
+                continue;
+            double cl = Math.Max(0, rect.Left);
+            double ct = Math.Max(0, rect.Top);
+            double cr = Math.Min(ScreenWidth, rect.Right);
+            double cb = Math.Min(ScreenHeight, rect.Bottom);
+            if (cr - cl >= 80 && cb - ct >= 40)
+            {
+                nextOccluding.Add(new DesktopWindowRect(rect.HandleKey, cl, ct, cr, cb));
+            }
+        }
+
+        bool occludingChanged = nextOccluding.Count != _occludingWindows.Count;
+        if (!occludingChanged)
+        {
+            for (int i = 0; i < nextOccluding.Count; i++)
+            {
+                var a = nextOccluding[i];
+                var b = _occludingWindows[i];
+                if (a.HandleKey != b.HandleKey ||
+                    Math.Abs(a.Left - b.Left) > 0.75 ||
+                    Math.Abs(a.Top - b.Top) > 0.75 ||
+                    Math.Abs(a.Right - b.Right) > 0.75 ||
+                    Math.Abs(a.Bottom - b.Bottom) > 0.75)
+                {
+                    occludingChanged = true;
+                    break;
+                }
+            }
+        }
+
+        if (occludingChanged)
+        {
+            _occludingWindows.Clear();
+            _occludingWindows.AddRange(nextOccluding);
+            OcclusionVersion++;
+        }
+
         var seen = new HashSet<long>();
         _orderedWindowSurfaces.Clear();
 
@@ -326,23 +417,36 @@ public sealed class WinterSnowEngine
             }
 
             // Mark any bin covered by a higher Z-order window as occluded
-            Array.Clear(surface.Occluded);
+            long occHash = 17;
+            bool anyHeightCleared = false;
             for (int b = 0; b < surface.BinCount; b++)
             {
                 double bx = surface.BinToWorldX(b);
                 double by = surface.Top;
+                bool occluded = false;
 
                 for (int higher = 0; higher < i; higher++)
                 {
                     var h = visibleWindowsTopToBottom[higher];
                     if (bx >= h.Left - 2 && bx <= h.Right + 2 && by >= h.Top - 10 && by <= h.Bottom + 4)
                     {
-                        surface.Occluded[b] = true;
-                        surface.Heights[b] = 0;
+                        occluded = true;
                         break;
                     }
                 }
+
+                surface.Occluded[b] = occluded;
+                if (occluded && surface.Heights[b] > 0f)
+                {
+                    surface.Heights[b] = 0;
+                    anyHeightCleared = true;
+                }
+                occHash = unchecked(occHash * 31 + (occluded ? 1 : 0));
             }
+
+            surface.SetOcclusionHash(occHash);
+            if (anyHeightCleared)
+                surface.MarkDirty();
 
             _orderedWindowSurfaces.Add(surface);
         }
@@ -694,6 +798,7 @@ public sealed class WinterSnowEngine
                 if (TaskbarSurface.BinToWorldX(b) < Plow.X + 46)
                     TaskbarSurface.Heights[b] = Math.Min(TaskbarSurface.Heights[b], 2.0f);
             }
+            TaskbarSurface.MarkDirty();
             SpawnSnowBurst(Plow.X + 52, TaskbarTopY - 12, count: 18, baseVx: 75, baseVy: -55);
         }
     }
@@ -777,15 +882,16 @@ public sealed class WinterSnowEngine
             double dx = double.IsNaN(_lastCursorX) ? 0 : cursorX - _lastCursorX;
             double dy = double.IsNaN(_lastCursorY) ? 0 : cursorY - _lastCursorY;
             double speed = Math.Sqrt(dx * dx + dy * dy);
+            double speedPerSec = speed / dt;
 
-            UpdateCursorToolVisual(dt, settings, cursorX, cursorY, dx, dy, speed);
+            UpdateCursorToolVisual(dt, settings, cursorX, cursorY, dx, dy, speedPerSec);
 
             if (settings.CursorSweepEnabled &&
                 settings.CursorTool != WinterCursorTool.Snowball &&
                 !double.IsNaN(_lastCursorX) &&
-                speed >= 3.5 && speed <= 460.0)
+                speedPerSec >= 105.0 && speedPerSec <= 14000.0)
             {
-                ProcessCursorSweep(cursorX, cursorY, dx, dy, speed, settings.CursorTool);
+                ProcessCursorSweep(dt, cursorX, cursorY, dx, dy, speed, speedPerSec, settings.CursorTool);
             }
 
             _lastCursorX = cursorX;
@@ -815,7 +921,8 @@ public sealed class WinterSnowEngine
         // 6. Autonomous Snowplow cleaner along bottom taskbar drift
         UpdateSnowplow(dt, settings);
 
-        // 7. Update flying snow burst & smoke particles
+        // 7. Update flying snow burst & smoke particles (frame-rate independent damping for 60/120/144 Hz!)
+        double burstDrag = Math.Pow(0.96, dt * 30.0);
         for (int i = 0; i < _bursts.Length; i++)
         {
             ref var p = ref _bursts[i];
@@ -833,7 +940,7 @@ public sealed class WinterSnowEngine
             else
             {
                 p.Vy += 260.0 * dt; // Gravity on snow puffs
-                p.Vx *= 0.96;
+                p.Vx *= burstDrag;
                 p.Life -= dt * 1.65;
             }
 
@@ -883,6 +990,7 @@ public sealed class WinterSnowEngine
                 SpawnSnowBurst(wx, wy, count: 2, baseVx: (_rng.NextDouble() - 0.5) * 45, baseVy: -15);
             }
         }
+        surf.MarkDirty();
     }
 
     private void SpawnAvalancheFromSnowman(WindowSnowman sm, SnowdriftSurface surf)
@@ -975,14 +1083,14 @@ public sealed class WinterSnowEngine
         }
     }
 
-    private void UpdateCursorToolVisual(double dt, WinterDesktopSettings settings, double cx, double cy, double dx, double dy, double speed)
+    private void UpdateCursorToolVisual(double dt, WinterDesktopSettings settings, double cx, double cy, double dx, double dy, double speedPerSec)
     {
         CursorVisualX = cx;
         CursorVisualY = cy;
 
-        if (speed >= 2.0)
+        if (speedPerSec >= 60.0)
         {
-            double targetAngle = Math.Clamp(dx * 0.028, -0.58, 0.58);
+            double targetAngle = Math.Clamp((dx / dt) * 0.00095, -0.58, 0.58);
             CursorVisualAngle += (targetAngle - CursorVisualAngle) * Math.Min(1.0, dt * 14.0);
         }
         else
@@ -1053,11 +1161,13 @@ public sealed class WinterSnowEngine
         int b0 = Math.Max(0, surf.WorldXToBin(Math.Max(surf.Left, fromX)));
         int b1 = Math.Min(surf.BinCount - 1, surf.WorldXToBin(Math.Min(surf.Right, toX)));
         int puffs = 0;
+        bool clearedAny = false;
         for (int b = b0; b <= b1; b++)
         {
             if (surf.Heights[b] > 0.8f)
             {
                 surf.Heights[b] = 0;
+                clearedAny = true;
                 if (puffs < 4 && (b % 3 == 0))
                 {
                     SpawnSnowBurst(surf.BinToWorldX(b), surf.Top - 5, count: 3, baseVx: 150 + _rng.NextDouble() * 60, baseVy: -55 - _rng.NextDouble() * 45);
@@ -1065,6 +1175,8 @@ public sealed class WinterSnowEngine
                 }
             }
         }
+        if (clearedAny)
+            surf.MarkDirty();
     }
 
     private void UpdateSnowballs(double dt)
@@ -1335,6 +1447,8 @@ public sealed class WinterSnowEngine
             surf.Heights[idx] = Math.Max(0, h - take);
             carved += take;
         }
+        if (carved > 0f)
+            surf.MarkDirty();
         return carved;
     }
 
@@ -1358,23 +1472,24 @@ public sealed class WinterSnowEngine
         _snowballs.Add(ball);
     }
 
-    private void ProcessCursorSweep(double cx, double cy, double dx, double dy, double speed, WinterCursorTool tool)
+    private void ProcessCursorSweep(double dt, double cx, double cy, double dx, double dy, double speed, double speedPerSec, WinterCursorTool tool)
     {
         bool isShovel = tool == WinterCursorTool.Shovel;
 
         // Sweep taskbar drift
-        SweepSurface(TaskbarSurface, cx, cy, dx, dy, speed, isShovel);
+        SweepSurface(dt, TaskbarSurface, cx, cy, dx, dy, speed, speedPerSec, isShovel);
 
         // Sweep window drifts
         for (int w = 0; w < _orderedWindowSurfaces.Count; w++)
         {
-            SweepSurface(_orderedWindowSurfaces[w], cx, cy, dx, dy, speed, isShovel);
+            SweepSurface(dt, _orderedWindowSurfaces[w], cx, cy, dx, dy, speed, speedPerSec, isShovel);
         }
 
         // Fast swipe (or any shovel sweep!) scatters snowmen & nudges loose snowballs
-        double scatterSpeed = isShovel ? 12.0 : 34.0;
+        double scatterSpeedPerSec = isShovel ? 360.0 : 1020.0;
         double hitPad = isShovel ? 36.0 : 18.0;
-        if (speed > scatterSpeed)
+        double vx = dx / dt;
+        if (speedPerSec > scatterSpeedPerSec)
         {
             for (int i = _snowmen.Count - 1; i >= 0; i--)
             {
@@ -1386,7 +1501,7 @@ public sealed class WinterSnowEngine
                 double sy = surf.Top - 16 * sm.Scale;
                 if (Math.Abs(cx - sx) <= hitPad && Math.Abs(cy - sy) <= 28)
                 {
-                    SpawnSnowBurst(sx, sy, count: 16, baseVx: dx * 3.2, baseVy: -75);
+                    SpawnSnowBurst(sx, sy, count: 16, baseVx: Math.Clamp(vx * 0.11, -260, 260), baseVy: -75);
                     _snowmen.RemoveAt(i);
                 }
             }
@@ -1399,7 +1514,7 @@ public sealed class WinterSnowEngine
                     if (sb.IsHeld) continue;
                     if (Math.Abs(cx - sb.X) <= hitPad && Math.Abs(cy - sb.Y) <= 28)
                     {
-                        SpawnSnowBurst(sb.X, sb.Y, count: 12, baseVx: dx * 3.8, baseVy: -85);
+                        SpawnSnowBurst(sb.X, sb.Y, count: 12, baseVx: Math.Clamp(vx * 0.13, -280, 280), baseVy: -85);
                         _snowballs.RemoveAt(i);
                     }
                 }
@@ -1407,7 +1522,7 @@ public sealed class WinterSnowEngine
         }
     }
 
-    private void SweepSurface(SnowdriftSurface surf, double cx, double cy, double dx, double dy, double speed, bool isShovel)
+    private void SweepSurface(double dt, SnowdriftSurface surf, double cx, double cy, double dx, double dy, double speed, double speedPerSec, bool isShovel)
     {
         double marginX = isShovel ? 46 : 24;
         if (cx < surf.Left - marginX || cx > surf.Right + marginX)
@@ -1422,6 +1537,7 @@ public sealed class WinterSnowEngine
         float carvedTotal = 0f;
         int radiusBins = isShovel ? 12 : 4; // Shovel scoops a massive 72px swath in one pass!
         float powerMul = isShovel ? 2.1f : 1.0f;
+        float dtScale30 = (float)Math.Clamp(dt * 30.0, 0.25, 1.5);
 
         for (int offset = -radiusBins; offset <= radiusBins; offset++)
         {
@@ -1436,20 +1552,25 @@ public sealed class WinterSnowEngine
                 ? Math.Clamp(1.18f - (Math.Abs(offset) / (float)(radiusBins + 1)) * 0.75f, 0.25f, 1.0f)
                 : 1.0f - (Math.Abs(offset) / (float)(radiusBins + 1));
 
-            float remove = Math.Min(h, (float)(speed * 0.15 * powerMul * falloff) + 1.4f * powerMul * falloff);
+            float remove = Math.Min(h, (float)(speed * 0.15 * powerMul * falloff) + 1.4f * dtScale30 * powerMul * falloff);
             surf.Heights[idx] = Math.Max(0f, h - remove);
             carvedTotal += remove;
         }
 
+        if (carvedTotal > 0.01f)
+            surf.MarkDirty();
+
         if (carvedTotal > 0.6f)
         {
+            double vx = dx / dt;
+            double vy = dy / dt;
             int count = Math.Clamp((int)(carvedTotal * (isShovel ? 1.15 : 0.9)), 2, isShovel ? 18 : 10);
             SpawnSnowBurst(cx, surf.Top - 6, count,
-                baseVx: Math.Clamp(dx * (isShovel ? 4.6 : 3.5), -240, 240),
-                baseVy: Math.Clamp(dy * 1.5 - (isShovel ? 85 : 55), -190, -24));
+                baseVx: Math.Clamp(vx * (isShovel ? 0.15 : 0.115), -240, 240),
+                baseVy: Math.Clamp(vy * 0.05 - (isShovel ? 85 : 55), -190, -24));
 
             // In Mitten mode, gentle sweeps along deep window snow roll a real physical snowball!
-            if (!isShovel && speed < 26.0 && surf.Width >= 180)
+            if (!isShovel && speedPerSec < 780.0 && surf.Width >= 180)
             {
                 surf.RolledSnowScore += carvedTotal;
                 if (surf.RolledSnowScore >= 44.0)
@@ -1465,7 +1586,7 @@ public sealed class WinterSnowEngine
                     {
                         Id = _nextSnowballId++,
                         Radius = 8.2 + _rng.NextDouble() * 3.0,
-                        Vx = Math.Clamp(dx * 3.0, -55, 55)
+                        Vx = Math.Clamp(vx * 0.1, -55, 55)
                     };
                     AnchorSnowballToSurface(rolled, surf, spawnX);
                     AddSnowballCapped(rolled);
@@ -1524,6 +1645,9 @@ public sealed class WinterSnowEngine
                     TaskbarSurface.Heights[b] = 1.8f;
                 }
             }
+
+            if (scraped > 0.01f)
+                TaskbarSurface.MarkDirty();
 
             if (scraped > 1.5f)
             {

@@ -95,6 +95,12 @@ internal sealed class PnpBluetoothProvider : IDeviceProvider
                 ? $"bt:{info.BluetoothAddress.Value:x12}"
                 : $"pnp:{containerId:N}";
 
+            bool isXboxPnp = info.VendorId == Parsers.XboxBatteryParser.MicrosoftVendorId ||
+                             Parsers.XboxBatteryParser.IsXboxName(info.BestName);
+            int pnpConfidence = !info.BatteryPercent.HasValue
+                ? 0
+                : (isXboxPnp && info.BatteryPercent.Value >= 98 ? 60 : (isXboxPnp ? 90 : 95));
+
             readings.Add(new DeviceReading
             {
                 ProviderName = "Windows PnP",
@@ -111,7 +117,7 @@ internal sealed class PnpBluetoothProvider : IDeviceProvider
                     : ConnectionType.UsbDongle,
                 BatteryPercent = info.BatteryPercent,
                 BatteryStatus = info.BatteryPercent.HasValue ? BatteryStatus.Discharging : BatteryStatus.Unknown,
-                BatteryConfidence = info.BatteryPercent.HasValue ? 95 : 0,
+                BatteryConfidence = pnpConfidence,
                 IsConnected = info.IsConnected
             });
         }
@@ -179,6 +185,15 @@ internal sealed class PnpBluetoothProvider : IDeviceProvider
                         ? $"btcontainer:{containerId.Value:N}"
                         : $"winrt:{dev.Id}";
 
+                // On Windows 10/11 Bluetooth Xbox controllers, DEVPKEY_Device_BatteryLevel often freezes at 100%
+                // from initial handshake. Lower confidence on Xbox 100% (60) so live BLE GATT Uncached (100),
+                // Xbox HID 0x04 (94), WGI non-100 (88), or XInput Medium/Low/Empty (78) cleanly override it.
+                bool isXboxBt = pnp?.VendorId == Parsers.XboxBatteryParser.MicrosoftVendorId ||
+                                Parsers.XboxBatteryParser.IsXboxName(dev.Name);
+                int btConfidence = !battery.HasValue
+                    ? 0
+                    : (isXboxBt && battery.Value >= 98 ? 60 : (isXboxBt ? 90 : 95));
+
                 readings.Add(new DeviceReading
                 {
                     ProviderName = battery.HasValue ? "Windows PnP Battery" : "Windows Bluetooth",
@@ -193,7 +208,7 @@ internal sealed class PnpBluetoothProvider : IDeviceProvider
                     ConnectionType = connectionType,
                     BatteryPercent = battery,
                     BatteryStatus = battery.HasValue ? BatteryStatus.Discharging : BatteryStatus.Unknown,
-                    BatteryConfidence = battery.HasValue ? 95 : 0,
+                    BatteryConfidence = btConfidence,
                     IsConnected = isConnected
                 });
             }

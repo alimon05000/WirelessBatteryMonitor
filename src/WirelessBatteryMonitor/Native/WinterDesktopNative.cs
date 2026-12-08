@@ -163,6 +163,10 @@ internal static class WinterDesktopNative
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, [MarshalAs(UnmanagedType.Bool)] bool bErase);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint pcrKey, out byte pbAlpha, out uint pdwFlags);
+
     public static void ApplyOpaqueLayeredAttributes(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return;
@@ -440,6 +444,18 @@ internal static class WinterDesktopNative
             if ((ex & WS_EX_TOOLWINDOW) != 0)
                 return true;
 
+            // Skip click-through transparent overlays & non-activating helper backdrops (Discord/NVIDIA/Wallpaper overlays)
+            if ((ex & WS_EX_NOACTIVATE) != 0)
+                return true;
+            if ((ex & (WS_EX_LAYERED | WS_EX_TRANSPARENT)) == (WS_EX_LAYERED | WS_EX_TRANSPARENT))
+                return true;
+            if ((ex & WS_EX_LAYERED) != 0 &&
+                GetLayeredWindowAttributes(hwnd, out uint _, out byte alpha, out uint lwaFlags) &&
+                (lwaFlags & LWA_ALPHA) != 0 && alpha < 25)
+            {
+                return true;
+            }
+
             // Skip UWP suspended/cloaked windows (Windows 10/11 hidden virtual desktop or background Store apps)
             if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
                 return true;
@@ -449,7 +465,10 @@ internal static class WinterDesktopNative
             string cls = sb.ToString();
             if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd"
                 or "Windows.UI.Core.CoreWindow" or "ApplicationFrameInputSinkWindow"
-                or "EdgeUiInputTopWndClass" or "DV2ControlHost")
+                or "EdgeUiInputTopWndClass" or "EdgeUiInputWndClass" or "DV2ControlHost"
+                or "Shell_InputSwitchTopLevelWindow" or "XamlExplorerHostIslandWindow"
+                or "DummyDWMListenerWindow" or "ForegroundStaging" or "MultitaskingViewFrame"
+                or "TaskListThumbnailWnd")
             {
                 return true;
             }
@@ -467,18 +486,15 @@ internal static class WinterDesktopNative
             double w = right - left;
             double h = bottom - top;
 
-            if (w < 140 || h < 80)
+            if (w < 120 || h < 60)
                 return true;
 
-            // Skip fully off-screen or fullscreen windows (maximized windows near top=0 leave no room for top snow)
+            // Skip fully off-screen windows (keep maximized windows so falling snow stays strictly behind them!)
             if (right <= 0 || left >= screenWidthDip || bottom <= 0 || top >= screenHeightDip)
                 return true;
 
-            if (w >= screenWidthDip - 8 && h >= screenHeightDip - 8)
-                return true;
-
             result.Add(new DesktopWindowRect(hwnd.ToInt64(), left, top, right, bottom));
-            return result.Count < 14;
+            return result.Count < 24;
         }, IntPtr.Zero);
 
         return result;
