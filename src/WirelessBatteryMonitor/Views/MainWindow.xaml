@@ -181,11 +181,37 @@
                             </Grid>
                         </RadioButton>
 
-                        <!-- 6. Settings -->
+                        <!-- 6. Windows 11 Customization Studio (LiquidGlass2 / WindowGlass / macOS Dock) -->
+                        <RadioButton GroupName="MainNav"
+                                     Style="{StaticResource SidebarNavButtonStyle}"
+                                     IsChecked="{Binding IsCustomizationView, Mode=TwoWay}"
+                                     ToolTip="Кастомизация Windows 11: LiquidGlass 2, WindowGlass, анимация дока и Проводник (Ctrl+6)">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE790;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentBrush}"/>
+                                <TextBlock Grid.Column="1" Text="Кастомизация" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" CornerRadius="7" Padding="6,1"
+                                        Background="{DynamicResource AccentSoftBrush}"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding WindowsCustomization.HasActiveModsBadge, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <TextBlock Text="{Binding WindowsCustomization.ActiveModsBadgeText}"
+                                               FontSize="9.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               Typography.NumeralAlignment="Tabular"/>
+                                </Border>
+                            </Grid>
+                        </RadioButton>
+
+                        <!-- 7. Settings -->
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsSettingsView, Mode=TwoWay}"
-                                     ToolTip="Параметры запуска, панели задач, горячих клавиш и уведомлений (Ctrl+6)">
+                                     ToolTip="Параметры запуска, панели задач, горячих клавиш и уведомлений (Ctrl+7)">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -233,12 +259,12 @@
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center">
                                 <Run Text="Версия "/><Run Text="{Binding CurrentAppVersion, Mode=OneWay}"/>
                             </TextBlock>
-                            <TextBlock Text="Ctrl+1–6"
+                            <TextBlock Text="Ctrl+1–7"
                                        FontSize="10.5"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
-                                       ToolTip="Быстрый переход по разделам: Ctrl+1..Ctrl+6"/>
+                                       ToolTip="Быстрый переход по разделам: Ctrl+1..Ctrl+7"/>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -762,6 +788,11 @@
             <views:DeviceControlView Grid.Row="2"
                                      DataContext="{Binding DeviceControl}"
                                      Visibility="{Binding DataContext.IsControlView, ElementName=RootGrid, Converter={StaticResource BoolToVis}}"/>
+
+            <!-- ==================== 6. WINDOWS 11 CUSTOMIZATION STUDIO ==================== -->
+            <views:WindowsCustomizationView Grid.Row="2"
+                                            DataContext="{Binding WindowsCustomization}"
+                                            Visibility="{Binding DataContext.IsCustomizationView, ElementName=RootGrid, Converter={StaticResource BoolToVis}}"/>
 
             <!-- ==================== 5. DEDICATED WINTER DESKTOP STUDIO ==================== -->
             <ScrollViewer Grid.Row="2"

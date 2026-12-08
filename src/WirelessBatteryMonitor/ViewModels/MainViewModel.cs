@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isAudioView;
     private bool _isNotesView;
     private bool _isWinterView;
+    private bool _isCustomizationView;
     private string _settingsCategory = "All";
     private bool _isFlyoutAudioTab;
     private bool _isMainWindowVisible;
@@ -156,6 +157,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public DeviceControlViewModel? DeviceControl { get; set; }
     public AudioCenterViewModel? AudioCenter { get; set; }
     public NotesManagerViewModel? NotesManager { get; set; }
+    public WindowsCustomizationViewModel? WindowsCustomization { get; set; }
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand ShowDevicesViewCommand { get; }
@@ -163,6 +165,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ShowNotesViewCommand { get; }
     public RelayCommand ShowControlViewCommand { get; }
     public RelayCommand ShowWinterViewCommand { get; }
+    public RelayCommand ShowCustomizationViewCommand { get; }
     public RelayCommand ShowSettingsViewCommand { get; }
     public RelayCommand ToggleQuickThemeCommand { get; }
     public RelayCommand ToggleWinterQuickCommand { get; }
@@ -193,7 +196,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public bool IsDevicesView
     {
-        get => !_isSettingsView && !_isControlView && !_isAudioView && !_isNotesView && !_isWinterView;
+        get => !_isSettingsView && !_isControlView && !_isAudioView && !_isNotesView && !_isWinterView && !_isCustomizationView;
         set
         {
             if (value)
@@ -203,6 +206,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _isAudioView = false;
                 _isNotesView = false;
                 _isWinterView = false;
+                _isCustomizationView = false;
                 RaiseNavigationChanged();
             }
         }
@@ -221,6 +225,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isControlView = false;
                     _isNotesView = false;
                     _isWinterView = false;
+                    _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
             }
@@ -240,6 +245,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isControlView = false;
                     _isAudioView = false;
                     _isWinterView = false;
+                    _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
             }
@@ -259,6 +265,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isAudioView = false;
                     _isNotesView = false;
                     _isWinterView = false;
+                    _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
             }
@@ -278,6 +285,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isControlView = false;
                     _isAudioView = false;
                     _isNotesView = false;
+                    _isCustomizationView = false;
+                }
+                RaiseNavigationChanged();
+            }
+        }
+    }
+
+    public bool IsCustomizationView
+    {
+        get => _isCustomizationView;
+        set
+        {
+            if (SetProperty(ref _isCustomizationView, value))
+            {
+                if (value)
+                {
+                    _isSettingsView = false;
+                    _isControlView = false;
+                    _isAudioView = false;
+                    _isNotesView = false;
+                    _isWinterView = false;
+                    WindowsCustomization?.RefreshStatusAsync();
                 }
                 RaiseNavigationChanged();
             }
@@ -297,6 +326,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isAudioView = false;
                     _isNotesView = false;
                     _isWinterView = false;
+                    _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
             }
@@ -306,8 +336,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string CurrentSectionBreadcrumb =>
         _isAudioView ? "Аудиоцентр" :
         _isNotesView ? "Заметки и QR-код" :
-        _isControlView ? "Управление устройствами" :
+        _isControlView ? "Управление и профили" :
         _isWinterView ? "Зима на рабочем столе" :
+        _isCustomizationView ? "Кастомизация Windows 11" :
         _isSettingsView ? "Настройки" :
         "Устройства";
 
@@ -318,6 +349,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsNotesView));
         OnPropertyChanged(nameof(IsControlView));
         OnPropertyChanged(nameof(IsWinterView));
+        OnPropertyChanged(nameof(IsCustomizationView));
         OnPropertyChanged(nameof(IsSettingsView));
         OnPropertyChanged(nameof(CurrentSectionBreadcrumb));
         UpdateAudioFastMeterState();
@@ -538,9 +570,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Снег строго за открытыми окнами ❄️: падающие снежинки больше не летают поверх браузера, игр и программ — они всегда идут на заднем плане, но по-прежнему красиво ложатся сугробами на верхние края окон и на панель задач.\n" +
-        "• Плавные 60+ FPS и оптимизация: рендер снега переведён на VSync (CompositionTarget.Rendering) с кэшированием геометрии сугробов и GPU-спрайтами — падение снежинок стало в 2 раза плавнее при меньшей нагрузке, а сам снег теперь включён по умолчанию (можно выключить в любой момент).\n" +
-        "• Исправлен заряд геймпадов Xbox 🎮: устранён баг с «вечными 100%» до полного разряда — добавлен точный декодер HID-отчёта 0x04, перекрёстная сверка Windows.Gaming.Input с XInput 1.4 и живой опрос BLE GATT 0x2A19 без закэшированных 100%.";
+        "• Новый раздел «Кастомизация Windows 11» (Ctrl+6) 🎨: 1-клик установка и настройка всех 5 стилей Liquid Glass / WindowGlass на базе официального движка Windhawk — Панель задач (LiquidGlass 2), Меню «Пуск» (LiquidGlass 2), Центр уведомлений (WindowGlass с выбором стекла Glass/Translucent/Frosted/Acrylic), Анимация дока как в macOS (Taskbar Dock Animation) и Проводник (LiquidGlass + Blur).\n" +
+        "• Удобный мастер в 1 клик: кнопка «Применить набор Liquid Glass (все 5)» автоматически скачивает официальные x64-модули, применяет все 5 стилей за одно подтверждение и позволяет безопасно вернуть стандартный вид Windows в 1 клик.\n" +
+        "• Сохранены все улучшения v1.8.1: плавный снег 60+ FPS строго за открытыми окнами, точный заряд геймпадов Xbox и современный интерфейс Windows 11.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -552,7 +584,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Снег теперь идёт строго за окнами в плавных 60+ FPS (и включён по умолчанию), плюс исправлен баг с застывшим зарядом 100% на геймпадах Xbox!");
+                "Новый раздел «Кастомизация Windows 11»: LiquidGlass 2 для Панели задач и Пуска, WindowGlass для Центра уведомлений, macOS Dock Animation и LiquidGlass для Проводника в 1 клик!");
         }
     }
 
@@ -1192,6 +1224,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ShowNotesViewCommand = new RelayCommand(() => IsNotesView = true);
         ShowControlViewCommand = new RelayCommand(() => IsControlView = true);
         ShowWinterViewCommand = new RelayCommand(() => IsWinterView = true);
+        ShowCustomizationViewCommand = new RelayCommand(() => IsCustomizationView = true);
         ShowSettingsViewCommand = new RelayCommand(() => IsSettingsView = true);
         ToggleQuickThemeCommand = new RelayCommand(() =>
         {

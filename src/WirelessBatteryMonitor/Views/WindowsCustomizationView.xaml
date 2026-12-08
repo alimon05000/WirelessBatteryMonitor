@@ -1,0 +1,660 @@
+<UserControl x:Class="WirelessBatteryMonitor.Views.WindowsCustomizationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{StaticResource PrimaryFont}">
+
+    <UserControl.Resources>
+        <!-- Reusable status pill badge that turns emerald green when a module is active -->
+        <Style x:Key="ModStatusBadgeBorderStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="Margin" Value="9,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="Активен">
+                    <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}"/>
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource BatteryGreenBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Padding="24,18,14,28">
+        <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
+
+            <!-- ==================== HERO HEADER & WINDHAWK ENGINE STATUS ==================== -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}"
+                    Padding="20,18"
+                    Margin="0,0,0,14"
+                    BorderBrush="{DynamicResource CardHoverBorderBrush}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="48" Height="48" CornerRadius="14"
+                                Background="{DynamicResource AccentSoftBrush}"
+                                Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE790;" FontFamily="{StaticResource FluentIconFont}" FontSize="22"
+                                       Foreground="{DynamicResource AccentBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Кастомизация Windows 11"
+                                           FontFamily="{StaticResource DisplayFont}"
+                                           FontSize="20" FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                                <Border CornerRadius="8" Padding="9,3" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsWindhawkRunning}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6.5" Height="6.5" VerticalAlignment="Center" Margin="0,0,6,0">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{DynamicResource BatteryYellowBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsWindhawkRunning}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource BatteryGreenBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding WindhawkBadgeText}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding WindhawkPathSummary}"
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="2"
+                                Style="{StaticResource IconButtonStyle}"
+                                Content="&#xE72C;"
+                                ToolTip="Обновить статус модулей Windhawk"
+                                VerticalAlignment="Center"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Command="{Binding RefreshStatusCommand}"/>
+                    </Grid>
+
+                    <!-- Action Row: 1-Click Liquid Glass Pack / Apply All / Reset / Helpers -->
+                    <WrapPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Style="{StaticResource AccentButtonStyle}"
+                                Padding="15,8" Margin="0,0,8,6"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Установить и включить все 5 модулей: LiquidGlass 2 (Панель задач и Пуск), WindowGlass (Уведомления), macOS Dock Animation и LiquidGlass + Blur (Проводник)"
+                                Command="{Binding ApplyLiquidGlassPackCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE734;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="Применить набор Liquid Glass (все 5)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource FluentButtonStyle}"
+                                Padding="13,8" Margin="0,0,8,6"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Применить текущие переключатели и выбранные темы со всех 5 карточек одним нажатием"
+                                Command="{Binding ApplyAllChangesCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Применить выбранное" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Content="Отключить все 5"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="12,8" Margin="0,0,8,6"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Безопасно выключить все 5 стилей и вернуть стандартный вид Windows 11"
+                                Command="{Binding DisableAllModsCommand}"/>
+
+                        <Button Style="{StaticResource AccentButtonStyle}"
+                                Padding="16,8" Margin="0,0,8,6"
+                                Visibility="{Binding IsWindhawkMissing, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Command="{Binding InstallWindhawkCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE896;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="Установить Windhawk (официальный)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource FluentButtonStyle}"
+                                Padding="11,8" Margin="0,0,8,6"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Перезапустить explorer.exe, чтобы Проводник и панель задач сразу перерисовали все стили"
+                                Command="{Binding RestartExplorerCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE777;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Перезапустить Проводник" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Content="Открыть Windhawk"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="11,8" Margin="0,0,0,6"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding OpenWindhawkCommand}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Optional Dark Mode Tip Banner (LiquidGlass2 is tailored for Dark Mode!) -->
+            <Border CornerRadius="11" Padding="14,10" Margin="0,0,0,12"
+                    Background="{DynamicResource WarningSoftBrush}"
+                    BorderBrush="#45F59E0B" BorderThickness="1"
+                    Visibility="{Binding ShowLightModeWarning, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE708;" FontFamily="{StaticResource FluentIconFont}" FontSize="15"
+                               Foreground="{DynamicResource BatteryYellowBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="Рекомендуется тёмная тема Windows 11" FontSize="13" FontWeight="SemiBold"/>
+                        <TextBlock Text="Темы LiquidGlass 2 для панели задач и «Пуска» созданы для тёмного режима Windows — в светлом режиме стекло может выглядеть бледнее."
+                                   FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="Включить тёмную тему"
+                            Style="{StaticResource FluentButtonStyle}"
+                            Padding="11,6" FontSize="12" VerticalAlignment="Center"
+                            Command="{Binding EnableWindowsDarkModeCommand}"/>
+                </Grid>
+            </Border>
+
+            <!-- Live Progress & Status Feedback Banner -->
+            <Border CornerRadius="10" Padding="14,10" Margin="0,0,0,14"
+                    Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVis}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
+                        <Setter Property="BorderThickness" Value="1"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+                                <Setter Property="BorderBrush" Value="#55EF4444"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE946;" FontFamily="{StaticResource FluentIconFont}" FontSize="14"
+                                   Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,8,0,0"
+                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BatteryTrackBrush}" BorderThickness="0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 1. WINDOWS 11 TASKBAR STYLER ==================== -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,14" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE75B;" FontFamily="{StaticResource FluentIconFont}" FontSize="17"
+                                       Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="1. Панель задач — Windows 11 Taskbar Styler" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding TaskbarStatusBadge}">
+                                    <TextBlock Text="{Binding TaskbarStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Стеклянный macOS-стиль LiquidGlass 2, прозрачные всплывающие окна и аккуратные островки панели задач."
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="2" Content="Гайд"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                ToolTip="Открыть официальную страницу LiquidGlass 2 на GitHub"
+                                Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding TaskbarGuideUrl}"/>
+
+                        <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  IsChecked="{Binding TaskbarEnabled, Mode=TwoWay}"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,12"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Тема оформления панели задач" FontSize="13" FontWeight="Medium"/>
+                            <TextBlock Text="{Binding SelectedTaskbarTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  ItemsSource="{Binding TaskbarThemes}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedItem="{Binding SelectedTaskbarTheme, Mode=TwoWay}"/>
+                        <Button Grid.Column="2" Content="Применить"
+                                Style="{StaticResource FluentButtonStyle}" Padding="12,6"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding ApplyTaskbarCommand}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 2. WINDOWS 11 START MENU STYLER ==================== -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,14" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE71D;" FontFamily="{StaticResource FluentIconFont}" FontSize="17"
+                                       Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="2. Меню «Пуск» — Windows 11 Start Menu Styler" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding StartMenuStatusBadge}">
+                                    <TextBlock Text="{Binding StartMenuStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Стекло LiquidGlass 2 с плавным размытием для обновлённого меню «Пуск» и Поиска Windows 11 (24H2 / 25H2)."
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="2" Content="Гайд"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                ToolTip="Открыть официальную страницу LiquidGlass 2 для Пуска на GitHub"
+                                Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding StartMenuGuideUrl}"/>
+
+                        <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  IsChecked="{Binding StartMenuEnabled, Mode=TwoWay}"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,12"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Тема меню «Пуск»" FontSize="13" FontWeight="Medium"/>
+                            <TextBlock Text="{Binding SelectedStartMenuTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  ItemsSource="{Binding StartMenuThemes}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedItem="{Binding SelectedStartMenuTheme, Mode=TwoWay}"/>
+                        <Button Grid.Column="2" Content="Применить"
+                                Style="{StaticResource FluentButtonStyle}" Padding="12,6"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding ApplyStartMenuCommand}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 3. WINDOWS 11 NOTIFICATION CENTER STYLER ==================== -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,14" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE91C;" FontFamily="{StaticResource FluentIconFont}" FontSize="17"
+                                       Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="3. Центр уведомлений — Notification Center Styler" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding NotificationStatusBadge}">
+                                    <TextBlock Text="{Binding NotificationStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Стиль WindowGlass для центра уведомлений, календаря и панели быстрых настроек (Wi-Fi, звук, яркость)."
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="2" Content="Гайд"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                ToolTip="Открыть официальную страницу WindowGlass на GitHub"
+                                Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding NotificationGuideUrl}"/>
+
+                        <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  IsChecked="{Binding NotificationEnabled, Mode=TwoWay}"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,12"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Тема центра уведомлений" FontSize="13" FontWeight="Medium"/>
+                            <TextBlock Text="{Binding SelectedNotificationTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  ItemsSource="{Binding NotificationThemes}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedItem="{Binding SelectedNotificationTheme, Mode=TwoWay}"/>
+                        <Button Grid.Column="2" Content="Применить"
+                                Style="{StaticResource FluentButtonStyle}" Padding="12,6"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding ApplyNotificationCommand}"/>
+                    </Grid>
+
+                    <!-- WindowGlass 4 official backdrop variants from README -->
+                    <Grid Margin="0,10,0,0" Visibility="{Binding IsNotificationWindowGlassSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Вариант стекла WindowGlass (Style constant)" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="Переключает фон между Glass, Translucent, Frosted и Acrylic без ручного редактирования кода" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  ItemsSource="{Binding NotificationBackdrops}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedItem="{Binding SelectedNotificationBackdrop, Mode=TwoWay}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 4. TASKBAR DOCK ANIMATION ==================== -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,14" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE945;" FontFamily="{StaticResource FluentIconFont}" FontSize="17"
+                                       Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="4. Анимация дока — Taskbar Dock Animation" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding DockStatusBadge}">
+                                    <TextBlock Text="{Binding DockStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Плавное увеличение и мягкое раздвижение иконок на панели задач при наведении мыши, как в macOS Dock."
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="2" Content="О моде"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                ToolTip="Открыть страницу Taskbar Dock Animation"
+                                Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding DockGuideUrl}"/>
+
+                        <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  IsChecked="{Binding DockEnabled, Mode=TwoWay}"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,12"/>
+
+                    <!-- Curve & System Button Exclusion -->
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Кривая анимации" FontSize="12.5" FontWeight="Medium" Margin="0,0,0,5"/>
+                            <ComboBox Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch"
+                                      IsEnabled="{Binding IsNotBusy}"
+                                      ItemsSource="{Binding DockCurves}"
+                                      DisplayMemberPath="DisplayName"
+                                      SelectedItem="{Binding SelectedDockCurve, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Какие кнопки анимировать" FontSize="12.5" FontWeight="Medium" Margin="0,0,0,5"/>
+                            <ComboBox Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch"
+                                      IsEnabled="{Binding IsNotBusy}"
+                                      ItemsSource="{Binding DockExcludeModes}"
+                                      DisplayMemberPath="DisplayName"
+                                      SelectedItem="{Binding SelectedDockExcludeMode, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Interactive Sliders: Scale, Radius, Spacing, Smoothness -->
+                    <Grid Margin="0,2,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="18"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- MaxScale -->
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="Максимальный масштаб" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding DockMaxScaleText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                           Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Slider Minimum="110" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    IsEnabled="{Binding IsNotBusy}" Value="{Binding DockMaxScale, Mode=TwoWay}"/>
+                        </StackPanel>
+
+                        <!-- EffectRadius -->
+                        <StackPanel Grid.Row="0" Grid.Column="2">
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="Радиус действия волны" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding DockEffectRadiusText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                           Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Slider Minimum="60" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    IsEnabled="{Binding IsNotBusy}" Value="{Binding DockEffectRadius, Mode=TwoWay}"/>
+                        </StackPanel>
+
+                        <!-- SpacingFactor -->
+                        <StackPanel Grid.Row="2" Grid.Column="0">
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="Раздвижение соседних иконок" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding DockSpacingFactorText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                           Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    IsEnabled="{Binding IsNotBusy}" Value="{Binding DockSpacingFactor, Mode=TwoWay}"/>
+                        </StackPanel>
+
+                        <!-- LerpSpeed -->
+                        <StackPanel Grid.Row="2" Grid.Column="2">
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="Плавность (скорость Lerp)" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding DockLerpSpeedText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                           Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    IsEnabled="{Binding IsNotBusy}" Value="{Binding DockLerpSpeed, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Отключить эффект «дыхания» (Bounce)" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="Убирает лёгкое покачивание иконки, когда курсор замер на ней" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                        <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" Margin="0,0,12,0"
+                                  IsEnabled="{Binding IsNotBusy}" IsChecked="{Binding DockDisableBounce, Mode=TwoWay}"/>
+                        <Button Grid.Column="2" Content="Применить"
+                                Style="{StaticResource FluentButtonStyle}" Padding="12,6"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding ApplyDockAnimationCommand}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 5. WINDOWS 11 FILE EXPLORER STYLER ==================== -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,14" Margin="0,0,0,8">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xEC50;" FontFamily="{StaticResource FluentIconFont}" FontSize="17"
+                                       Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="5. Проводник — Windows 11 File Explorer Styler" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding FileExplorerStatusBadge}">
+                                    <TextBlock Text="{Binding FileExplorerStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Стеклянный Проводник LiquidGlass с прозрачными вкладками, адресной строкой и фоновым размытием."
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="2" Content="Гайд"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                ToolTip="Открыть официальную страницу LiquidGlass для Проводника на GitHub"
+                                Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding FileExplorerGuideUrl}"/>
+
+                        <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  IsChecked="{Binding FileExplorerEnabled, Mode=TwoWay}"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,12"/>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Тема оформления Проводника" FontSize="13" FontWeight="Medium"/>
+                            <TextBlock Text="{Binding SelectedFileExplorerTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  ItemsSource="{Binding FileExplorerThemes}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedItem="{Binding SelectedFileExplorerTheme, Mode=TwoWay}"/>
+                        <Button Grid.Column="2" Content="Применить"
+                                Style="{StaticResource FluentButtonStyle}" Padding="12,6"
+                                IsEnabled="{Binding IsNotBusy}"
+                                Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding ApplyFileExplorerCommand}"/>
+                    </Grid>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="Эффект прозрачности фона (Translucent background effect)" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="Для LiquidGlass рекомендуется «Blur — AccentBlurBehind» (из официального гайда)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250"
+                                  IsEnabled="{Binding IsNotBusy}"
+                                  ItemsSource="{Binding FileExplorerBackdrops}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedItem="{Binding SelectedFileExplorerBackdrop, Mode=TwoWay}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Subtle Footer Note -->
+            <TextBlock Text="Совет: при включении новых модулей Windhawk автоматически загружает их официальные предкомпилированные x64-библиотеки (mods.windhawk.net). Стили для открытых окон Проводника применяются сразу к новым окнам или после кнопки «Перезапустить Проводник»."
+                       FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="6,4,6,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using WirelessBatteryMonitor.Services;
 using WirelessBatteryMonitor.Services.Audio;
+using WirelessBatteryMonitor.Services.Customization;
 using WirelessBatteryMonitor.Services.DeviceControl;
 using WirelessBatteryMonitor.Services.Tools;
 using WirelessBatteryMonitor.Services.Winter;
@@ -34,12 +35,14 @@ public partial class App : System.Windows.Application
     private RightClickQrService? _rightClickQrService;
     private FloatingNotesManager? _floatingNotesManager;
     private WinterDesktopService? _winterDesktopService;
+    private WindhawkCustomizationService? _windhawkCustomizationService;
     private UpdateService? _updateService;
     private NotificationService? _notificationService;
     private TrayIconService? _trayIconService;
     private DeviceControlViewModel? _deviceControlViewModel;
     private AudioCenterViewModel? _audioCenterViewModel;
     private NotesManagerViewModel? _notesManagerViewModel;
+    private WindowsCustomizationViewModel? _windowsCustomizationViewModel;
     private MainViewModel? _mainViewModel;
     private MainWindow? _mainWindow;
     private TrayFlyoutWindow? _flyoutWindow;
@@ -58,6 +61,17 @@ public partial class App : System.Windows.Application
             await RunHeadlessDiagnosticsAsync();
             Shutdown(0);
             return;
+        }
+
+        // Elevated atomic worker mode (--apply-windhawk-plan "<plan.json>") for single-UAC Windows 11 styling apply
+        for (int i = 0; i < e.Args.Length - 1; i++)
+        {
+            if (e.Args[i].Equals("--apply-windhawk-plan", StringComparison.OrdinalIgnoreCase))
+            {
+                int exitCode = WindhawkCustomizationService.ExecutePlanFileElevated(e.Args[i + 1]);
+                Shutdown(exitCode);
+                return;
+            }
         }
 
         // Check for Explorer ".url" right-click ("--qr-file <path>") or direct "--qr <payload>"
@@ -129,6 +143,8 @@ public partial class App : System.Windows.Application
         _notesService = new NotesService();
         _floatingNotesManager = new FloatingNotesManager(_notesService, _notificationService, Dispatcher);
         _notesManagerViewModel = new NotesManagerViewModel(_notesService, _floatingNotesManager, Dispatcher);
+        _windhawkCustomizationService = new WindhawkCustomizationService();
+        _windowsCustomizationViewModel = new WindowsCustomizationViewModel(_windhawkCustomizationService, Dispatcher);
 
         _mainViewModel = new MainViewModel(
             _settingsService,
@@ -142,7 +158,8 @@ public partial class App : System.Windows.Application
         {
             DeviceControl = _deviceControlViewModel,
             AudioCenter = _audioCenterViewModel,
-            NotesManager = _notesManagerViewModel
+            NotesManager = _notesManagerViewModel,
+            WindowsCustomization = _windowsCustomizationViewModel
         };
 
         _mainViewModel.UpdateInstallLaunched += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
