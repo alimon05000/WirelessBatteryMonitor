@@ -46,7 +46,7 @@ public partial class MainWindow : Window
 
     private void OnMainWindowPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        // Intuitive Ctrl+1..Ctrl+7 navigation between sections (skip while typing or recording hotkey)
+        // Intuitive Ctrl+1..Ctrl+8 navigation between sections (skip while typing or recording hotkey)
         if (Keyboard.Modifiers != ModifierKeys.Control)
             return;
 
@@ -60,8 +60,9 @@ public partial class MainWindow : Window
             case Key.D3: _viewModel.IsNotesView = true; e.Handled = true; break;
             case Key.D4: _viewModel.IsControlView = true; e.Handled = true; break;
             case Key.D5: _viewModel.IsWinterView = true; e.Handled = true; break;
-            case Key.D6: _viewModel.IsCustomizationView = true; e.Handled = true; break;
-            case Key.D7: _viewModel.IsSettingsView = true; e.Handled = true; break;
+            case Key.D6: _viewModel.IsPcRgbView = true; e.Handled = true; break;
+            case Key.D7: _viewModel.IsCustomizationView = true; e.Handled = true; break;
+            case Key.D8: _viewModel.IsSettingsView = true; e.Handled = true; break;
         }
     }
 

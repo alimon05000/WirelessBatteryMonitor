@@ -5,6 +5,7 @@ using WirelessBatteryMonitor.Services;
 using WirelessBatteryMonitor.Services.Audio;
 using WirelessBatteryMonitor.Services.Customization;
 using WirelessBatteryMonitor.Services.DeviceControl;
+using WirelessBatteryMonitor.Services.PcRgb;
 using WirelessBatteryMonitor.Services.Tools;
 using WirelessBatteryMonitor.Services.Winter;
 using WirelessBatteryMonitor.ViewModels;
@@ -35,6 +36,7 @@ public partial class App : System.Windows.Application
     private RightClickQrService? _rightClickQrService;
     private FloatingNotesManager? _floatingNotesManager;
     private WinterDesktopService? _winterDesktopService;
+    private PcRgbStudioService? _pcRgbStudioService;
     private WindhawkCustomizationService? _windhawkCustomizationService;
     private UpdateService? _updateService;
     private NotificationService? _notificationService;
@@ -42,6 +44,7 @@ public partial class App : System.Windows.Application
     private DeviceControlViewModel? _deviceControlViewModel;
     private AudioCenterViewModel? _audioCenterViewModel;
     private NotesManagerViewModel? _notesManagerViewModel;
+    private PcRgbViewModel? _pcRgbViewModel;
     private WindowsCustomizationViewModel? _windowsCustomizationViewModel;
     private MainViewModel? _mainViewModel;
     private MainWindow? _mainWindow;
@@ -143,6 +146,8 @@ public partial class App : System.Windows.Application
         _notesService = new NotesService();
         _floatingNotesManager = new FloatingNotesManager(_notesService, _notificationService, Dispatcher);
         _notesManagerViewModel = new NotesManagerViewModel(_notesService, _floatingNotesManager, Dispatcher);
+        _pcRgbStudioService = new PcRgbStudioService(_settingsService);
+        _pcRgbViewModel = new PcRgbViewModel(_settingsService, _pcRgbStudioService, Dispatcher);
         _windhawkCustomizationService = new WindhawkCustomizationService();
         _windowsCustomizationViewModel = new WindowsCustomizationViewModel(_windhawkCustomizationService, Dispatcher);
 
@@ -159,8 +164,11 @@ public partial class App : System.Windows.Application
             DeviceControl = _deviceControlViewModel,
             AudioCenter = _audioCenterViewModel,
             NotesManager = _notesManagerViewModel,
+            PcRgb = _pcRgbViewModel,
             WindowsCustomization = _windowsCustomizationViewModel
         };
+
+        _pcRgbStudioService.Start();
 
         _mainViewModel.UpdateInstallLaunched += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
 
@@ -437,6 +445,8 @@ public partial class App : System.Windows.Application
         try { _qrPopupWindow?.Close(); } catch { }
         try { _floatingNotesManager?.Dispose(); } catch { }
         try { _winterDesktopService?.Dispose(); } catch { }
+        try { _pcRgbViewModel?.Dispose(); } catch { }
+        try { _pcRgbStudioService?.Dispose(); } catch { }
         try { _globalHotkeyService?.Dispose(); } catch { }
         try { _rightClickQrService?.Dispose(); } catch { }
         try { _notesManagerViewModel?.Dispose(); } catch { }

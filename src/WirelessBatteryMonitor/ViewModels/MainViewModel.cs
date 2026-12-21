@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isAudioView;
     private bool _isNotesView;
     private bool _isWinterView;
+    private bool _isPcRgbView;
     private bool _isCustomizationView;
     private string _settingsCategory = "All";
     private bool _isFlyoutAudioTab;
@@ -157,6 +158,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public DeviceControlViewModel? DeviceControl { get; set; }
     public AudioCenterViewModel? AudioCenter { get; set; }
     public NotesManagerViewModel? NotesManager { get; set; }
+    public PcRgbViewModel? PcRgb { get; set; }
     public WindowsCustomizationViewModel? WindowsCustomization { get; set; }
 
     public RelayCommand RefreshCommand { get; }
@@ -165,6 +167,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ShowNotesViewCommand { get; }
     public RelayCommand ShowControlViewCommand { get; }
     public RelayCommand ShowWinterViewCommand { get; }
+    public RelayCommand ShowPcRgbViewCommand { get; }
     public RelayCommand ShowCustomizationViewCommand { get; }
     public RelayCommand ShowSettingsViewCommand { get; }
     public RelayCommand ToggleQuickThemeCommand { get; }
@@ -196,7 +199,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public bool IsDevicesView
     {
-        get => !_isSettingsView && !_isControlView && !_isAudioView && !_isNotesView && !_isWinterView && !_isCustomizationView;
+        get => !_isSettingsView && !_isControlView && !_isAudioView && !_isNotesView && !_isWinterView && !_isPcRgbView && !_isCustomizationView;
         set
         {
             if (value)
@@ -206,6 +209,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _isAudioView = false;
                 _isNotesView = false;
                 _isWinterView = false;
+                _isPcRgbView = false;
                 _isCustomizationView = false;
                 RaiseNavigationChanged();
             }
@@ -225,6 +229,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isControlView = false;
                     _isNotesView = false;
                     _isWinterView = false;
+                    _isPcRgbView = false;
                     _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
@@ -245,6 +250,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isControlView = false;
                     _isAudioView = false;
                     _isWinterView = false;
+                    _isPcRgbView = false;
                     _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
@@ -265,6 +271,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isAudioView = false;
                     _isNotesView = false;
                     _isWinterView = false;
+                    _isPcRgbView = false;
                     _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
@@ -285,6 +292,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isControlView = false;
                     _isAudioView = false;
                     _isNotesView = false;
+                    _isPcRgbView = false;
+                    _isCustomizationView = false;
+                }
+                RaiseNavigationChanged();
+            }
+        }
+    }
+
+    public bool IsPcRgbView
+    {
+        get => _isPcRgbView;
+        set
+        {
+            if (SetProperty(ref _isPcRgbView, value))
+            {
+                if (value)
+                {
+                    _isSettingsView = false;
+                    _isControlView = false;
+                    _isAudioView = false;
+                    _isNotesView = false;
+                    _isWinterView = false;
                     _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
@@ -306,6 +335,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isAudioView = false;
                     _isNotesView = false;
                     _isWinterView = false;
+                    _isPcRgbView = false;
                     WindowsCustomization?.RefreshStatusAsync();
                 }
                 RaiseNavigationChanged();
@@ -326,6 +356,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _isAudioView = false;
                     _isNotesView = false;
                     _isWinterView = false;
+                    _isPcRgbView = false;
                     _isCustomizationView = false;
                 }
                 RaiseNavigationChanged();
@@ -338,6 +369,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _isNotesView ? "Заметки и QR-код" :
         _isControlView ? "Управление и профили" :
         _isWinterView ? "Зима на рабочем столе" :
+        _isPcRgbView ? "RGB Подсветка ПК" :
         _isCustomizationView ? "Кастомизация Windows 11" :
         _isSettingsView ? "Настройки" :
         "Устройства";
@@ -349,6 +381,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsNotesView));
         OnPropertyChanged(nameof(IsControlView));
         OnPropertyChanged(nameof(IsWinterView));
+        OnPropertyChanged(nameof(IsPcRgbView));
         OnPropertyChanged(nameof(IsCustomizationView));
         OnPropertyChanged(nameof(IsSettingsView));
         OnPropertyChanged(nameof(CurrentSectionBreadcrumb));
@@ -456,6 +489,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         bool needFast = (_isMainWindowVisible && _isAudioView) || (_isFlyoutVisible && _isFlyoutAudioTab);
         AudioCenter?.SetFastMeterMode(needFast);
         DeviceControl?.SetLivePollingActive(_isMainWindowVisible && _isControlView);
+        PcRgb?.SetTabActive(_isMainWindowVisible && _isPcRgbView);
     }
 
     public bool IsRefreshing
@@ -570,9 +604,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Новый раздел «Кастомизация Windows 11» (Ctrl+6) 🎨: 1-клик установка и настройка всех 5 стилей Liquid Glass / WindowGlass на базе официального движка Windhawk — Панель задач (LiquidGlass 2), Меню «Пуск» (LiquidGlass 2), Центр уведомлений (WindowGlass с выбором стекла Glass/Translucent/Frosted/Acrylic), Анимация дока как в macOS (Taskbar Dock Animation) и Проводник (LiquidGlass + Blur).\n" +
-        "• Удобный мастер в 1 клик: кнопка «Применить набор Liquid Glass (все 5)» автоматически скачивает официальные x64-модули, применяет все 5 стилей за одно подтверждение и позволяет безопасно вернуть стандартный вид Windows в 1 клик.\n" +
-        "• Сохранены все улучшения v1.8.1: плавный снег 60+ FPS строго за открытыми окнами, точный заряд геймпадов Xbox и современный интерфейс Windows 11.";
+        "• Новая полноценная вкладка «RGB Подсветка ПК» (Ctrl+6) 🌈: единое управление подсветкой материнской платы, кулеров ARGB, СЖО, оперативной памяти, видеокарты и LED-лент на абсолютно любом ПК!\n" +
+        "• Универсальная поддержка: встроенный нативный клиент OpenRGB SDK (1000+ плат ASUS Aura / MSI Mystic Light / Gigabyte RGB Fusion / ASRock Polychrome, кулеры Corsair / NZXT / Lian Li / Cooler Master / DeepCool, ОЗУ и GPU) с установкой в 1 клик + Windows 11 Dynamic Lighting (LampArray) + прямой USB ARGB.\n" +
+        "• 12 живых эффектов (Статический, Дыхание, Радужная волна, Спектр, Градиент, Комета, Искры, Цветомузыка, Температура ПК, Амбилайт экрана, Северное сияние и Ночной режим), 8 готовых и свои пресеты, настройка числа светодиодов ARGB-кулеров, аппаратные режимы с сохранением в память и предпросмотр в реальном времени!";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -584,7 +618,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Новый раздел «Кастомизация Windows 11»: LiquidGlass 2 для Панели задач и Пуска, WindowGlass для Центра уведомлений, macOS Dock Animation и LiquidGlass для Проводника в 1 клик!");
+                "Новая вкладка «RGB Подсветка ПК»: полное управление подсветкой кулеров, платы, ОЗУ, видеокарты и LED-лент для любых ПК с 12 эффектами, цветомузыкой и амбилайтом!");
         }
     }
 
@@ -1224,6 +1258,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ShowNotesViewCommand = new RelayCommand(() => IsNotesView = true);
         ShowControlViewCommand = new RelayCommand(() => IsControlView = true);
         ShowWinterViewCommand = new RelayCommand(() => IsWinterView = true);
+        ShowPcRgbViewCommand = new RelayCommand(() => IsPcRgbView = true);
         ShowCustomizationViewCommand = new RelayCommand(() => IsCustomizationView = true);
         ShowSettingsViewCommand = new RelayCommand(() => IsSettingsView = true);
         ToggleQuickThemeCommand = new RelayCommand(() =>

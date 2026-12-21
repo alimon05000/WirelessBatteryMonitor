@@ -181,11 +181,37 @@
                             </Grid>
                         </RadioButton>
 
-                        <!-- 6. Windows 11 Customization Studio (LiquidGlass2 / WindowGlass / macOS Dock) -->
+                        <!-- 6. Dedicated PC RGB Lighting Studio (Motherboard, ARGB Fans, RAM, GPU, Dynamic Lighting) -->
+                        <RadioButton GroupName="MainNav"
+                                     Style="{StaticResource SidebarNavButtonStyle}"
+                                     IsChecked="{Binding IsPcRgbView, Mode=TwoWay}"
+                                     ToolTip="Полное управление RGB-подсветкой ПК: материнская плата, кулеры ARGB, СЖО, ОЗУ, видеокарта и ленты (Ctrl+6)">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"
+                                           Foreground="#FF38BDF8"/>
+                                <TextBlock Grid.Column="1" Text="RGB Подсветка" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" CornerRadius="7" Padding="6,1"
+                                        Background="{DynamicResource AccentSoftBrush}"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding PcRgb.HasSidebarBadge, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <TextBlock Text="{Binding PcRgb.SidebarBadgeText}"
+                                               FontSize="9.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               Typography.NumeralAlignment="Tabular"/>
+                                </Border>
+                            </Grid>
+                        </RadioButton>
+
+                        <!-- 7. Windows 11 Customization Studio (LiquidGlass2 / WindowGlass / macOS Dock) -->
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsCustomizationView, Mode=TwoWay}"
-                                     ToolTip="Кастомизация Windows 11: LiquidGlass 2, WindowGlass, анимация дока и Проводник (Ctrl+6)">
+                                     ToolTip="Кастомизация Windows 11: LiquidGlass 2, WindowGlass, анимация дока и Проводник (Ctrl+7)">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -207,11 +233,11 @@
                             </Grid>
                         </RadioButton>
 
-                        <!-- 7. Settings -->
+                        <!-- 8. Settings -->
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsSettingsView, Mode=TwoWay}"
-                                     ToolTip="Параметры запуска, панели задач, горячих клавиш и уведомлений (Ctrl+7)">
+                                     ToolTip="Параметры запуска, панели задач, горячих клавиш и уведомлений (Ctrl+8)">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -259,12 +285,12 @@
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center">
                                 <Run Text="Версия "/><Run Text="{Binding CurrentAppVersion, Mode=OneWay}"/>
                             </TextBlock>
-                            <TextBlock Text="Ctrl+1–7"
+                            <TextBlock Text="Ctrl+1–8"
                                        FontSize="10.5"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
-                                       ToolTip="Быстрый переход по разделам: Ctrl+1..Ctrl+7"/>
+                                       ToolTip="Быстрый переход по разделам: Ctrl+1..Ctrl+8"/>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -789,7 +815,12 @@
                                      DataContext="{Binding DeviceControl}"
                                      Visibility="{Binding DataContext.IsControlView, ElementName=RootGrid, Converter={StaticResource BoolToVis}}"/>
 
-            <!-- ==================== 6. WINDOWS 11 CUSTOMIZATION STUDIO ==================== -->
+            <!-- ==================== 6. DEDICATED PC RGB LIGHTING STUDIO ==================== -->
+            <views:PcRgbView Grid.Row="2"
+                             DataContext="{Binding PcRgb}"
+                             Visibility="{Binding DataContext.IsPcRgbView, ElementName=RootGrid, Converter={StaticResource BoolToVis}}"/>
+
+            <!-- ==================== 7. WINDOWS 11 CUSTOMIZATION STUDIO ==================== -->
             <views:WindowsCustomizationView Grid.Row="2"
                                             DataContext="{Binding WindowsCustomization}"
                                             Visibility="{Binding DataContext.IsCustomizationView, ElementName=RootGrid, Converter={StaticResource BoolToVis}}"/>

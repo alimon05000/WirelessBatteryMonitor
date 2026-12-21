@@ -85,6 +85,9 @@ public sealed class AppSettings
     // Optional Winter Desktop experience ("Зима на рабочем столе")
     public WinterDesktopSettings Winter { get; set; } = new();
 
+    // Universal PC RGB Lighting Studio ("RGB Подсветка ПК")
+    public PcRgbSettings PcRgb { get; set; } = new();
+
     public void Normalize()
     {
         PollingIntervalSeconds = Math.Clamp(PollingIntervalSeconds, 5, 300);
@@ -97,6 +100,8 @@ public sealed class AppSettings
         QuickNoteHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x4E };
         ToggleAllNotesHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x48 };
         Winter ??= new WinterDesktopSettings();
+        PcRgb ??= new PcRgbSettings();
+        PcRgb.Normalize();
         Profiles ??= new List<UserProfile>();
         if (Profiles.Count == 0)
         {

@@ -1,0 +1,920 @@
+<UserControl x:Class="WirelessBatteryMonitor.Views.PcRgbView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{StaticResource PrimaryFont}">
+
+    <UserControl.Resources>
+        <!-- Selectable RGB Effect Tile Button -->
+        <Style x:Key="RgbEffectTileStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHoverBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1.5"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Circular Color Swatch Button -->
+        <Style x:Key="RgbSwatchButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Dot"
+                                CornerRadius="12"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="#66FFFFFF"
+                                BorderThickness="1.5"
+                                SnapsToDevicePixels="True"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Dot" Property="BorderBrush" Value="#FFFFFFFF"/>
+                                <Setter TargetName="Dot" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Dot" Property="Opacity" Value="0.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Preset Card Button -->
+        <Style x:Key="RgbPresetPillStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Padding" Value="11,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHoverBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Padding="24,18,14,28">
+        <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
+
+            <!-- ==================== 1. HERO HEADER + LIVE ARGB PREVIEW STRIP ==================== -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}"
+                    Padding="20,18"
+                    Margin="0,0,0,14"
+                    BorderBrush="{DynamicResource CardHoverBorderBrush}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Vivid RGB Studio Icon Badge -->
+                        <Border Width="48" Height="48" CornerRadius="14" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#00E5FF" Offset="0"/>
+                                    <GradientStop Color="#8B5CF6" Offset="0.5"/>
+                                    <GradientStop Color="#FF1CF7" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="22"
+                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="RGB Подсветка ПК"
+                                           FontFamily="{StaticResource DisplayFont}"
+                                           FontSize="20" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Margin="0,0,10,2"/>
+
+                                <!-- OpenRGB Engine Status Pill -->
+                                <Border CornerRadius="8" Padding="8,3" Margin="0,0,6,2" VerticalAlignment="Center">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOpenRgbInstalled}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsOpenRgbConnected}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6.5" Height="6.5" VerticalAlignment="Center" Margin="0,0,6,0">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{DynamicResource BatteryUnknownBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOpenRgbInstalled}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource BatteryYellowBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsOpenRgbConnected}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource BatteryGreenBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding OpenRgbBadgeText}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Windows 11 Dynamic Lighting Pill -->
+                                <Border CornerRadius="8" Padding="8,3" Margin="0,0,0,2"
+                                        Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DynamicLightingBadgeText}"
+                                               FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               VerticalAlignment="Center"/>
+                                </Border>
+                            </WrapPanel>
+
+                            <TextBlock Text="Единый центр управления подсветкой материнской платы, кулеров ARGB, СЖО, ОЗУ, видеокарты и LED-лент на любом ПК (OpenRGB + Win11 Dynamic Lighting + USB ARGB)."
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+
+                        <CheckBox Grid.Column="2"
+                                  Style="{StaticResource FluentToggleSwitch}"
+                                  VerticalAlignment="Center"
+                                  ToolTip="Включить или временно выключить управление RGB-подсветкой ПК"
+                                  IsChecked="{Binding IsRgbEnabled, Mode=TwoWay}"/>
+                    </Grid>
+
+                    <!-- Live 24-LED Animated Chassis Preview Strip -->
+                    <Border CornerRadius="11" Background="#10141D" BorderBrush="#28FFFFFF" BorderThickness="1"
+                            Padding="10,9" Margin="0,14,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <ItemsControl Grid.Row="0" ItemsSource="{Binding PreviewLeds}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Rows="1" Columns="24"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Height="16" CornerRadius="5" Margin="2,0"
+                                                Background="{Binding Brush}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Grid Grid.Row="1" Margin="2,7,2,0">
+                                <TextBlock FontSize="11" Foreground="#B4C0D4">
+                                    <Run Text="Предпросмотр в реальном времени · "/><Run Text="{Binding SelectedEffectInfo.DisplayName, Mode=OneWay}" FontWeight="SemiBold" Foreground="#F1F5F9"/>
+                                </TextBlock>
+                                <TextBlock Text="{Binding DevicesCountSummary}"
+                                           FontSize="11" Foreground="#8EA0B9"
+                                           HorizontalAlignment="Right"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <!-- Primary Action Bar -->
+                    <WrapPanel Orientation="Horizontal" Margin="0,13,0,0">
+                        <!-- 1-click Install Official OpenRGB when missing -->
+                        <Button Style="{StaticResource AccentButtonStyle}"
+                                Padding="14,8" Margin="0,0,8,6"
+                                Visibility="{Binding IsOpenRgbMissing, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Автоматически скачать официальный OpenRGB (Windows x64) и запустить его в фоне для поддержки 1000+ материнских плат, кулеров, ОЗУ и видеокарт"
+                                Command="{Binding InstallAndStartOpenRgbCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE896;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="Установить и запустить движок OpenRGB (1000+ ПК)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Start OpenRGB (Admin for Motherboard/RAM/GPU SMBus) -->
+                        <Button Style="{StaticResource AccentButtonStyle}"
+                                Padding="14,8" Margin="0,0,8,6"
+                                Visibility="{Binding ShowStartOpenRgbButton, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Запустить фоновый SDK-движок OpenRGB с правами администратора для доступа к материнской плате, ARGB-кулерам, ОЗУ и видеокарте"
+                                Command="{Binding StartOpenRgbAdminCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE768;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="Запустить OpenRGB (полный доступ)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Rescan all backends -->
+                        <Button Style="{StaticResource FluentButtonStyle}"
+                                Padding="13,8" Margin="0,0,8,6"
+                                IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Найти все подключённые контроллеры через OpenRGB, Windows 11 Dynamic Lighting и прямой USB ARGB"
+                                Command="{Binding RefreshDevicesCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Найти все контроллеры" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- 1-Click Blackout -->
+                        <Button Style="{StaticResource FluentButtonStyle}"
+                                Padding="12,8" Margin="0,0,8,6"
+                                ToolTip="Мгновенно выключить подсветку на всех кулерах, плате, ОЗУ и лентах (ночной режим)"
+                                Command="{Binding BlackoutAllCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE708;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Выкл подсветку" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Open OpenRGB UI (when installed) -->
+                        <Button Content="Открыть OpenRGB"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="11,8" Margin="0,0,8,6"
+                                Visibility="{Binding IsOpenRgbInstalled, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding OpenOpenRgbWindowCommand}"/>
+
+                        <!-- Windows 11 Dynamic Lighting Settings -->
+                        <Button Content="Dynamic Lighting Win11"
+                                Style="{StaticResource FluentButtonStyle}"
+                                Padding="11,8" Margin="0,0,0,6"
+                                ToolTip="Открыть встроенные настройки динамического освещения Windows 11"
+                                Command="{Binding OpenDynamicLightingSettingsCommand}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Live Feedback & Progress Banner -->
+            <Border CornerRadius="10" Padding="14,10" Margin="0,0,0,14"
+                    Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVis}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
+                        <Setter Property="BorderThickness" Value="1"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+                                <Setter Property="BorderBrush" Value="#55EF4444"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE946;" FontFamily="{StaticResource FluentIconFont}" FontSize="14"
+                                   Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12.5" FontWeight="Medium"
+                                   TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,8,0,0"
+                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BatteryTrackBrush}"
+                                 BorderThickness="0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 2. QUICK DESIGNER SCENES & CUSTOM PRESETS ==================== -->
+            <StackPanel Orientation="Horizontal" Margin="4,0,0,7">
+                <TextBlock Text="&#xE734;" FontFamily="{StaticResource FluentIconFont}" FontSize="13"
+                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock Text="Быстрые сцены и ваши пресеты" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="16,14" Margin="0,0,0,14">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Presets}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,8,8">
+                                    <Button Style="{StaticResource RgbPresetPillStyle}"
+                                            Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="10" Height="10" Fill="{Binding PrimaryBrush}" VerticalAlignment="Center"/>
+                                            <Ellipse Width="10" Height="10" Fill="{Binding SecondaryBrush}" VerticalAlignment="Center" Margin="-3,0,8,0"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Badge}" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                                       Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Content="&#xE711;"
+                                            Style="{StaticResource IconButtonStyle}"
+                                            Width="26" Height="26" FontSize="10" Margin="2,0,0,0"
+                                            ToolTip="Удалить пользовательский пресет"
+                                            Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}"
+                                            Command="{Binding DataContext.DeleteCustomPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Save current lighting as custom preset -->
+                    <TextBlock Text="Сохранить текущую настройку как свой пресет (введите название):"
+                               FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,5"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource FluentTextBoxStyle}"
+                                 Text="{Binding NewPresetName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Введите название своей сцены подсветки (например: Игровой вечер)"
+                                 Margin="0,0,8,0"/>
+                        <Button Grid.Column="1" Style="{StaticResource FluentButtonStyle}"
+                                Padding="12,7"
+                                Command="{Binding SaveCustomPresetCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" FontFamily="{StaticResource FluentIconFont}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="Сохранить пресет" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 3. EFFECTS & COLOR STUDIO ==================== -->
+            <StackPanel Orientation="Horizontal" Margin="4,0,0,7">
+                <TextBlock Text="&#xE790;" FontFamily="{StaticResource FluentIconFont}" FontSize="13"
+                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock Text="Студия эффектов, цвета и анимации (весь ПК)" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,16" Margin="0,0,0,14">
+                <StackPanel>
+                    <!-- 12 Effects Selector Grid -->
+                    <ItemsControl ItemsSource="{Binding Effects}" Margin="0,0,-8,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource RgbEffectTileStyle}"
+                                        Command="{Binding DataContext.SelectEffectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding Effect}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource FluentIconFont}"
+                                                       FontSize="14" Foreground="{DynamicResource AccentBrush}"
+                                                       VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Description}" FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Live thermal note when ThermalCpu is active -->
+                    <Border CornerRadius="8" Padding="11,7" Margin="0,4,0,10"
+                            Background="{DynamicResource AccentSoftBrush}"
+                            Visibility="{Binding ShowThermalLiveHint, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding LiveThermalHintText}" FontSize="12" FontWeight="Medium"
+                                   Foreground="{DynamicResource AccentBrush}"/>
+                    </Border>
+
+                    <!-- Primary & Secondary Color Pickers -->
+                    <Grid Margin="0,6,0,0"
+                          Visibility="{Binding ShowPrimaryColorPicker, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Primary Color Card -->
+                        <Border Grid.Column="0" Background="{DynamicResource SubtleBackgroundBrush}"
+                                CornerRadius="10" Padding="13,11">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="Основной цвет" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Border Width="22" Height="22" CornerRadius="6"
+                                                Background="{Binding PrimaryColorBrush}"
+                                                BorderBrush="#66FFFFFF" BorderThickness="1"
+                                                Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBox Style="{StaticResource FluentTextBoxStyle}"
+                                                 Width="84" Padding="7,4" FontSize="12"
+                                                 Text="{Binding PrimaryColorHex, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding QuickSwatches}" Margin="0,0,0,4">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource RgbSwatchButtonStyle}"
+                                                    Background="{Binding Brush}"
+                                                    ToolTip="{Binding Hex}"
+                                                    Command="{Binding DataContext.SelectPrimarySwatchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Hex}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="Оттенок (Hue)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,3"/>
+                                <Border Height="5" CornerRadius="2.5" Margin="2,0,2,2">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#FF0000" Offset="0.00"/>
+                                            <GradientStop Color="#FFFF00" Offset="0.17"/>
+                                            <GradientStop Color="#00FF00" Offset="0.33"/>
+                                            <GradientStop Color="#00FFFF" Offset="0.50"/>
+                                            <GradientStop Color="#0000FF" Offset="0.67"/>
+                                            <GradientStop Color="#FF00FF" Offset="0.83"/>
+                                            <GradientStop Color="#FF0000" Offset="1.00"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <Slider Minimum="0" Maximum="360" Value="{Binding PrimaryHue, Mode=TwoWay}"/>
+
+                                <Grid Margin="0,4,0,0">
+                                    <TextBlock Text="Насыщенность" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Text="{Binding PrimarySaturation, StringFormat={}{0:F0}%}" FontSize="11" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </Grid>
+                                <Slider Minimum="0" Maximum="100" Value="{Binding PrimarySaturation, Mode=TwoWay}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Secondary Color Card -->
+                        <Border Grid.Column="2" Background="{DynamicResource SubtleBackgroundBrush}"
+                                CornerRadius="10" Padding="13,11"
+                                Visibility="{Binding ShowSecondaryColorPicker, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Второй цвет" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Content="⇄" Style="{StaticResource FluentButtonStyle}"
+                                                Padding="6,2" FontSize="11" Margin="8,0,0,0"
+                                                ToolTip="Поменять местами основной и второй цвет"
+                                                Command="{Binding SwapColorsCommand}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Border Width="22" Height="22" CornerRadius="6"
+                                                Background="{Binding SecondaryColorBrush}"
+                                                BorderBrush="#66FFFFFF" BorderThickness="1"
+                                                Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBox Style="{StaticResource FluentTextBoxStyle}"
+                                                 Width="84" Padding="7,4" FontSize="12"
+                                                 Text="{Binding SecondaryColorHex, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding QuickSwatches}" Margin="0,0,0,4">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource RgbSwatchButtonStyle}"
+                                                    Background="{Binding Brush}"
+                                                    ToolTip="{Binding Hex}"
+                                                    Command="{Binding DataContext.SelectSecondarySwatchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Hex}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="Оттенок (Hue)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,3"/>
+                                <Border Height="5" CornerRadius="2.5" Margin="2,0,2,2">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#FF0000" Offset="0.00"/>
+                                            <GradientStop Color="#FFFF00" Offset="0.17"/>
+                                            <GradientStop Color="#00FF00" Offset="0.33"/>
+                                            <GradientStop Color="#00FFFF" Offset="0.50"/>
+                                            <GradientStop Color="#0000FF" Offset="0.67"/>
+                                            <GradientStop Color="#FF00FF" Offset="0.83"/>
+                                            <GradientStop Color="#FF0000" Offset="1.00"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <Slider Minimum="0" Maximum="360" Value="{Binding SecondaryHue, Mode=TwoWay}"/>
+
+                                <Grid Margin="0,4,0,0">
+                                    <TextBlock Text="Насыщенность" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Text="{Binding SecondarySaturation, StringFormat={}{0:F0}%}" FontSize="11" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </Grid>
+                                <Slider Minimum="0" Maximum="100" Value="{Binding SecondarySaturation, Mode=TwoWay}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,14,0,12"/>
+
+                    <!-- Brightness & Speed Sliders -->
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="18"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="Яркость подсветки" FontSize="12.5" FontWeight="Medium"/>
+                                <TextBlock Text="{Binding Brightness, StringFormat={}{0}%}" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"
+                                           Typography.NumeralAlignment="Tabular"/>
+                            </Grid>
+                            <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="False"
+                                    Value="{Binding Brightness, Mode=TwoWay}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Visibility="{Binding ShowSpeedSlider, Converter={StaticResource BoolToVis}}">
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="Скорость анимации" FontSize="12.5" FontWeight="Medium"/>
+                                <TextBlock Text="{Binding Speed, StringFormat={}{0}%}" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"
+                                           Typography.NumeralAlignment="Tabular"/>
+                            </Grid>
+                            <Slider Minimum="1" Maximum="100" Value="{Binding Speed, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Direction + FPS + Startup Options -->
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                            <TextBlock Text="Плавность анимации и автозапуск" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="Для статических цветов и аппаратных режимов нагрузка на процессор 0%."
+                                       FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="200"
+                                  ItemsSource="{Binding FpsChoices}"
+                                  DisplayMemberPath="Label"
+                                  SelectedValuePath="Value"
+                                  SelectedValue="{Binding TargetFps, Mode=TwoWay}"/>
+                    </Grid>
+
+                    <WrapPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <CheckBox Content="Обратное направление волны"
+                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                  Margin="0,0,20,6"
+                                  Visibility="{Binding ShowDirectionToggle, Converter={StaticResource BoolToVis}}"
+                                  IsChecked="{Binding DirectionReversed, Mode=TwoWay}"/>
+                        <CheckBox Content="Восстанавливать подсветку при запуске"
+                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                  Margin="0,0,20,6"
+                                  IsChecked="{Binding RestoreOnStartup, Mode=TwoWay}"/>
+                        <CheckBox Content="Запускать OpenRGB в фоне автоматически"
+                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                  Margin="0,0,0,6"
+                                  IsChecked="{Binding AutoStartOpenRgbEngine, Mode=TwoWay}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 4. DETECTED PC CONTROLLERS, FANS & ARGB ZONES ==================== -->
+            <Grid Margin="4,0,0,7">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE950;" FontFamily="{StaticResource FluentIconFont}" FontSize="13"
+                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <TextBlock Text="Контроллеры ПК, кулеры, ОЗУ и видеокарта" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Text="{Binding DevicesCountSummary}" FontSize="11.5"
+                           Foreground="{DynamicResource TextTertiaryBrush}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- Per-Device Interactive Cards -->
+            <ItemsControl ItemsSource="{Binding Devices}"
+                          Visibility="{Binding HasDetectedDevices, Converter={StaticResource BoolToVis}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <!-- Device Header Row -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Width="40" Height="40" CornerRadius="10"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            Margin="0,0,13,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding CategoryGlyph}" FontFamily="{StaticResource FluentIconFont}"
+                                                   FontSize="17" Foreground="{DynamicResource AccentBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <WrapPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" Margin="0,0,8,2"/>
+                                            <Border CornerRadius="6" Padding="7,2" Margin="0,0,6,2"
+                                                    Background="{DynamicResource SubtleBackgroundBrush}" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding BackendLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                            </Border>
+                                            <Border CornerRadius="6" Padding="7,2" Margin="0,0,0,2"
+                                                    Background="{DynamicResource SuccessSoftBrush}" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ModeSummaryPill}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BatteryGreenBrush}"/>
+                                            </Border>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding SubtitleLine}" FontSize="12"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox Content="Синхр. с ПК"
+                                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                                  Margin="0,0,12,0" VerticalAlignment="Center"
+                                                  ToolTip="Если выключить — можно задать этому устройству собственный цвет, эффект или аппаратный режим"
+                                                  IsChecked="{Binding SyncWithMaster, Mode=TwoWay}"/>
+                                        <CheckBox Style="{StaticResource FluentToggleSwitch}" VerticalAlignment="Center"
+                                                  ToolTip="Включить или выключить подсветку только на этом устройстве"
+                                                  IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Independent Per-Device Controls (shown when SyncWithMaster == false) -->
+                                <Border Background="{DynamicResource SubtleBackgroundBrush}"
+                                        CornerRadius="10" Padding="14,12" Margin="0,12,0,0"
+                                        Visibility="{Binding IsIndependent, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <TextBlock Text="Индивидуальная настройка этого устройства" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="130"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox Style="{StaticResource FluentComboBoxStyle}"
+                                                      ItemsSource="{Binding EffectChoices}"
+                                                      DisplayMemberPath="Label"
+                                                      SelectedValuePath="Value"
+                                                      SelectedValue="{Binding CustomEffect, Mode=TwoWay}"/>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="22" Height="22" CornerRadius="6"
+                                                        Background="{Binding CustomPrimaryBrush}"
+                                                        BorderBrush="#66FFFFFF" BorderThickness="1" Margin="0,0,6,0"/>
+                                                <TextBox Style="{StaticResource FluentTextBoxStyle}" Width="86" Padding="6,4" FontSize="12"
+                                                         Text="{Binding CustomPrimaryHex, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <ItemsControl ItemsSource="{Binding QuickSwatches}" Margin="0,0,0,4">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource RgbSwatchButtonStyle}"
+                                                            Background="{Binding Brush}"
+                                                            Command="{Binding DataContext.PickCustomColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding Hex}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <Grid Margin="0,4,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="14"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding CustomBrightness, StringFormat=Яркость: {0}%}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <Slider Minimum="0" Maximum="100" Value="{Binding CustomBrightness, Mode=TwoWay}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="{Binding CustomSpeed, StringFormat=Скорость: {0}%}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <Slider Minimum="1" Maximum="100" Value="{Binding CustomSpeed, Mode=TwoWay}"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <!-- Native Hardware Mode & Flash Save (for OpenRGB devices) -->
+                                        <Grid Margin="0,10,0,0" Visibility="{Binding HasHardwareModes, Converter={StaticResource BoolToVis}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox Style="{StaticResource FluentComboBoxStyle}" Margin="0,0,8,0"
+                                                      ItemsSource="{Binding HardwareModeChoices}"
+                                                      DisplayMemberPath="Label"
+                                                      SelectedValuePath="Value"
+                                                      SelectedValue="{Binding SelectedHardwareModeIndex, Mode=TwoWay}"/>
+                                            <Button Grid.Column="1" Content="Аппаратный режим"
+                                                    Style="{StaticResource FluentButtonStyle}"
+                                                    Padding="10,6" FontSize="12" Margin="0,0,6,0"
+                                                    Command="{Binding ApplyHardwareModeCommand}"/>
+                                            <Button Grid.Column="2" Content="В память"
+                                                    Style="{StaticResource FluentButtonStyle}"
+                                                    Padding="10,6" FontSize="12"
+                                                    ToolTip="Сохранить режим во встроенную flash-память контроллера (будет работать даже без запущенного ПК/программ)"
+                                                    Visibility="{Binding SupportsSaveToFlash, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding SaveHardwareModeCommand}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- ARGB Zones & Resizer (crucial for 5V ARGB motherboard fan headers!) -->
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding ShowZonesSection, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="Зоны подсветки и разъёмы кулеров (ARGB)" FontSize="11.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                                    <ItemsControl ItemsSource="{Binding Zones}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SubtleBackgroundBrush}"
+                                                        CornerRadius="8" Padding="11,7" Margin="0,0,0,6">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="Medium"/>
+                                                                <TextBlock Text="{Binding CountBadge}" FontSize="11.5"
+                                                                           Foreground="{DynamicResource AccentBrush}"
+                                                                           Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                            <Grid Margin="0,4,0,0" Visibility="{Binding IsResizable, Converter={StaticResource BoolToVis}}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="52"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <Slider Minimum="{Binding LedsMin}" Maximum="{Binding LedsMax}"
+                                                                        Value="{Binding RequestedLedCount, Mode=TwoWay}"/>
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding RequestedLedCount, StringFormat={}{0} LED}"
+                                                                           FontSize="11.5" FontWeight="SemiBold"
+                                                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                            </Grid>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="1" Content="Применить размер"
+                                                                Style="{StaticResource FluentButtonStyle}"
+                                                                Padding="10,5" FontSize="11.5" VerticalAlignment="Center"
+                                                                Visibility="{Binding HasPendingResize, Converter={StaticResource BoolToVis}}"
+                                                                Command="{Binding ApplyResizeCommand}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Friendly Universal Onboarding Card when 0 Controllers Connected -->
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="20,18" Margin="0,0,0,14"
+                    Visibility="{Binding HasNoDetectedDevices, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Как управлять подсветкой на абсолютно любом ПК"
+                               FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,12">
+                        <Border Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="10" Padding="13,11" Margin="0,0,8,8">
+                            <StackPanel>
+                                <TextBlock Text="1. Универсальный движок OpenRGB" FontSize="13" FontWeight="SemiBold"/>
+                                <TextBlock Text="Поддерживает 1000+ плат (ASUS Aura, MSI Mystic Light, Gigabyte RGB Fusion, ASRock Polychrome), кулеры Corsair/NZXT/Lian Li/Cooler Master/DeepCool, RGB ОЗУ и видеокарты. Устанавливается кнопкой выше в 1 клик."
+                                           FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="10" Padding="13,11" Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock Text="2. Windows 11 Dynamic Lighting" FontSize="13" FontWeight="SemiBold"/>
+                                <TextBlock Text="Современные корпуса, ARGB-хабы, материнские платы и периферия со стандартом HID LampArray управляются напрямую через Windows 11 — без драйверов и прав администратора."
+                                           FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <TextBlock Text="Примечание: если корпусные кулеры подключены только через Molex / 3-pin DC без кабеля 5V ARGB (3-pin) или 12V RGB (4-pin) к материнской плате или USB-хабу, их цвет фиксирован аппаратно и не имеет линии управления с ПК."
+                               FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 5. HARDWARE RGB DIAGNOSTICS ==================== -->
+            <StackPanel Orientation="Horizontal" Margin="4,0,0,7">
+                <TextBlock Text="&#xE946;" FontFamily="{StaticResource FluentIconFont}" FontSize="13"
+                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock Text="Диагностика железа ПК" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="16,14">
+                <UniformGrid Columns="2">
+                    <StackPanel Margin="0,0,12,10">
+                        <TextBlock Text="Материнская плата" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                        <TextBlock Text="{Binding MotherboardSummary}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,10">
+                        <TextBlock Text="Видеокарта" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                        <TextBlock Text="{Binding GpuSummary}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="Оперативная память" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                        <TextBlock Text="{Binding RamSummary}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="USB RGB / ARGB контроллеры" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                        <TextBlock Text="{Binding UsbControllersSummary}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </UniformGrid>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
