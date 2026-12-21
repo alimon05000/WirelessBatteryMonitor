@@ -18,11 +18,11 @@
           TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
           TextElement.FontFamily="{StaticResource PrimaryFont}">
         <Border Background="{DynamicResource FlyoutBackgroundBrush}"
-                BorderBrush="{DynamicResource FlyoutBorderBrush}"
+                BorderBrush="{DynamicResource AppleGlassBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="14">
+                CornerRadius="22">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.36" Color="#000000"/>
+                <DropShadowEffect BlurRadius="30" ShadowDepth="8" Opacity="0.44" Color="#000000"/>
             </Border.Effect>
 
             <StackPanel>

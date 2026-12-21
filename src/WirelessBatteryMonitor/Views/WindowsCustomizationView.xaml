@@ -27,11 +27,13 @@
                   Padding="24,18,14,28">
         <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
 
-            <!-- ==================== HERO HEADER & WINDHAWK ENGINE STATUS ==================== -->
+            <!-- ==================== HERO HEADER (APPLE LIQUID GLASS AMBIENT GLOW) ==================== -->
             <Border Style="{StaticResource SettingsGroupCardStyle}"
-                    Padding="20,18"
+                    CornerRadius="24"
+                    Padding="22,20"
                     Margin="0,0,0,14"
-                    BorderBrush="{DynamicResource CardHoverBorderBrush}">
+                    Background="{DynamicResource AppleHeroGlassBrush}"
+                    BorderBrush="{DynamicResource AppleGlassBorderBrush}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -40,19 +42,29 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Width="48" Height="48" CornerRadius="14"
-                                Background="{DynamicResource AccentSoftBrush}"
-                                Margin="0,0,16,0" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE790;" FontFamily="{StaticResource FluentIconFont}" FontSize="22"
-                                       Foreground="{DynamicResource AccentBrush}"
+                        <Border Width="52" Height="52" CornerRadius="15"
+                                Margin="0,0,16,0" VerticalAlignment="Center"
+                                BorderBrush="#48FFFFFF" BorderThickness="1">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#5AC8FA" Offset="0"/>
+                                    <GradientStop Color="#0A84FF" Offset="0.5"/>
+                                    <GradientStop Color="#BF5AF2" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock Text="&#xE790;" FontFamily="{StaticResource FluentIconFont}" FontSize="23"
+                                       Foreground="White"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="LIQUID GLASS · WINDOWS 11"
+                                       FontSize="10.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource AppleBlueBrush}" Margin="0,0,0,2"/>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Кастомизация Windows 11"
                                            FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="20" FontWeight="SemiBold"
+                                           FontSize="22" FontWeight="Bold"
                                            VerticalAlignment="Center"/>
                                 <Border CornerRadius="8" Padding="9,3" Margin="12,0,0,0" VerticalAlignment="Center">
                                     <Border.Style>

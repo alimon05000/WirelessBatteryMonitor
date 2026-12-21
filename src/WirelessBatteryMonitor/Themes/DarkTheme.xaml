@@ -1,40 +1,41 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Windows 11 Refined Dark Palette (v1.8.0 layered surface hierarchy) -->
-    <Color x:Key="AppBgColor">#141820</Color>
-    <Color x:Key="SidebarBgColor">#191E28</Color>
+    <!-- ==================== APPLE GAMES / iOS 26 LIQUID GLASS — OLED DARK ==================== -->
+    <Color x:Key="AppBgColor">#000000</Color>
+    <Color x:Key="SidebarBgColor">#0E0E10</Color>
     <Color x:Key="SidebarBorderColor">#18FFFFFF</Color>
-    <Color x:Key="SurfaceColor">#E61D222D</Color>
-    <Color x:Key="SurfaceHoverColor">#F0282F3D</Color>
-    <Color x:Key="CardBgColor">#EA202531</Color>
-    <Color x:Key="CardBorderColor">#1BFFFFFF</Color>
-    <Color x:Key="CardHoverBorderColor">#4D60CDFF</Color>
-    <Color x:Key="SubtleBgColor">#11FFFFFF</Color>
-    <Color x:Key="SubtleHoverColor">#1EFFFFFF</Color>
-    <Color x:Key="DividerColor">#15FFFFFF</Color>
+    <Color x:Key="SurfaceColor">#1C1C1E</Color>
+    <Color x:Key="SurfaceHoverColor">#262629</Color>
+    <Color x:Key="CardBgColor">#1C1C1E</Color>
+    <Color x:Key="CardBorderColor">#1DFFFFFF</Color>
+    <Color x:Key="CardHoverBorderColor">#4DFF453A</Color>
+    <Color x:Key="SubtleBgColor">#16FFFFFF</Color>
+    <Color x:Key="SubtleHoverColor">#25FFFFFF</Color>
+    <Color x:Key="DividerColor">#16FFFFFF</Color>
 
-    <Color x:Key="TextPrimaryColor">#F3F6FB</Color>
-    <Color x:Key="TextSecondaryColor">#A4AEBF</Color>
-    <Color x:Key="TextTertiaryColor">#748096</Color>
+    <Color x:Key="TextPrimaryColor">#FFFFFF</Color>
+    <Color x:Key="TextSecondaryColor">#98989F</Color>
+    <Color x:Key="TextTertiaryColor">#636366</Color>
 
-    <Color x:Key="AccentColor">#60CDFF</Color>
-    <Color x:Key="AccentHoverColor">#80D8FF</Color>
-    <Color x:Key="AccentSoftColor">#2260CDFF</Color>
-    <Color x:Key="WinterAccentColor">#7DD3FC</Color>
-    <Color x:Key="WinterSoftColor">#1E38BDF8</Color>
+    <!-- Apple Games Signature Coral-Red Accent + Apple System Semantic Palette -->
+    <Color x:Key="AccentColor">#FF453A</Color>
+    <Color x:Key="AccentHoverColor">#FF6259</Color>
+    <Color x:Key="AccentSoftColor">#26FF453A</Color>
+    <Color x:Key="WinterAccentColor">#5AC8FA</Color>
+    <Color x:Key="WinterSoftColor">#225AC8FA</Color>
 
-    <Color x:Key="FlyoutBgColor">#F41C212B</Color>
-    <Color x:Key="FlyoutBorderColor">#28FFFFFF</Color>
+    <Color x:Key="FlyoutBgColor">#F4161618</Color>
+    <Color x:Key="FlyoutBorderColor">#2CFFFFFF</Color>
 
-    <Color x:Key="ScrollThumbColor">#6A9AA8BF</Color>
-    <Color x:Key="ScrollThumbHoverColor">#B8C7D3E6</Color>
-    <Color x:Key="ScrollTrackHoverColor">#16FFFFFF</Color>
+    <Color x:Key="ScrollThumbColor">#5E8E8E93</Color>
+    <Color x:Key="ScrollThumbHoverColor">#B8AEAEB2</Color>
+    <Color x:Key="ScrollTrackHoverColor">#14FFFFFF</Color>
 
-    <Color x:Key="BatteryGreenColor">#22C55E</Color>
-    <Color x:Key="BatteryYellowColor">#F59E0B</Color>
-    <Color x:Key="BatteryRedColor">#EF4444</Color>
-    <Color x:Key="BatteryUnknownColor">#8B94A3</Color>
-    <SolidColorBrush x:Key="BatteryTrackBrush" Color="#20FFFFFF"/>
+    <Color x:Key="BatteryGreenColor">#30D158</Color>
+    <Color x:Key="BatteryYellowColor">#FF9F0A</Color>
+    <Color x:Key="BatteryRedColor">#FF453A</Color>
+    <Color x:Key="BatteryUnknownColor">#8E8E93</Color>
+    <SolidColorBrush x:Key="BatteryTrackBrush" Color="#24FFFFFF"/>
 
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBgColor}"/>
     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBgColor}"/>
@@ -55,12 +56,63 @@
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}"/>
-    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#091321"/>
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="WinterAccentBrush" Color="{StaticResource WinterAccentColor}"/>
     <SolidColorBrush x:Key="WinterSoftBrush" Color="{StaticResource WinterSoftColor}"/>
-    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#1F22C55E"/>
-    <SolidColorBrush x:Key="WarningSoftBrush" Color="#24F59E0B"/>
-    <SolidColorBrush x:Key="DangerSoftBrush" Color="#26EF4444"/>
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#2430D158"/>
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#24FF9F0A"/>
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#28FF453A"/>
+
+    <!-- Apple Native Control & Liquid Glass Tokens -->
+    <SolidColorBrush x:Key="AppleSwitchOnBrush" Color="#30D158"/>
+    <SolidColorBrush x:Key="AppleSwitchOffBrush" Color="#39393D"/>
+    <SolidColorBrush x:Key="AppleBlueBrush" Color="#0A84FF"/>
+    <SolidColorBrush x:Key="AppleBlueSoftBrush" Color="#240A84FF"/>
+    <SolidColorBrush x:Key="AppleGlassPillBrush" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="AppleGlassPillHoverBrush" Color="#36FFFFFF"/>
+    <SolidColorBrush x:Key="AppleSegmentedTrackBrush" Color="#18FFFFFF"/>
+    <SolidColorBrush x:Key="AppleSegmentedActiveBrush" Color="#38383C"/>
+    <SolidColorBrush x:Key="AppleInputBgBrush" Color="#262629"/>
+    <SolidColorBrush x:Key="AppleThumbBrush" Color="#FFFFFF"/>
+
+    <!-- Specular Top-Lit Glass Border -->
+    <LinearGradientBrush x:Key="AppleGlassBorderBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#30FFFFFF" Offset="0"/>
+        <GradientStop Color="#12FFFFFF" Offset="0.55"/>
+        <GradientStop Color="#1BFFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- 3D Apple Games Coral-Red Squircle Brand Gradient -->
+    <LinearGradientBrush x:Key="AppleBrandSquircleBrush" StartPoint="0,0" EndPoint="0.85,1">
+        <GradientStop Color="#FF6A45" Offset="0"/>
+        <GradientStop Color="#FF3B30" Offset="0.52"/>
+        <GradientStop Color="#E01E48" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- Signature Apple Games Moody Ambient Hero Gradients (melting into OLED black) -->
+    <LinearGradientBrush x:Key="AppleHeroCrimsonBrush" StartPoint="0.15,0" EndPoint="0.5,1">
+        <GradientStop Color="#5A1320" Offset="0"/>
+        <GradientStop Color="#2B0E14" Offset="0.48"/>
+        <GradientStop Color="#1C1C1E" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleHeroRgbBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#241545" Offset="0"/>
+        <GradientStop Color="#3E122C" Offset="0.52"/>
+        <GradientStop Color="#1C1C1E" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleHeroWinterBrush" StartPoint="0,0" EndPoint="0.9,1">
+        <GradientStop Color="#0D2C45" Offset="0"/>
+        <GradientStop Color="#132032" Offset="0.52"/>
+        <GradientStop Color="#1C1C1E" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleHeroGlassBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#122B4A" Offset="0"/>
+        <GradientStop Color="#201836" Offset="0.52"/>
+        <GradientStop Color="#1C1C1E" Offset="1"/>
+    </LinearGradientBrush>
 
     <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="{StaticResource FlyoutBgColor}"/>
     <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{StaticResource FlyoutBorderColor}"/>

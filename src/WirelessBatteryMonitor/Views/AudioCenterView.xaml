@@ -9,12 +9,15 @@
                   HorizontalScrollBarVisibility="Disabled"
                   Padding="24,18,12,28">
         <StackPanel MaxWidth="920" HorizontalAlignment="Stretch">
-            <!-- Header -->
-            <Grid Margin="0,0,0,16">
+            <!-- Apple Display Header -->
+            <Grid Margin="0,0,0,18">
                 <StackPanel>
+                    <TextBlock Text="ЗВУК И МИКШЕР"
+                               FontSize="10.5" FontWeight="Bold"
+                               Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
                     <TextBlock Text="Аудиоцентр"
                                FontFamily="{StaticResource DisplayFont}"
-                               FontSize="23" FontWeight="SemiBold"/>
+                               FontSize="25" FontWeight="Bold"/>
                     <TextBlock Text="Переключение наушников и колонок, микрофон и отдельная громкость каждого приложения"
                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
                 </StackPanel>

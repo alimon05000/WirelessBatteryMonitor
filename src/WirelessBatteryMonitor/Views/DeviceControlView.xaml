@@ -15,10 +15,13 @@
         </Grid.RowDefinitions>
 
         <!-- Page Header -->
-        <StackPanel Grid.Row="0" Margin="0,0,12,12">
+        <StackPanel Grid.Row="0" Margin="0,0,12,14">
+            <TextBlock Text="ПРОФИЛИ И КАЛИБРОВКА"
+                       FontSize="10.5" FontWeight="Bold"
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
             <TextBlock Text="Управление и профили"
                        FontFamily="{StaticResource DisplayFont}"
-                       FontSize="23" FontWeight="SemiBold"/>
+                       FontSize="25" FontWeight="Bold"/>
             <TextBlock Text="DPI, частота опроса, подсветка, переназначение клавиш и калибровка стиков геймпадов"
                        FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
         </StackPanel>

@@ -604,9 +604,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Новая полноценная вкладка «RGB Подсветка ПК» (Ctrl+6) 🌈: единое управление подсветкой материнской платы, кулеров ARGB, СЖО, оперативной памяти, видеокарты и LED-лент на абсолютно любом ПК!\n" +
-        "• Универсальная поддержка: встроенный нативный клиент OpenRGB SDK (1000+ плат ASUS Aura / MSI Mystic Light / Gigabyte RGB Fusion / ASRock Polychrome, кулеры Corsair / NZXT / Lian Li / Cooler Master / DeepCool, ОЗУ и GPU) с установкой в 1 клик + Windows 11 Dynamic Lighting (LampArray) + прямой USB ARGB.\n" +
-        "• 12 живых эффектов (Статический, Дыхание, Радужная волна, Спектр, Градиент, Комета, Искры, Цветомузыка, Температура ПК, Амбилайт экрана, Северное сияние и Ночной режим), 8 готовых и свои пресеты, настройка числа светодиодов ARGB-кулеров, аппаратные режимы с сохранением в память и предпросмотр в реальном времени!";
+        "• Полный редизайн всего приложения в стиле Apple / iOS 26 Liquid Glass (Apple Games) 🍎: глубокий чёрный OLED-фон (#000000), объёмные карточки-сквирклы (#1C1C1E с радиусом 20–24px и верхним стеклянным бликом), фирменный кораллово-красный акцент (#FF453A) и атмосферные градиентные Hero-шапки во всех разделах.\n" +
+        "• Фирменные элементы управления Apple во всём интерфейсе: зелёные тумблеры Apple (48×28), ползунки с белой плавающей ручкой, круглые стеклянные кнопки, капсульные кнопки-пилюли, сегментированные переключатели, панель в Taskbar в стиле Dynamic Island и обновлённый Control Center Flyout.\n" +
+        "• Обновлённая светлая тема Apple Grouped Light (#F2F2F7 + белоснежные карточки) и полная сохранность всех функций — RGB Подсветка ПК, Кастомизация Windows 11, Зима на рабочем столе, Аудиоцентр, Калибровка геймпадов, Заметки и QR-код!";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -618,7 +618,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Новая вкладка «RGB Подсветка ПК»: полное управление подсветкой кулеров, платы, ОЗУ, видеокарты и LED-лент для любых ПК с 12 эффектами, цветомузыкой и амбилайтом!");
+                "Полный редизайн всего приложения в стиле Apple Liquid Glass (OLED Dark + Apple Light): новые карточки, зелёные переключатели, стеклянные пилюли и градиентные Hero-шапки!");
         }
     }
 

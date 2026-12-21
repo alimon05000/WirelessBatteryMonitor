@@ -20,12 +20,12 @@
     <Grid Margin="12">
         <Border x:Name="FlyoutCard"
                 Background="{DynamicResource FlyoutBackgroundBrush}"
-                BorderBrush="{DynamicResource FlyoutBorderBrush}"
+                BorderBrush="{DynamicResource AppleGlassBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="14"
+                CornerRadius="22"
                 RenderTransformOrigin="0.5,1">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.32" Color="#000000"/>
+                <DropShadowEffect BlurRadius="30" ShadowDepth="8" Opacity="0.44" Color="#000000"/>
             </Border.Effect>
             <Border.RenderTransform>
                 <TranslateTransform x:Name="SlideTransform" Y="0"/>
@@ -51,8 +51,10 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border CornerRadius="9"
-                                Background="{DynamicResource SubtleBackgroundBrush}"
+                        <Border CornerRadius="16"
+                                Background="{DynamicResource AppleSegmentedTrackBrush}"
+                                BorderBrush="{DynamicResource AppleGlassBorderBrush}"
+                                BorderThickness="1"
                                 Padding="3"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Center">

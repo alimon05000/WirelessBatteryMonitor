@@ -374,14 +374,16 @@ public sealed class OpenRgbEngineManager
         try
         {
             var vi = FileVersionInfo.GetVersionInfo(exePath);
-            if (!string.IsNullOrWhiteSpace(vi.ProductVersion))
-                return vi.ProductVersion.Trim();
-            if (!string.IsNullOrWhiteSpace(vi.FileVersion))
-                return vi.FileVersion.Trim();
+            string pv = (vi.ProductVersion ?? string.Empty).Trim();
+            if (!string.IsNullOrWhiteSpace(pv) && pv != "0.0.0.0")
+                return pv;
+            string fv = (vi.FileVersion ?? string.Empty).Trim();
+            if (!string.IsNullOrWhiteSpace(fv) && fv != "0.0.0.0")
+                return fv;
         }
         catch { }
 
-        return "Установлен";
+        return string.Empty;
     }
 
     private static void CopyDirectoryOverwrite(string sourceDir, string destDir)

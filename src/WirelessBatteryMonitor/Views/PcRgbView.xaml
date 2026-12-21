@@ -23,7 +23,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10"
+                                CornerRadius="16"
                                 Padding="{TemplateBinding Padding}"
                                 SnapsToDevicePixels="True">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -89,7 +89,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="9"
+                                CornerRadius="15"
                                 Padding="{TemplateBinding Padding}"
                                 SnapsToDevicePixels="True">
                             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
@@ -114,11 +114,13 @@
                   Padding="24,18,14,28">
         <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
 
-            <!-- ==================== 1. HERO HEADER + LIVE ARGB PREVIEW STRIP ==================== -->
+            <!-- ==================== 1. HERO HEADER (APPLE AMBIENT GLOW + LIVE ARGB PREVIEW) ==================== -->
             <Border Style="{StaticResource SettingsGroupCardStyle}"
-                    Padding="20,18"
+                    CornerRadius="24"
+                    Padding="22,20"
                     Margin="0,0,0,14"
-                    BorderBrush="{DynamicResource CardHoverBorderBrush}">
+                    Background="{DynamicResource AppleHeroRgbBrush}"
+                    BorderBrush="{DynamicResource AppleGlassBorderBrush}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -127,24 +129,31 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- Vivid RGB Studio Icon Badge -->
-                        <Border Width="48" Height="48" CornerRadius="14" Margin="0,0,16,0" VerticalAlignment="Center">
+                        <!-- Vivid 3D Apple RGB Squircle Icon Badge -->
+                        <Border Width="52" Height="52" CornerRadius="15" Margin="0,0,16,0" VerticalAlignment="Center"
+                                BorderBrush="#48FFFFFF" BorderThickness="1">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#00E5FF" Offset="0"/>
-                                    <GradientStop Color="#8B5CF6" Offset="0.5"/>
-                                    <GradientStop Color="#FF1CF7" Offset="1"/>
+                                    <GradientStop Color="#FF5B37" Offset="0"/>
+                                    <GradientStop Color="#BF5AF2" Offset="0.52"/>
+                                    <GradientStop Color="#0A84FF" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="22"
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.38" Color="#BF5AF2"/>
+                            </Border.Effect>
+                            <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="23"
                                        Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                            <TextBlock Text="УНИВЕРСАЛЬНОЕ ОСВЕЩЕНИЕ ПК"
+                                       FontSize="10.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="RGB Подсветка ПК"
                                            FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="20" FontWeight="SemiBold"
+                                           FontSize="22" FontWeight="Bold"
                                            VerticalAlignment="Center" Margin="0,0,10,2"/>
 
                                 <!-- OpenRGB Engine Status Pill -->

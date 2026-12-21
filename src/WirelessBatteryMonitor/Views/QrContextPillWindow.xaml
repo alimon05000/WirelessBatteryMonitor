@@ -16,8 +16,8 @@
 
     <Grid Margin="6">
         <Border x:Name="PillBorder"
-                CornerRadius="9"
-                Padding="11,7"
+                CornerRadius="16"
+                Padding="13,8"
                 BorderThickness="1"
                 Cursor="Hand"
                 Background="{DynamicResource FlyoutBackgroundBrush}"

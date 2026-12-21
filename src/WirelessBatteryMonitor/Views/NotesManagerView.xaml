@@ -20,9 +20,12 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel>
+                <TextBlock Text="ИНСТРУМЕНТЫ"
+                           FontSize="10.5" FontWeight="Bold"
+                           Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
                 <TextBlock Text="Заметки и быстрый QR"
                            FontFamily="{StaticResource DisplayFont}"
-                           FontSize="23" FontWeight="SemiBold"/>
+                           FontSize="25" FontWeight="Bold"/>
                 <TextBlock Text="{Binding SubtitleText}"
                            FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
             </StackPanel>
@@ -56,12 +59,17 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <RadioButton Content="Все" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="11,5" FontSize="12.5" IsChecked="{Binding IsFilterAll, Mode=TwoWay}" Margin="0,0,4,0"/>
-                <RadioButton Content="Временные" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="11,5" FontSize="12.5" IsChecked="{Binding IsFilterTemp, Mode=TwoWay}" Margin="0,0,4,0"/>
-                <RadioButton Content="Списки дел" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="11,5" FontSize="12.5" IsChecked="{Binding IsFilterChecklist, Mode=TwoWay}" Margin="0,0,4,0"/>
-                <RadioButton Content="С таймером" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="11,5" FontSize="12.5" IsChecked="{Binding IsFilterTimer, Mode=TwoWay}"/>
-            </StackPanel>
+            <Border Grid.Column="0" CornerRadius="18" Padding="3.5"
+                    Background="{DynamicResource AppleSegmentedTrackBrush}"
+                    BorderBrush="{DynamicResource AppleGlassBorderBrush}"
+                    BorderThickness="1" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton Content="Все" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterAll, Mode=TwoWay}" Margin="0,0,2,0"/>
+                    <RadioButton Content="Временные" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterTemp, Mode=TwoWay}" Margin="0,0,2,0"/>
+                    <RadioButton Content="Списки дел" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterChecklist, Mode=TwoWay}" Margin="0,0,2,0"/>
+                    <RadioButton Content="С таймером" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterTimer, Mode=TwoWay}"/>
+                </StackPanel>
+            </Border>
 
             <Grid Grid.Column="1" Margin="14,0,10,0">
                 <TextBox x:Name="SearchBox"

@@ -45,18 +45,17 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Brand Header (draggable via WindowChrome caption region) -->
-                <StackPanel Grid.Row="0" Margin="16,14,14,10" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="32" Height="32" CornerRadius="9" Margin="0,0,11,0">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#107CDA" Offset="0"/>
-                                <GradientStop Color="#0EA584" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Border.Background>
+                <!-- Apple 3D Coral-Red Squircle Brand Header (draggable via WindowChrome caption region) -->
+                <StackPanel Grid.Row="0" Margin="16,16,14,12" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="11" Margin="0,0,12,0"
+                            Background="{DynamicResource AppleBrandSquircleBrush}"
+                            BorderBrush="#40FFFFFF" BorderThickness="1">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.38" Color="#FF3B30"/>
+                        </Border.Effect>
                         <TextBlock Text="&#xE83F;"
                                    FontFamily="{StaticResource FluentIconFont}"
-                                   FontSize="15"
+                                   FontSize="16"
                                    Foreground="White"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"/>
@@ -64,10 +63,10 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Battery Monitor"
                                    FontFamily="{StaticResource DisplayFont}"
-                                   FontSize="14.5"
-                                   FontWeight="SemiBold"
+                                   FontSize="15"
+                                   FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <TextBlock Text="Периферия и инструменты"
+                        <TextBlock Text="Периферия · RGB · Система"
                                    FontSize="10.5"
                                    Foreground="{DynamicResource TextTertiaryBrush}"
                                    Margin="0,1,0,0"/>
@@ -193,7 +192,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"
-                                           Foreground="#FF38BDF8"/>
+                                           Foreground="{DynamicResource AccentBrush}"/>
                                 <TextBlock Grid.Column="1" Text="RGB Подсветка" VerticalAlignment="Center"/>
                                 <Border Grid.Column="2" CornerRadius="7" Padding="6,1"
                                         Background="{DynamicResource AccentSoftBrush}"
@@ -300,17 +299,17 @@
         <!-- ==================== RIGHT MAIN CONTENT SHELL ==================== -->
         <Grid Grid.Column="1" Background="{DynamicResource AppBackgroundBrush}">
             <Grid.RowDefinitions>
-                <RowDefinition Height="44"/>
+                <RowDefinition Height="50"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Clean Minimalist Top Drag Bar + Context Breadcrumb + Window Controls -->
+            <!-- Apple Liquid Glass Minimalist Top Drag Bar + Bold Section Title + Circular Glass Controls -->
             <Border Grid.Row="0"
                     BorderBrush="{DynamicResource DividerBrush}"
                     BorderThickness="0,0,0,1"
                     Background="{DynamicResource AppBackgroundBrush}"
-                    Padding="24,0,8,0">
+                    Padding="24,0,14,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -319,19 +318,24 @@
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{Binding CurrentSectionBreadcrumb}"
-                                   FontSize="12.5"
+                                   FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="15"
                                    FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    VerticalAlignment="Center"/>
-                        <Border Width="1" Height="12" Background="{DynamicResource DividerBrush}" Margin="10,0"
-                                Visibility="{Binding ShowNetworkSpeedInTaskbar, Converter={StaticResource BoolToVis}}"/>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                                    Visibility="{Binding ShowNetworkSpeedInTaskbar, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="↓ " FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding DownloadSpeedText}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock Text="↑ " FontSize="11" Foreground="{DynamicResource BatteryGreenBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding UploadSpeedText}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
-                        </StackPanel>
+                        <Border CornerRadius="11" Padding="10,3.5" Margin="14,0,0,0"
+                                Background="{DynamicResource SubtleBackgroundBrush}"
+                                BorderBrush="{DynamicResource AppleGlassBorderBrush}"
+                                BorderThickness="1"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding ShowNetworkSpeedInTaskbar, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="↓ " FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding DownloadSpeedText}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="↑ " FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BatteryGreenBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding UploadSpeedText}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <StackPanel Grid.Column="1"
@@ -339,23 +343,25 @@
                                 VerticalAlignment="Center"
                                 WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button Style="{StaticResource IconButtonStyle}"
-                                Width="32" Height="32" FontSize="13"
+                                Width="30" Height="30" FontSize="12"
                                 Content="&#xE72C;"
                                 ToolTip="Обновить устройства сейчас"
                                 Command="{Binding RefreshCommand}"
-                                Margin="0,0,6,0"/>
+                                Margin="0,0,8,0"/>
                         <Button Style="{StaticResource IconButtonStyle}"
-                                Width="32" Height="32" FontSize="10.5"
+                                Width="30" Height="30" FontSize="10"
                                 Content="&#xE921;"
                                 ToolTip="Свернуть"
+                                Margin="0,0,5,0"
                                 Click="OnMinimizeClick"/>
                         <Button Style="{StaticResource IconButtonStyle}"
-                                Width="32" Height="32" FontSize="10.5"
+                                Width="30" Height="30" FontSize="10"
                                 Content="&#xE922;"
                                 ToolTip="Развернуть / Восстановить"
+                                Margin="0,0,5,0"
                                 Click="OnMaximizeClick"/>
                         <Button Style="{StaticResource CloseWindowButtonStyle}"
-                                Width="32" Height="32" FontSize="10.5"
+                                Width="30" Height="30" FontSize="10"
                                 Content="&#xE8BB;"
                                 ToolTip="Закрыть (свернуть в трей)"
                                 Click="OnCloseClick"/>
@@ -455,152 +461,187 @@
                 </Border>
             </StackPanel>
 
-            <!-- ==================== 1. DEVICES HOME VIEW ==================== -->
+            <!-- ==================== 1. DEVICES HOME VIEW (APPLE GAMES HERO + LIQUID GLASS) ==================== -->
             <Grid Grid.Row="2"
                   Visibility="{Binding IsDevicesView, Converter={StaticResource BoolToVis}}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Header -->
-                <Grid Grid.Row="0" Margin="24,18,24,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
+                <!-- Signature Apple Games Ambient Crimson Hero Banner -->
+                <Border Grid.Row="0"
+                        Margin="24,18,24,14"
+                        Padding="22,18"
+                        CornerRadius="24"
+                        Background="{DynamicResource AppleHeroCrimsonBrush}"
+                        BorderBrush="{DynamicResource AppleGlassBorderBrush}"
+                        BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Text="Подключённые устройства"
-                                   FontFamily="{StaticResource DisplayFont}"
-                                   FontSize="23"
-                                   FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding HeaderSubtitle}"
-                                   FontSize="12.5"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Margin="0,3,0,0"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Glossy 3D Apple Coral-Red Squircle Hero Icon -->
+                            <Border Width="52" Height="52" CornerRadius="15"
+                                    Background="{DynamicResource AppleBrandSquircleBrush}"
+                                    BorderBrush="#48FFFFFF" BorderThickness="1"
+                                    Margin="0,0,16,0" VerticalAlignment="Center">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.42" Color="#FF3B30"/>
+                                </Border.Effect>
+                                <TextBlock Text="&#xE83F;" FontFamily="{StaticResource FluentIconFont}" FontSize="23"
+                                           Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                                <TextBlock Text="ЦЕНТР УСТРОЙСТВ"
+                                           FontSize="10.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           Margin="0,0,0,2"/>
+                                <TextBlock Text="Подключённые устройства"
+                                           FontFamily="{StaticResource DisplayFont}"
+                                           FontSize="24" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding HeaderSubtitle}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                                    <TextBlock Text="Только активные"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,9,0"/>
+                                    <CheckBox Style="{StaticResource FluentToggleSwitch}"
+                                              ToolTip="Скрывать отключённые устройства на главном экране"
+                                              IsChecked="{Binding HideDisconnectedDevices, Mode=TwoWay}"/>
+                                </StackPanel>
+                                <Button Style="{StaticResource AccentButtonStyle}"
+                                        Padding="16,8"
+                                        Command="{Binding RefreshCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                        <TextBlock Text="Обновить" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Liquid Glass KPI Strip + 1-Click Quick Action Pills -->
+                        <Grid Margin="0,15,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Connected KPI Glass Pill -->
+                                <Border CornerRadius="14" Padding="12,6" Margin="0,0,8,4"
+                                        Background="{DynamicResource SubtleBackgroundBrush}"
+                                        BorderBrush="{DynamicResource AppleGlassBorderBrush}"
+                                        BorderThickness="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="7" Height="7" Fill="{DynamicResource BatteryGreenBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center">
+                                            <Run Text="Активно: "/><Run Text="{Binding ConnectedCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Battery Health KPI Pill -->
+                                <Border CornerRadius="14" Padding="12,6" Margin="0,0,8,4"
+                                        Background="{DynamicResource SubtleBackgroundBrush}"
+                                        BorderBrush="{DynamicResource AppleGlassBorderBrush}"
+                                        BorderThickness="1"
+                                        Visibility="{Binding HasConnectedBadge, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE83F;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource BatteryGreenBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasLowBatteryDevices}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource BatteryYellowBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding BatteryHealthSummaryText}" FontSize="12" FontWeight="Medium" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Charging KPI Pill -->
+                                <Border CornerRadius="14" Padding="12,6" Margin="0,0,8,4"
+                                        Background="{DynamicResource AccentSoftBrush}"
+                                        Visibility="{Binding HasChargingDevices, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE945;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{Binding ChargingSummaryText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                            </WrapPanel>
+
+                            <!-- Frosted Liquid Glass Quick Actions -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource FluentButtonStyle}"
+                                        Padding="12,6" FontSize="12" Margin="0,0,7,0"
+                                        ToolTip="Создать быструю заметку поверх любых окон"
+                                        Command="{Binding QuickCreateNoteCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE70B;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Заметка" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource FluentButtonStyle}"
+                                        Padding="12,6" FontSize="12" Margin="0,0,7,0"
+                                        ToolTip="Открыть быстрый QR-код для ссылки или текста"
+                                        Command="{Binding QuickOpenQrCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xED14;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="QR-код" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource FluentButtonStyle}"
+                                        Padding="12,6" FontSize="12" Margin="0,0,7,0"
+                                        ToolTip="Открыть управление RGB-подсветкой компьютера"
+                                        Command="{Binding ShowPcRgbViewCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="RGB ПК" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource FluentButtonStyle}"
+                                        Padding="12,6" FontSize="12"
+                                        ToolTip="Быстро включить или выключить снег на рабочем столе"
+                                        Command="{Binding ToggleWinterQuickCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#x2744;" FontFamily="Segoe UI Symbol" FontSize="12.5"
+                                                   Foreground="{DynamicResource WinterAccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock VerticalAlignment="Center">
+                                            <Run Text="Снег: "/><Run Text="{Binding WinterStatusBadgeText, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                            <TextBlock Text="Только активные"
-                                       FontSize="12.5"
-                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,8,0"/>
-                            <CheckBox Style="{StaticResource FluentToggleSwitch}"
-                                      ToolTip="Скрывать отключённые устройства на главном экране"
-                                      IsChecked="{Binding HideDisconnectedDevices, Mode=TwoWay}"/>
-                        </StackPanel>
-                        <Button Style="{StaticResource FluentButtonStyle}"
-                                Command="{Binding RefreshCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Обновить" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-
-                <!-- Compact Status KPI Strip + Discoverable 1-Click Quick Actions -->
-                <Grid Grid.Row="1" Margin="24,0,24,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Connected KPI Pill -->
-                        <Border CornerRadius="9" Padding="11,6" Margin="0,0,8,4"
-                                Background="{DynamicResource CardBackgroundBrush}"
-                                BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Fill="{DynamicResource BatteryGreenBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center">
-                                    <Run Text="Активно: "/><Run Text="{Binding ConnectedCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                </TextBlock>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Battery Health KPI Pill (only shown when at least 1 device is connected) -->
-                        <Border CornerRadius="9" Padding="11,6" Margin="0,0,8,4"
-                                Background="{DynamicResource CardBackgroundBrush}"
-                                BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1"
-                                Visibility="{Binding HasConnectedBadge, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE83F;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="{DynamicResource BatteryGreenBrush}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding HasLowBatteryDevices}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource BatteryYellowBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <TextBlock Text="{Binding BatteryHealthSummaryText}" FontSize="12" FontWeight="Medium" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Charging KPI Pill (only shown when something is charging) -->
-                        <Border CornerRadius="9" Padding="11,6" Margin="0,0,8,4"
-                                Background="{DynamicResource AccentSoftBrush}"
-                                Visibility="{Binding HasChargingDevices, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE945;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                <TextBlock Text="{Binding ChargingSummaryText}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                    </WrapPanel>
-
-                    <!-- Discoverable 1-Click Quick Actions -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource FluentButtonStyle}"
-                                Padding="10,5" FontSize="12" Margin="0,0,6,0"
-                                ToolTip="Создать быструю заметку поверх любых окон"
-                                Command="{Binding QuickCreateNoteCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE70B;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="+ Заметка" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource FluentButtonStyle}"
-                                Padding="10,5" FontSize="12" Margin="0,0,6,0"
-                                ToolTip="Открыть быстрый QR-код для ссылки или текста"
-                                Command="{Binding QuickOpenQrCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xED14;" FontFamily="{StaticResource FluentIconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="QR-код" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource FluentButtonStyle}"
-                                Padding="10,5" FontSize="12"
-                                ToolTip="Быстро включить или выключить снег на рабочем столе"
-                                Command="{Binding ToggleWinterQuickCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#x2744;" FontFamily="Segoe UI Symbol" FontSize="12.5"
-                                           Foreground="{DynamicResource WinterAccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock VerticalAlignment="Center">
-                                    <Run Text="Снег: "/><Run Text="{Binding WinterStatusBadgeText, Mode=OneWay}" FontWeight="SemiBold"/>
-                                </TextBlock>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
+                </Border>
 
                 <!-- Bluetooth Disabled Alert Banner -->
-                <Border Grid.Row="2"
+                <Border Grid.Row="1"
                         Margin="24,0,24,12"
-                        Padding="14,10"
-                        CornerRadius="10"
+                        Padding="15,11"
+                        CornerRadius="16"
                         Background="{DynamicResource WarningSoftBrush}"
-                        BorderBrush="#45F59E0B"
+                        BorderBrush="#48FF9F0A"
                         BorderThickness="1"
                         Visibility="{Binding ShowBluetoothWarning, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
@@ -612,10 +653,10 @@
                 </Border>
 
                 <!-- Device Cards Grid (Scrollable with wide draggable side scrollbar) -->
-                <ScrollViewer Grid.Row="3"
+                <ScrollViewer Grid.Row="2"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
-                              Padding="18,2,10,24">
+                              Padding="18,0,10,24">
                     <Grid>
                         <!-- Friendly Actionable Empty State -->
                         <StackPanel Visibility="{Binding HasNoMainDevices, Converter={StaticResource BoolToVis}}"
@@ -832,11 +873,13 @@
                           HorizontalScrollBarVisibility="Disabled"
                           Padding="24,18,14,28">
                 <StackPanel MaxWidth="820" HorizontalAlignment="Stretch">
-                    <!-- Hero Master Toggle Card -->
+                    <!-- Hero Master Toggle Card (Apple Sapphire Ambient Glow) -->
                     <Border Style="{StaticResource SettingsGroupCardStyle}"
-                            Padding="20,18"
+                            CornerRadius="24"
+                            Padding="22,20"
                             Margin="0,0,0,16"
-                            BorderBrush="{DynamicResource WinterSoftBrush}">
+                            Background="{DynamicResource AppleHeroWinterBrush}"
+                            BorderBrush="{DynamicResource AppleGlassBorderBrush}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -844,18 +887,27 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <Border Width="48" Height="48" CornerRadius="14"
-                                    Background="{DynamicResource WinterSoftBrush}"
-                                    Margin="0,0,16,0" VerticalAlignment="Center">
+                            <Border Width="52" Height="52" CornerRadius="15"
+                                    Margin="0,0,16,0" VerticalAlignment="Center"
+                                    BorderBrush="#40FFFFFF" BorderThickness="1">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#64D2FF" Offset="0"/>
+                                        <GradientStop Color="#0A84FF" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
                                 <TextBlock Text="&#x2744;" FontFamily="Segoe UI Symbol" FontSize="24"
-                                           Foreground="{DynamicResource WinterAccentBrush}"
+                                           Foreground="White"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
 
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                                <TextBlock Text="АТМОСФЕРА РАБОЧЕГО СТОЛА"
+                                           FontSize="10.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource WinterAccentBrush}" Margin="0,0,0,2"/>
                                 <TextBlock Text="Зима на рабочем столе"
                                            FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="20" FontWeight="SemiBold"/>
+                                           FontSize="22" FontWeight="Bold"/>
                                 <TextBlock Text="Плавный снег 60+ FPS строго за открытыми окнами, сугробы на окнах и панели задач, снежки, гирлянды, снегоуборщики и живые обои. 0% нагрузки в играх и при выключении."
                                            FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                            TextWrapping="Wrap" Margin="0,3,0,0"/>
@@ -1204,35 +1256,44 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Sticky Settings Header + Instant Category Filter Pills -->
+                <!-- Sticky Settings Header + Apple Segmented Category Pills -->
                 <Border Grid.Row="0"
-                        Padding="24,18,24,12"
+                        Padding="24,18,24,14"
                         BorderBrush="{DynamicResource DividerBrush}"
                         BorderThickness="0,0,0,1">
                     <StackPanel>
+                        <TextBlock Text="ПАРАМЕТРЫ СИСТЕМЫ"
+                                   FontSize="10.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
                         <TextBlock Text="Настройки"
                                    FontFamily="{StaticResource DisplayFont}"
-                                   FontSize="23" FontWeight="SemiBold"/>
+                                   FontSize="24" FontWeight="Bold"/>
                         <TextBlock Text="Все изменения сохраняются автоматически и переносятся при обновлении приложения."
                                    FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="0,3,0,12"/>
 
-                        <WrapPanel Orientation="Horizontal">
-                            <RadioButton Content="Все" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="11,5" Margin="0,0,4,4"
-                                         IsChecked="{Binding IsSettingsCatAll, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                            <RadioButton Content="Общие и тема" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="11,5" Margin="0,0,4,4"
-                                         IsChecked="{Binding IsSettingsCatGeneral, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                            <RadioButton Content="Панель задач" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="11,5" Margin="0,0,4,4"
-                                         IsChecked="{Binding IsSettingsCatTaskbar, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                            <RadioButton Content="Клавиши и QR" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="11,5" Margin="0,0,4,4"
-                                         IsChecked="{Binding IsSettingsCatTools, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                            <RadioButton Content="Уведомления" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="11,5" Margin="0,0,4,4"
-                                         IsChecked="{Binding IsSettingsCatNotifications, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                            <RadioButton Content="Устройства" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="11,5" Margin="0,0,4,4"
-                                         IsChecked="{Binding IsSettingsCatDevices, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                            <RadioButton Content="Обновления" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="11,5" Margin="0,0,0,4"
-                                         IsChecked="{Binding IsSettingsCatAbout, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                        </WrapPanel>
+                        <Border CornerRadius="18" Padding="4"
+                                Background="{DynamicResource AppleSegmentedTrackBrush}"
+                                BorderBrush="{DynamicResource AppleGlassBorderBrush}"
+                                BorderThickness="1"
+                                HorizontalAlignment="Left">
+                            <WrapPanel Orientation="Horizontal">
+                                <RadioButton Content="Все" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="12,5.5" Margin="0,0,2,0"
+                                             IsChecked="{Binding IsSettingsCatAll, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
+                                <RadioButton Content="Общие и тема" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="12,5.5" Margin="0,0,2,0"
+                                             IsChecked="{Binding IsSettingsCatGeneral, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
+                                <RadioButton Content="Панель задач" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="12,5.5" Margin="0,0,2,0"
+                                             IsChecked="{Binding IsSettingsCatTaskbar, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
+                                <RadioButton Content="Клавиши и QR" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="12,5.5" Margin="0,0,2,0"
+                                             IsChecked="{Binding IsSettingsCatTools, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
+                                <RadioButton Content="Уведомления" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="12,5.5" Margin="0,0,2,0"
+                                             IsChecked="{Binding IsSettingsCatNotifications, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
+                                <RadioButton Content="Устройства" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="12,5.5" Margin="0,0,2,0"
+                                             IsChecked="{Binding IsSettingsCatDevices, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
+                                <RadioButton Content="Обновления" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="12,5.5"
+                                             IsChecked="{Binding IsSettingsCatAbout, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
+                            </WrapPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
 
