@@ -446,10 +446,93 @@ public static class RadioDongleParsers
         return new ParsedBattery(decryptedPct, status, true);
     }
 
-    // === MCHOSE HEADSET 0x55 0x65 PROTOCOL (V9 Turbo+ 3837:600A, V9 Pro 291D:385D, S9 Pro, X9) ===
+    // === MCHOSE HEADSET PROTOCOLS ===
+    // 1) C-Media 0x55 0x65 (V9 Turbo+ 3837:600A, V9 Turbo 3837:6009/600D, V9 Pro 291D:385D / 0D8C:0343, S9/X9 3837:6008/6045)
+    // 2) Bestechnic 0x55 0xAA (V9 Pro 2 3837:6011, R9 3837:6013 — UsagePage 0xFF07 / Usage 0x0222)
 
     /// <summary>
-    /// Builds the 64-byte interrupt query for MCHOSE wireless headsets (UsagePage 0xFF90 / Usage 0x0001):
+    /// Builds the 64-byte Bestechnic M-HUB audio battery query for MCHOSE V9 Pro 2 (3837:6011) / R9 (3837:6013):
+    /// [0]=0x55 (Report ID), [1]=0xAA (Start), [2]=0x01 (Ver), [3]=0x00 (Flags), [4]=0x01 (Len),
+    /// [5]=0x00, [6]=0x01 (Request), [7]=0x0B (Read Battery), rest 0x00.
+    /// </summary>
+    public static byte[] BuildMchoseBestechnicBatteryRequest(int reportLength = 64)
+    {
+        int len = Math.Max(reportLength, 64);
+        var buf = new byte[len];
+        buf[0] = 0x55;
+        buf[1] = 0xAA;
+        buf[2] = 0x01;
+        buf[3] = 0x00;
+        buf[4] = 0x01;
+        buf[5] = 0x00;
+        buf[6] = 0x01;
+        buf[7] = 0x0B;
+        return buf;
+    }
+
+    /// <summary>
+    /// Validates the Bestechnic / M-HUB 0xAA audio frame XOR checksum (frame starts at 0xAA after Report ID 0x55).
+    /// </summary>
+    public static bool IsMchoseBestechnicChecksumValid(ReadOnlySpan<byte> frame)
+    {
+        if (frame.Length < 8)
+            return false;
+
+        byte flags = frame[2];
+        byte length = frame[3];
+        if (length < 1 || frame.Length < 7 + length)
+            return false;
+
+        int checksumIndex = 7 + length - 1;
+        byte xor = (byte)(flags ^ length ^ frame[4] ^ frame[5] ^ frame[6]);
+        for (int i = 7; i < checksumIndex; i++)
+            xor ^= frame[i];
+
+        byte expected = (flags & 0x01) != 0 ? xor : (byte)0;
+        return frame[checksumIndex] == expected;
+    }
+
+    /// <summary>
+    /// Parses MCHOSE Bestechnic 0x55 0xAA battery reply (msg 0x0001 / sub 0x0B) or notification (msg 0x0004 / sub 0x22).
+    /// Returns IsHeadsetAsleep = true when the dongle replies cleanly with presence byte == 0 (headset powered off / sleeping).
+    /// </summary>
+    public static (ParsedBattery Battery, bool IsHeadsetAsleep) ParseMchoseBestechnicBatteryResponse(ReadOnlySpan<byte> report)
+    {
+        if (report.Length < 10 || report[0] != 0x55)
+            return (default, false);
+
+        var f = report[1..];
+        if (f[0] != 0xAA || f[1] != 0x01 || f[4] != 0x00)
+            return (default, false);
+
+        bool isReply = f[5] == 0x01 && f[6] == 0x0B;
+        bool isNotify = f[5] == 0x04 && f[6] == 0x22;
+        if (!isReply && !isNotify)
+            return (default, false);
+
+        if (f[3] < 3 || !IsMchoseBestechnicChecksumValid(f))
+            return (default, false);
+
+        // Body starts at f[7] (report[8]): [0] = presence (0 = off/asleep), [1] = (charging << 7) | percent
+        byte presence = f[7];
+        if (presence == 0)
+            return (default, true);
+
+        byte rawLevel = f[8];
+        int pct = rawLevel & 0x7F;
+        if (pct > 100)
+            return (default, false);
+
+        bool charging = (rawLevel & 0x80) != 0;
+        var status = charging
+            ? (pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+
+        return (new ParsedBattery(pct, status, true), false);
+    }
+
+    /// <summary>
+    /// Builds the 64-byte interrupt query for C-Media MCHOSE wireless headsets (UsagePage 0xFF90 / Usage 0x0001):
     /// [0]=0x55, [1]=0x65, [2]=0x01, rest 0x00.
     /// </summary>
     public static byte[] BuildMchoseHeadsetBatteryRequest(int reportLength = 64)
@@ -473,8 +556,8 @@ public static class RadioDongleParsers
     }
 
     /// <summary>
-    /// Parses MCHOSE V9 Turbo+ / V9 Pro / X9 headset reply: [0]=0x55, [1]=0x65, [2]=percent (1..100), [3]=status.
-    /// Status byte 0x1A indicates a degraded RF link / unavailable reading (NOT charging, NOT 0%) and must be discarded.
+    /// Parses MCHOSE V9 Turbo+ / V9 Pro / X9 C-Media reply: [0]=0x55, [1]=0x65, [2]=percent (1..100), [3]=status.
+    /// Status byte 0x1A = asleep/unavailable; 0x02 = discharging; 0x00/0x03 = charging; 0x04 = full.
     /// </summary>
     public static ParsedBattery ParseMchoseHeadsetBatteryResponse(ReadOnlySpan<byte> resp)
     {
@@ -489,11 +572,18 @@ public static class RadioDongleParsers
         byte pct = resp[off + 2];
         byte statusByte = resp[off + 3];
 
-        // 55 65 00 1A = degraded link / unavailable reading (never report as 0% or charging!)
+        // 55 65 00 1A = degraded link / headset asleep (never report as 0% or charging!)
         if (statusByte == 0x1A || pct == 0 || pct > 100)
             return default;
 
-        return new ParsedBattery(pct, BatteryStatus.Discharging, true);
+        var status = statusByte switch
+        {
+            0x04 => BatteryStatus.Full,
+            0x00 or 0x03 => pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging,
+            _ => BatteryStatus.Discharging
+        };
+
+        return new ParsedBattery(pct, status, true);
     }
 
     // === MCHOSE 4D-FRAME MOUSE PROTOCOL (VID 0x3837: K7 Ultra, K7 V2 Ultra+, A5 V3, A7 V3) ===
@@ -574,10 +664,15 @@ public static class RadioDongleParsers
 
     public static bool IsMchoseHeadset(ushort vid, ushort pid, string? productName)
     {
-        if (vid == MchoseG3Vid && pid is 0x600A or 0x6009 or 0x600B or 0x600C)
+        if (vid == MchoseG3Vid && pid is 0x6009 or 0x600A or 0x600B or 0x600C or 0x600D or 0x6011 or 0x6013 or 0x6045)
             return true;
 
         if (vid == MchoseV9ProVid && pid == 0x385D)
+            return true;
+
+        if (vid == 0x0D8C && pid == 0x0343 &&
+            !string.IsNullOrWhiteSpace(productName) &&
+            productName.Contains("mchose", StringComparison.OrdinalIgnoreCase))
             return true;
 
         if (!string.IsNullOrWhiteSpace(productName))
@@ -587,6 +682,7 @@ public static class RadioDongleParsers
                 (n.Contains("v9", StringComparison.Ordinal) ||
                  n.Contains("s9", StringComparison.Ordinal) ||
                  n.Contains("x9", StringComparison.Ordinal) ||
+                 n.Contains("r9", StringComparison.Ordinal) ||
                  n.Contains("g9", StringComparison.Ordinal) ||
                  n.Contains("headset", StringComparison.Ordinal) ||
                  n.Contains("headphone", StringComparison.Ordinal)))

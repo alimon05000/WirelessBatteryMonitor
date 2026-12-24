@@ -604,9 +604,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Полный редизайн всего приложения в стиле Apple / iOS 26 Liquid Glass (Apple Games) 🍎: глубокий чёрный OLED-фон (#000000), объёмные карточки-сквирклы (#1C1C1E с радиусом 20–24px и верхним стеклянным бликом), фирменный кораллово-красный акцент (#FF453A) и атмосферные градиентные Hero-шапки во всех разделах.\n" +
-        "• Фирменные элементы управления Apple во всём интерфейсе: зелёные тумблеры Apple (48×28), ползунки с белой плавающей ручкой, круглые стеклянные кнопки, капсульные кнопки-пилюли, сегментированные переключатели, панель в Taskbar в стиле Dynamic Island и обновлённый Control Center Flyout.\n" +
-        "• Обновлённая светлая тема Apple Grouped Light (#F2F2F7 + белоснежные карточки) и полная сохранность всех функций — RGB Подсветка ПК, Кастомизация Windows 11, Зима на рабочем столе, Аудиоцентр, Калибровка геймпадов, Заметки и QR-код!";
+        "• Добавлено чтение реального заряда и статуса зарядки для наушников MCHOSE V9 Pro 2 (3837:6011) и MCHOSE R9 (3837:6013) на чипсете Bestechnic (2.4 ГГц HID, UsagePage 0xFF07:0x0222, протокол 0x55 0xAA с проверкой XOR-контрольной суммы и определением сна гарнитуры).\n" +
+        "• Улучшено отображение статуса зарядки и полного заряда для гарнитур MCHOSE V9 Turbo+ / V9 Pro / V9 Turbo / S9 / X9 на чипсете C-Media.\n" +
+        "• Сохранены полный Apple Liquid Glass дизайн v1.11.0 (OLED Dark + Apple Light), RGB Подсветка ПК, Кастомизация Windows 11, Зима на рабочем столе и все функции мониторинга.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -618,7 +618,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Полный редизайн всего приложения в стиле Apple Liquid Glass (OLED Dark + Apple Light): новые карточки, зелёные переключатели, стеклянные пилюли и градиентные Hero-шапки!");
+                "Добавлена поддержка реального заряда и зарядки для наушников MCHOSE V9 Pro 2 и R9 (Bestechnic 2.4 ГГц) + улучшен статус зарядки V9 Turbo+ / V9 Pro!");
         }
     }
 

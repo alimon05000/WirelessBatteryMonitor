@@ -433,5 +433,89 @@ public class RadioDongleTests
         var pg7 = RadioDongleParsers.ParseMchoseG7BatteryResponse(g7Resp);
         Assert.True(pg7.IsValid);
         Assert.Equal(64, pg7.Percent);
+
+        // MCHOSE V9 Turbo+ C-Media charging/full status codes (0x03 charging, 0x04 full)
+        var hsCharging = new byte[64];
+        hsCharging[0] = 0x55; hsCharging[1] = 0x65; hsCharging[2] = 60; hsCharging[3] = 0x03;
+        var parsedChg = RadioDongleParsers.ParseMchoseHeadsetBatteryResponse(hsCharging);
+        Assert.True(parsedChg.IsValid);
+        Assert.Equal(60, parsedChg.Percent);
+        Assert.Equal(BatteryStatus.Charging, parsedChg.Status);
+
+        var hsFull = new byte[64];
+        hsFull[0] = 0x55; hsFull[1] = 0x65; hsFull[2] = 100; hsFull[3] = 0x04;
+        var parsedFull = RadioDongleParsers.ParseMchoseHeadsetBatteryResponse(hsFull);
+        Assert.True(parsedFull.IsValid);
+        Assert.Equal(100, parsedFull.Percent);
+        Assert.Equal(BatteryStatus.Full, parsedFull.Status);
+    }
+
+    [Fact]
+    public void MchoseBestechnicV9Pro2Protocol_BuildsRequestValidatesChecksumAndParsesAllStates()
+    {
+        // Discovery & classification for MCHOSE V9 Pro 2 (3837:6011, bestechnic) & R9 (3837:6013)
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x3837, 0x6011, "MCHOSE V9 Pro 2", "bestechnic"));
+        Assert.True(RadioDongleParsers.IsMchoseHeadset(0x3837, 0x6011, "MCHOSE V9 Pro 2"));
+        Assert.True(RadioDongleParsers.IsMchoseHeadset(0x3837, 0x6013, "MCHOSE R9"));
+
+        // Request frame format: 55 AA 01 00 01 00 01 0B 00 ... (64 bytes)
+        var req = RadioDongleParsers.BuildMchoseBestechnicBatteryRequest(64);
+        Assert.Equal(64, req.Length);
+        Assert.Equal(new byte[] { 0x55, 0xAA, 0x01, 0x00, 0x01, 0x00, 0x01, 0x0B }, req[..8]);
+
+        // Helper to build a valid Bestechnic 0x55 0xAA reply or notification frame with XOR checksum
+        static byte[] MakeBestechnicReply(byte flags, byte msgLo, byte subCmd, byte presence, byte packedLevel)
+        {
+            var r = new byte[64];
+            r[0] = 0x55; // Report ID
+            r[1] = 0xAA; // Start
+            r[2] = 0x01; // Version
+            r[3] = flags;
+            r[4] = 0x03; // Length = subCmd + presence + packedLevel (wait: body has 2 bytes + checksum = len 3)
+            r[5] = 0x00;
+            r[6] = msgLo;
+            r[7] = subCmd;
+            r[8] = presence;
+            r[9] = packedLevel;
+            byte xor = (byte)(r[3] ^ r[4] ^ r[5] ^ r[6] ^ r[7] ^ r[8] ^ r[9]);
+            r[10] = (flags & 1) != 0 ? xor : (byte)0;
+            return r;
+        }
+
+        // 1. Discharging 82% (flags=1 with XOR checksum)
+        var discharging = MakeBestechnicReply(flags: 0x01, msgLo: 0x01, subCmd: 0x0B, presence: 0x01, packedLevel: 82);
+        var (b1, asleep1) = RadioDongleParsers.ParseMchoseBestechnicBatteryResponse(discharging);
+        Assert.False(asleep1);
+        Assert.True(b1.IsValid);
+        Assert.Equal(82, b1.Percent);
+        Assert.Equal(BatteryStatus.Discharging, b1.Status);
+
+        // 2. Charging 65% (bit 7 set -> 0x80 | 65)
+        var charging = MakeBestechnicReply(flags: 0x01, msgLo: 0x01, subCmd: 0x0B, presence: 0x01, packedLevel: (byte)(0x80 | 65));
+        var (b2, asleep2) = RadioDongleParsers.ParseMchoseBestechnicBatteryResponse(charging);
+        Assert.False(asleep2);
+        Assert.True(b2.IsValid);
+        Assert.Equal(65, b2.Percent);
+        Assert.Equal(BatteryStatus.Charging, b2.Status);
+
+        // 3. Full 100% on async notification (msgLo=0x04, subCmd=0x22, flags=0 no checksum)
+        var notifyFull = MakeBestechnicReply(flags: 0x00, msgLo: 0x04, subCmd: 0x22, presence: 0x01, packedLevel: (byte)(0x80 | 100));
+        var (b3, asleep3) = RadioDongleParsers.ParseMchoseBestechnicBatteryResponse(notifyFull);
+        Assert.False(asleep3);
+        Assert.True(b3.IsValid);
+        Assert.Equal(100, b3.Percent);
+        Assert.Equal(BatteryStatus.Full, b3.Status);
+
+        // 4. Headset off / asleep (presence == 0) -> MUST return asleep=true, IsValid=false (never 0%!)
+        var asleepFrame = MakeBestechnicReply(flags: 0x01, msgLo: 0x01, subCmd: 0x0B, presence: 0x00, packedLevel: 0);
+        var (b4, asleep4) = RadioDongleParsers.ParseMchoseBestechnicBatteryResponse(asleepFrame);
+        Assert.True(asleep4);
+        Assert.False(b4.IsValid);
+
+        // 5. Corrupted checksum must be rejected
+        discharging[10] ^= 0xFF;
+        var (b5, asleep5) = RadioDongleParsers.ParseMchoseBestechnicBatteryResponse(discharging);
+        Assert.False(asleep5);
+        Assert.False(b5.IsValid);
     }
 }

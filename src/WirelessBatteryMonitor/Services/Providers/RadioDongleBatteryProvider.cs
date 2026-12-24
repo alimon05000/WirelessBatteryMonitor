@@ -130,10 +130,19 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 }
             }
 
+            bool skipGenericOem = false;
+            if (primary.VendorId is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid
+                                 or RadioDongleParsers.MchoseV9ProVid or RadioDongleParsers.MchoseG7Vid ||
+                (bestProduct?.Contains("mchose", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                if (devType == DeviceType.Headphones || RadioDongleParsers.IsMchoseHeadset(primary.VendorId, primary.ProductId, bestProduct))
+                    skipGenericOem = true;
+            }
+
             // === Step 2: Universal Cross-Brand Read-Only OEM Probe Chain ===
             // Covers Lamzu, AULA, MCHOSE CompX/G-series, VXE, VGN, ATK, Darmoshark, Ajazz, Attack Shark,
             // Redragon, Royal Kludge, Epomaker, Akko, Pulsar, Ardor, Dark Project, Keychron QMK, and OEM dongles.
-            if (!battery.IsValid)
+            if (!battery.IsValid && !skipGenericOem)
             {
                 var (oemBatt, oemLabel) = await TryReadUniversalOemBatteryAsync(list, devType, ct);
                 if (oemBatt.IsValid)
@@ -533,8 +542,55 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 
     private static ParsedBattery TryReadMchoseHeadsetBattery(List<HidNative.HidDeviceInfo> interfaces, CancellationToken ct)
     {
-        // Prioritize UsagePage 0xFF90 / Usage 0x0001 (64/64 Interrupt) — verified on MCHOSE V9 Turbo+ (3837:600A)
-        // Avoid touching C-Media audio/feature endpoints (0xFF21 / 0xFF22 / 0xFF82) when 0xFF90 exists!
+        // 1. Bestechnic M-HUB 0x55 0xAA Audio Protocol (UsagePage 0xFF07 / Usage 0x0222, 64/64 Interrupt)
+        //    Used by MCHOSE V9 Pro 2 (3837:6011), R9 (3837:6013), and other Bestechnic MCHOSE headsets.
+        var bestechnicCandidates = interfaces
+            .Where(x => x.UsagePage == 0xFF07 && x.Usage == 0x0222 && x.InputReportLength >= 64 && x.OutputReportLength >= 64)
+            .ToList();
+
+        foreach (var iface in bestechnicCandidates)
+        {
+            if (ct.IsCancellationRequested) break;
+
+            for (int attempt = 0; attempt < 2 && !ct.IsCancellationRequested; attempt++)
+            {
+                var req = RadioDongleParsers.BuildMchoseBestechnicBatteryRequest(iface.OutputReportLength);
+                bool sawAsleepReply = false;
+                var resp = SendSingleHandleInterruptQuery(
+                    iface, req, writeTimeoutMs: 400, readWindowMs: 1000, ct,
+                    responseMatcher: r =>
+                    {
+                        var (batt, asleep) = RadioDongleParsers.ParseMchoseBestechnicBatteryResponse(r);
+                        if (asleep)
+                        {
+                            sawAsleepReply = true;
+                            return true; // Stop waiting cleanly — dongle confirmed headset is off/asleep
+                        }
+                        return batt.IsValid;
+                    },
+                    flushInputQueue: true);
+
+                if (sawAsleepReply)
+                    return default;
+
+                if (resp is not null)
+                {
+                    var (parsed, asleep) = RadioDongleParsers.ParseMchoseBestechnicBatteryResponse(resp);
+                    if (asleep) return default;
+                    if (parsed.IsValid) return parsed;
+                }
+
+                if (attempt == 0 && !ct.IsCancellationRequested)
+                    Thread.Sleep(120);
+            }
+
+            // Do not send C-Media 55 65 frames to a Bestechnic FF07:0222 endpoint
+            return default;
+        }
+
+        // 2. C-Media 0x55 0x65 Protocol (UsagePage 0xFF90 / Usage 0x0001, 64/64 Interrupt)
+        //    Verified on MCHOSE V9 Turbo+ (3837:600A), V9 Turbo (3837:6009/600D), V9 Pro (291D:385D / 0D8C:0343), S9/X9.
+        //    Avoid touching C-Media audio/feature endpoints (0xFF21 / 0xFF22 / 0xFF82) when 0xFF90 exists!
         var candidates = interfaces
             .Where(x => x.UsagePage == 0xFF90 && x.InputReportLength is 64 or 65 && x.OutputReportLength is 64 or 65)
             .ToList();
@@ -542,7 +598,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         if (candidates.Count == 0)
         {
             candidates = interfaces
-                .Where(x => x.UsagePage >= 0xFF00 && x.UsagePage is not (0xFF21 or 0xFF22 or 0xFF82) &&
+                .Where(x => x.UsagePage >= 0xFF00 && x.UsagePage is not (0xFF21 or 0xFF22 or 0xFF07) &&
                             x.InputReportLength is 64 or 65 && x.OutputReportLength is 64 or 65)
                 .Take(2)
                 .ToList();
@@ -640,13 +696,17 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         int writeTimeoutMs,
         int readWindowMs,
         CancellationToken ct,
-        Func<byte[], bool> responseMatcher)
+        Func<byte[], bool> responseMatcher,
+        bool flushInputQueue = false)
     {
         try
         {
             using var handle = HidNative.OpenHidOverlapped(iface.DevicePath, writeAccess: true);
             if (handle.IsInvalid)
                 return null;
+
+            if (flushInputQueue)
+                HidNative.HidD_FlushQueue(handle);
 
             if (!HidNative.WriteWithTimeout(handle, request, writeTimeoutMs))
                 return null;
