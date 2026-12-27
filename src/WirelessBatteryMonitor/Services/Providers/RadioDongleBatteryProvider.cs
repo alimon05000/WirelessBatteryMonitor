@@ -82,6 +82,8 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             else
             {
                 _lastProbeAttemptMs[fallbackId] = nowMs;
+            bool skipGenericOem = false;
+
             // === Step 1: Brand-specific verified read-only HID protocols ===
             if (primary.VendorId == RadioDongleParsers.RazerVid)
             {
@@ -118,6 +120,26 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 battery = await TryReadKeychronBatteryAsync(list, ct);
                 if (battery.IsValid) providerLabel = "Keychron 2.4 GHz HID";
             }
+            else if (primary.VendorId is RadioDongleParsers.LamzuAuroraVid1 or RadioDongleParsers.LamzuAuroraVid2)
+            {
+                var (auroraBatt, auroraLabel, _) = await TryReadAuroraPage83BatteryAsync(primary.ProductId, list, ct);
+                if (auroraBatt.IsValid)
+                {
+                    battery = auroraBatt;
+                    providerLabel = auroraLabel;
+                }
+                skipGenericOem = true;
+            }
+            else if (RadioDongleParsers.IsArdorEdgeHeadset(primary.VendorId, primary.ProductId, bestProduct))
+            {
+                // ARDOR GAMING Edge Wireless (3206:0861/0871/0881) exposes only Audio + Consumer Control (000C:0001)
+                // over 2.4 GHz USB without a vendor HID battery endpoint; battery % is natively available via Bluetooth.
+                if (!list.Any(x => x.UsagePage >= 0xFF00))
+                {
+                    providerLabel = "2.4 ГГц (датчик % только по Bluetooth)";
+                    skipGenericOem = true;
+                }
+            }
             else if (primary.VendorId is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid
                                       or RadioDongleParsers.MchoseV9ProVid or RadioDongleParsers.MchoseG7Vid ||
                      (bestProduct?.Contains("mchose", StringComparison.OrdinalIgnoreCase) ?? false))
@@ -128,13 +150,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                     battery = mcBatt;
                     providerLabel = mcLabel;
                 }
-            }
 
-            bool skipGenericOem = false;
-            if (primary.VendorId is RadioDongleParsers.MchoseRealtekVid or RadioDongleParsers.MchoseG3Vid
-                                 or RadioDongleParsers.MchoseV9ProVid or RadioDongleParsers.MchoseG7Vid ||
-                (bestProduct?.Contains("mchose", StringComparison.OrdinalIgnoreCase) ?? false))
-            {
                 if (devType == DeviceType.Headphones || RadioDongleParsers.IsMchoseHeadset(primary.VendorId, primary.ProductId, bestProduct))
                     skipGenericOem = true;
             }
@@ -787,7 +803,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
     {
         var vendorIfaces = interfaces
             .Where(x => x.UsagePage >= 0xFF00)
-            .OrderByDescending(x => x.UsagePage is 0xFF02 or 0xFF05 or 0xFFFF or 0xFF60)
+            .OrderByDescending(x => x.UsagePage is 0xFF00 or 0xFF02 or 0xFF05 or 0xFFFF or 0xFF60)
             .ToList();
 
         // For wireless headsets exposing 0xFF90 64-byte interrupt endpoint (MCHOSE / C-Media ODM), try 0x55 0x65 FIRST!
@@ -809,12 +825,12 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 return (kb, "2.4 GHz Keyboard HID");
         }
 
-        // 1. Lamzu Aurora 64/65-byte Feature Report protocol (Command 0x83)
-        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength is 64 or 65).Take(3))
+        // 1. Lamzu Aurora / Attack Shark 64/65-byte Feature Report protocol (Command 0x83)
+        foreach (var iface in vendorIfaces.Where(x => x.FeatureReportLength is >= 64 and <= 128).Take(4))
         {
             if (ct.IsCancellationRequested) break;
 
-            var parsed = TryReadLamzuAuroraFeature(iface);
+            var parsed = TryReadLamzuAuroraFeature(iface, 0, out _);
             if (parsed.IsValid)
                 return (parsed, "Lamzu Aurora 2.4 GHz HID");
         }
@@ -989,39 +1005,160 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         return default;
     }
 
-    private static ParsedBattery TryReadLamzuAuroraFeature(HidNative.HidDeviceInfo iface)
+    private static async Task<(ParsedBattery Battery, string ProtocolLabel, bool IsAsleep)> TryReadAuroraPage83BatteryAsync(
+        ushort pid,
+        List<HidNative.HidDeviceInfo> interfaces,
+        CancellationToken ct)
     {
+        string label = pid is 0x0047 or 0x0046 or 0x0022 or 0x0021 or 0x003B or 0x003A
+            ? "Attack Shark 2.4 GHz HID"
+            : "Lamzu Aurora 2.4 GHz HID";
+
+        var rankedVendor = interfaces
+            .Where(x => x.UsagePage >= 0xFF00)
+            .OrderByDescending(x => ScoreAuroraInterface(pid, x))
+            .ToList();
+
+        bool sawAsleep = false;
+
+        // 1. Primary path: 64/65-byte Feature Report 0 (Command 0x83)
+        foreach (var iface in rankedVendor.Where(x => x.FeatureReportLength is >= 64 and <= 128).Take(5))
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var parsed = TryReadLamzuAuroraFeature(iface, pid, out bool ifaceAsleep);
+            if (parsed.IsValid)
+                return (parsed, label, false);
+
+            if (ifaceAsleep)
+            {
+                sawAsleep = true;
+                break;
+            }
+        }
+
+        // 2. Interrupt Output/Input fallback if no Feature Report collection answered (and mouse didn't report asleep)
+        if (!sawAsleep)
+        {
+            foreach (var iface in rankedVendor.Where(x => x.OutputReportLength is 64 or 65 && x.InputReportLength is 64 or 65).Take(3))
+            {
+                if (ct.IsCancellationRequested) break;
+
+                bool unprefixed = iface.OutputReportLength == 64;
+                var req = RadioDongleParsers.BuildLamzuAuroraBatteryRequest(iface.OutputReportLength, unprefixed);
+                var resp = await SendReadOnlyVendorQueryAsync(
+                    iface, req, ct,
+                    responseMatcher: r => RadioDongleParsers.ParseLamzuAuroraBatteryResponse(r).IsValid ||
+                                          RadioDongleParsers.IsLamzuAuroraAsleepResponse(r));
+
+                if (resp is not null)
+                {
+                    if (RadioDongleParsers.IsLamzuAuroraAsleepResponse(resp))
+                        return (default, label, true);
+
+                    var parsed = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(resp);
+                    if (parsed.IsValid)
+                        return (parsed, label, false);
+                }
+            }
+        }
+
+        return (default, label, sawAsleep);
+    }
+
+    private static int ScoreAuroraInterface(ushort pid, HidNative.HidDeviceInfo iface)
+    {
+        int score = 0;
+
+        if (pid == 0x0047)
+        {
+            // Attack Shark R5 Ultra 2.4 GHz dongle prioritizes UsagePage 0xFF00 / Usage 0x0001
+            if (iface.UsagePage == 0xFF00) score += 100;
+            else if (iface.UsagePage == 0xFFFF) score += 90;
+
+            if (iface.Usage == 0x0001) score += 50;
+            else if (iface.Usage == 0x0000) score += 20;
+        }
+        else
+        {
+            // Lamzu Maya X, Attack Shark R6/R8, Arbiter Akitsu prioritize UsagePage 0xFFFF then 0xFF00:0001
+            if (iface.UsagePage == 0xFFFF) score += 100;
+            else if (iface.UsagePage == 0xFF00) score += 85;
+
+            if (iface.Usage == 0x0001) score += 35;
+            else if (iface.Usage == 0x0000) score += 25;
+        }
+
+        if (iface.FeatureReportLength == 65) score += 25;
+        else if (iface.FeatureReportLength == 64) score += 15;
+
+        return score;
+    }
+
+    private static ParsedBattery TryReadLamzuAuroraFeature(HidNative.HidDeviceInfo iface, ushort pid, out bool isAsleep)
+    {
+        isAsleep = false;
         try
         {
-            using var handle = HidNative.CreateFile(
-                iface.DevicePath, 0,
-                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
-                IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
-
-            if (handle.IsInvalid) return default;
-
-            int len = iface.FeatureReportLength;
-            foreach (bool unprefixed in new[] { false, true })
+            // Try access=0 first (zero lock contention with vendor apps), fall back to GENERIC_READ|WRITE if driver requires it
+            foreach (uint desiredAccess in new[] { 0u, HidNative.GENERIC_READ | HidNative.GENERIC_WRITE })
             {
-                var req = RadioDongleParsers.BuildLamzuAuroraBatteryRequest(len, unprefixed);
-                if (!HidNative.HidD_SetFeature(handle, req, (uint)req.Length))
+                using var handle = HidNative.CreateFile(
+                    iface.DevicePath, desiredAccess,
+                    HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                    IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
+
+                if (handle.IsInvalid)
                     continue;
 
-                Thread.Sleep(45);
+                int len = iface.FeatureReportLength;
+                bool unprefixed = len == 64;
+                bool preferSelfTarget = pid is 0x006A or 0x0032 or 0x0054;
+                byte[] targets = preferSelfTarget ? [0x00, 0x02] : [0x02, 0x00];
 
-                var resp = new byte[len];
-                resp[0] = 0x00;
-                if (!HidNative.HidD_GetFeature(handle, resp, (uint)resp.Length))
-                    continue;
+                bool anySetFeatureSucceeded = false;
 
-                var parsed = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(resp);
-                if (parsed.IsValid)
-                    return parsed;
+                foreach (byte target in targets)
+                {
+                    int attempts = target == targets[0] ? 2 : 1;
+                    for (int attempt = 0; attempt < attempts; attempt++)
+                    {
+                        var req = RadioDongleParsers.BuildLamzuAuroraBatteryRequest(len, unprefixed, target);
+                        if (!HidNative.HidD_SetFeature(handle, req, (uint)req.Length))
+                            break;
+
+                        anySetFeatureSucceeded = true;
+                        Thread.Sleep(attempt == 0 ? 60 : 75);
+
+                        var resp = new byte[len];
+                        resp[0] = 0x00;
+                        if (!HidNative.HidD_GetFeature(handle, resp, (uint)resp.Length))
+                            continue;
+
+                        var parsed = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(resp);
+                        if (parsed.IsValid)
+                            return parsed;
+
+                        if (RadioDongleParsers.IsLamzuAuroraAsleepResponse(resp))
+                        {
+                            isAsleep = true;
+                            // Allow 2nd attempt in case the mouse just woke on the 1st query; stop after 2nd 0xA0
+                            if (attempt + 1 >= attempts)
+                                return default;
+                        }
+                    }
+
+                    if (isAsleep)
+                        return default;
+                }
+
+                if (anySetFeatureSucceeded)
+                    break;
             }
         }
         catch (Exception ex)
         {
-            LogService.Warn($"Lamzu Aurora 2.4G battery query warning: {ex.Message}");
+            LogService.Warn($"Lamzu Aurora / Attack Shark 2.4G battery query warning: {ex.Message}");
         }
 
         return default;
@@ -1108,7 +1245,8 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
         if (vid == RadioDongleParsers.EightBitDoVid)
             return DeviceType.Gamepad;
 
-        if (RadioDongleParsers.IsMchoseHeadset(vid, pid, productName))
+        if (RadioDongleParsers.IsMchoseHeadset(vid, pid, productName) ||
+            RadioDongleParsers.IsArdorEdgeHeadset(vid, pid, productName))
             return DeviceType.Headphones;
 
         if (vid == RadioDongleParsers.MchoseKeyboardVid)
@@ -1146,28 +1284,48 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 
     private static string BuildFriendlyName(ushort vid, ushort pid, string? productName, string? mfg, DeviceType type)
     {
+        string? knownModel = RadioDongleParsers.TryGetKnownModelName(vid, pid);
+
         if (!string.IsNullOrWhiteSpace(productName))
         {
             string trimmed = productName.Trim();
             bool isGenericReceiverName =
                 trimmed.Equals("2.4G Wireless Receiver", StringComparison.OrdinalIgnoreCase) ||
                 trimmed.Equals("Wireless Receiver", StringComparison.OrdinalIgnoreCase) ||
-                trimmed.Equals("USB Receiver", StringComparison.OrdinalIgnoreCase);
+                trimmed.Equals("USB Receiver", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("2.4G Wireless", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("USB Gaming Mouse", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("Compx", StringComparison.OrdinalIgnoreCase);
 
-            if (isGenericReceiverName && type != DeviceType.Other)
+            if (isGenericReceiverName)
             {
-                return type switch
+                if (!string.IsNullOrEmpty(knownModel))
+                    return knownModel;
+
+                if (type != DeviceType.Other)
                 {
-                    DeviceType.Keyboard => "2.4G Wireless Keyboard",
-                    DeviceType.Mouse => "2.4G Wireless Mouse",
-                    DeviceType.Headphones => "2.4G Wireless Headset",
-                    DeviceType.Gamepad => "2.4G Wireless Gamepad",
-                    _ => trimmed
-                };
+                    return type switch
+                    {
+                        DeviceType.Keyboard => "2.4G Wireless Keyboard",
+                        DeviceType.Mouse => "2.4G Wireless Mouse",
+                        DeviceType.Headphones => "2.4G Wireless Headset",
+                        DeviceType.Gamepad => "2.4G Wireless Gamepad",
+                        _ => trimmed
+                    };
+                }
+            }
+
+            if (vid == RadioDongleParsers.ArdorHeadsetVid &&
+                trimmed.StartsWith("Edge Wireless", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"ARDOR {trimmed}";
             }
 
             return trimmed;
         }
+
+        if (!string.IsNullOrEmpty(knownModel))
+            return knownModel;
 
         string brand = vid switch
         {

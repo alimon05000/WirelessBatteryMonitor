@@ -33,6 +33,18 @@ public static class DeviceClassifier
             {
                 return DeviceType.Gamepad;
             }
+
+            // ARDOR GAMING Edge Wireless headsets (3206:0861/0871/0881)
+            if (vid == Parsers.RadioDongleParsers.ArdorHeadsetVid && pid is 0x0861 or 0x0871 or 0x0881)
+            {
+                return DeviceType.Headphones;
+            }
+
+            // Lamzu Aurora / Attack Shark / Arbiter wireless mice (373E / 37B0)
+            if (vid is Parsers.RadioDongleParsers.LamzuAuroraVid1 or Parsers.RadioDongleParsers.LamzuAuroraVid2)
+            {
+                return DeviceType.Mouse;
+            }
         }
 
         // 2. HID UsagePage / Usage
@@ -84,7 +96,7 @@ public static class DeviceClassifier
             if (ContainsAny(n, "airpods", "buds", "earbud", "wf-1000", "wf-", "earphone", "tws", "freebuds", "pods"))
                 return DeviceType.Earbuds;
 
-            if (ContainsAny(n, "headphone", "headset", "wh-1000", "wh-", "quietcomfort", "qc35", "qc45", "arctis", "cloud", "barracuda", "blackshark", "kraken", "g733", "g pro x", "beats", "marshall", "jbl tune", "jbl live", "v9 turbo", "v9 pro", "s9 pro", "mchose v9", "mchose s9", "mchose x9", "mchose g9", "hs80", "virtuoso", "void", "наушник", "гарнитур"))
+            if (ContainsAny(n, "headphone", "headset", "wh-1000", "wh-", "quietcomfort", "qc35", "qc45", "arctis", "cloud", "barracuda", "blackshark", "kraken", "g733", "g pro x", "beats", "marshall", "jbl tune", "jbl live", "v9 turbo", "v9 pro", "s9 pro", "mchose v9", "mchose s9", "mchose x9", "mchose g9", "edge wireless", "hs80", "virtuoso", "void", "наушник", "гарнитур"))
                 return DeviceType.Headphones;
 
             if (ContainsAny(n, "speaker", "boombox", "flip ", "charge ", "xtreme", "soundlink", "homepod", "колонка", "динамик", "jbl go", "jbl clip"))
@@ -93,7 +105,7 @@ public static class DeviceClassifier
             if (ContainsAny(n, "keyboard", "keychron", "mx keys", "k380", "k780", "g915", "blackwidow", "huntsman", "anne pro", "aula", "f75", "f87", "f99", "ak820", "g87", "k99", "royal kludge", "epomaker", "nuphy", "monsgeek", "azoth", "falchion", "клавиатур"))
                 return DeviceType.Keyboard;
 
-            if (ContainsAny(n, "mouse", "mx master", "mx anywhere", "g304", "g305", "g pro", "g502", "g703", "g903", "superlight", "deathadder", "viper", "basilisk", "orochi", "naga", "aerox", "rival", "lamzu", "maya", "atlantis", "thorn", "paro", "inca", "tachi", "vxe", "darmoshark", "harpe", "keris", "gladius", "chakram", "spatha", "pulsar", "scyrox", "zaopin", "incott", "waizowl", "ninjutso", "attack shark", "мышь", "мышк"))
+            if (ContainsAny(n, "mouse", "mx master", "mx anywhere", "g304", "g305", "g pro", "g502", "g703", "g903", "superlight", "deathadder", "viper", "basilisk", "orochi", "naga", "aerox", "rival", "lamzu", "maya", "atlantis", "thorn", "paro", "inca", "tachi", "vxe", "darmoshark", "harpe", "keris", "gladius", "chakram", "spatha", "pulsar", "scyrox", "zaopin", "incott", "waizowl", "ninjutso", "attack shark", "akitsu", "crdrako", "lunafury", "мышь", "мышк"))
                 return DeviceType.Mouse;
 
             if (ContainsAny(n, "pen", "stylus", "pencil", "стилус"))

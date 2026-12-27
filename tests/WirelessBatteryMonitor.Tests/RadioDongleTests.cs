@@ -518,4 +518,89 @@ public class RadioDongleTests
         Assert.False(asleep5);
         Assert.False(b5.IsValid);
     }
+
+    [Fact]
+    public void AttackSharkR5UltraAndPage83Family_ParsesStandardSwappedAndAsleepReplies()
+    {
+        // Discovery, naming & classification for Attack Shark R5 Ultra (373E:0047) and ARDOR Edge Wireless (3206:0881/0861)
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x373E, 0x0047, "2.4G Wireless Receiver", null));
+        Assert.Equal("Attack Shark R5 Ultra", RadioDongleParsers.TryGetKnownModelName(0x373E, 0x0047));
+        Assert.Equal("Attack Shark R6", RadioDongleParsers.TryGetKnownModelName(0x373E, 0x0022));
+        Assert.Equal("Attack Shark R8", RadioDongleParsers.TryGetKnownModelName(0x373E, 0x003B));
+        Assert.Equal(DeviceType.Mouse, WirelessBatteryMonitor.Services.Providers.DeviceClassifier.Classify("2.4G Wireless Receiver", vendorId: 0x373E, productId: 0x0047));
+
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x3206, 0x0881, "Edge Wireless White", null));
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x3206, 0x0861, "Edge Wireless White", null));
+        Assert.True(RadioDongleParsers.IsArdorEdgeHeadset(0x3206, 0x0881, "Edge Wireless White"));
+        Assert.Equal("ARDOR Edge Wireless White", RadioDongleParsers.TryGetKnownModelName(0x3206, 0x0881));
+        Assert.Equal(DeviceType.Headphones, WirelessBatteryMonitor.Services.Providers.DeviceClassifier.Classify("Edge Wireless White"));
+        Assert.Equal(DeviceType.Headphones, WirelessBatteryMonitor.Services.Providers.DeviceClassifier.Classify(null, vendorId: 0x3206, productId: 0x0861));
+
+        // Cable self-target query (target=0x00)
+        var reqSelf = RadioDongleParsers.BuildLamzuAuroraBatteryRequest(65, unprefixed: false, target: 0x00);
+        Assert.Equal(0x00, reqSelf[3]);
+        Assert.Equal(0x02, reqSelf[4]);
+        Assert.Equal(0x83, reqSelf[6]);
+
+        // 1. Attack Shark R5 Ultra prefixed 0xA1 reply where byte[3] != 0x02 (standard [charging, level])
+        var r5Std = new byte[65];
+        r5Std[0] = 0x00; // Report ID
+        r5Std[1] = 0xA1;
+        r5Std[3] = 0x00; // NOT 0x02 — previously broke legacy parser!
+        r5Std[4] = 0x02;
+        r5Std[6] = 0x83;
+        r5Std[7] = 0x00; // Discharging
+        r5Std[8] = 74;   // 74%
+        var pStd = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(r5Std);
+        Assert.True(pStd.IsValid);
+        Assert.Equal(74, pStd.Percent);
+        Assert.Equal(BatteryStatus.Discharging, pStd.Status);
+
+        // 2. Attack Shark R5 Ultra prefixed 0xA1 reply with SWAPPED [level, charging] layout
+        var r5Swapped = new byte[65];
+        r5Swapped[1] = 0xA1;
+        r5Swapped[4] = 0x02;
+        r5Swapped[6] = 0x83;
+        r5Swapped[7] = 85;   // 85%
+        r5Swapped[8] = 0x01; // Charging
+        var pSwap = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(r5Swapped);
+        Assert.True(pSwap.IsValid);
+        Assert.Equal(85, pSwap.Percent);
+        Assert.Equal(BatteryStatus.Charging, pSwap.Status);
+
+        // 3. Unprefixed 64-byte 0xA2 reply (Arbiter Akitsu / R5 Ultra)
+        var r5Unprefixed = new byte[64];
+        r5Unprefixed[0] = 0xA2;
+        r5Unprefixed[3] = 0x02;
+        r5Unprefixed[5] = 0x83;
+        r5Unprefixed[6] = 0x01; // Charging
+        r5Unprefixed[7] = 100;  // 100% -> Full
+        var pUnp = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(r5Unprefixed);
+        Assert.True(pUnp.IsValid);
+        Assert.Equal(100, pUnp.Percent);
+        Assert.Equal(BatteryStatus.Full, pUnp.Status);
+
+        // 4. page83 charging state 2 (cable full)
+        var page83Full = new byte[65];
+        page83Full[1] = 0xA1;
+        page83Full[4] = 0x02;
+        page83Full[6] = 0x83;
+        page83Full[7] = 0x02; // Charging state 2
+        page83Full[8] = 96;
+        var p83 = RadioDongleParsers.ParseLamzuAuroraBatteryResponse(page83Full);
+        Assert.True(p83.IsValid);
+        Assert.Equal(96, p83.Percent);
+        Assert.Equal(BatteryStatus.Charging, p83.Status);
+
+        // 5. Explicit 0xA0 mouse asleep reply must be detected & rejected (never parsed as valid!)
+        var asleep = new byte[65];
+        asleep[1] = 0xA0;
+        asleep[3] = 0x02;
+        asleep[4] = 0x02;
+        asleep[6] = 0x83;
+        asleep[7] = 0x00;
+        asleep[8] = 50;
+        Assert.True(RadioDongleParsers.IsLamzuAuroraAsleepResponse(asleep));
+        Assert.False(RadioDongleParsers.ParseLamzuAuroraBatteryResponse(asleep).IsValid);
+    }
 }

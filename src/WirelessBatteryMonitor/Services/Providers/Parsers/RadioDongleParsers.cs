@@ -30,6 +30,7 @@ public static class RadioDongleParsers
     public const ushort MchoseKeyboardVid = 0x41E4;
     public const ushort MchoseV9ProVid = 0x291D;
     public const ushort MchoseG7Vid = 0xA8A5;
+    public const ushort ArdorHeadsetVid = 0x3206;
     public const ushort NordicVid = 0x1915;
 
     // Known dedicated 2.4 GHz wireless dongle silicon/brand Vendor IDs (wireless-only receivers)
@@ -72,7 +73,8 @@ public static class RadioDongleParsers
             IsKnownHyperXWirelessPid(vid, pid) ||
             IsKnown8BitDoWirelessPid(vid, pid) ||
             IsKnownMchoseWirelessPid(vid, pid) ||
-            IsKnownAsusRogWirelessPid(vid, pid))
+            IsKnownAsusRogWirelessPid(vid, pid) ||
+            IsArdorEdgeHeadset(vid, pid, productName))
         {
             return true;
         }
@@ -331,9 +333,9 @@ public static class RadioDongleParsers
         return new ParsedBattery(pct, status, true);
     }
 
-    // === LAMZU AURORA 64/65-BYTE FEATURE REPORT PROTOCOL (Command 0x83) ===
+    // === LAMZU AURORA / ATTACK SHARK R5-R8 / ARBITER 64/65-BYTE FEATURE REPORT PROTOCOL (Command 0x83) ===
 
-    public static byte[] BuildLamzuAuroraBatteryRequest(int reportLength = 65, bool unprefixed = false)
+    public static byte[] BuildLamzuAuroraBatteryRequest(int reportLength = 65, bool unprefixed = false, byte target = 0x02)
     {
         int len = Math.Max(reportLength, unprefixed ? 64 : 65);
         var buf = new byte[len];
@@ -341,7 +343,7 @@ public static class RadioDongleParsers
         {
             buf[0] = 0x00;
             buf[1] = 0x00;
-            buf[2] = 0x02;
+            buf[2] = target;
             buf[3] = 0x02;
             buf[4] = 0x00;
             buf[5] = 0x83;
@@ -351,7 +353,7 @@ public static class RadioDongleParsers
             buf[0] = 0x00; // Windows HID Report ID 0
             buf[1] = 0x00;
             buf[2] = 0x00;
-            buf[3] = 0x02;
+            buf[3] = target;
             buf[4] = 0x02;
             buf[5] = 0x00;
             buf[6] = 0x83;
@@ -359,36 +361,89 @@ public static class RadioDongleParsers
         return buf;
     }
 
+    /// <summary>
+    /// Detects an explicit 0xA0 ("mouse asleep / RF link idle") reply on the 0x83 feature protocol
+    /// (Attack Shark R5 Ultra / R6 / R8, Arbiter Akitsu, LAMZU Maya X).
+    /// </summary>
+    public static bool IsLamzuAuroraAsleepResponse(ReadOnlySpan<byte> resp)
+    {
+        if (resp.Length >= 9 && resp[1] == 0xA0 && resp[4] == 0x02 && resp[6] == 0x83)
+            return true;
+
+        if (resp.Length >= 8 && resp[0] == 0xA0 && resp[3] == 0x02 && resp[5] == 0x83)
+            return true;
+
+        return false;
+    }
+
     public static ParsedBattery ParseLamzuAuroraBatteryResponse(ReadOnlySpan<byte> resp)
     {
-        int chargingIdx;
-        int pctIdx;
+        if (IsLamzuAuroraAsleepResponse(resp))
+            return default;
 
-        if (resp.Length >= 9 && resp[3] == 0x02 && resp[4] == 0x02 && resp[6] == 0x83)
+        // 1. Report-ID-prefixed layout (65 bytes on Windows HidD_GetFeature):
+        //    [1]=0xA1/0xA2 (or legacy [3]=0x02), [4]=0x02, [6]=0x83, [7..8]=charging/percent pair.
+        if (resp.Length >= 9 && resp[4] == 0x02 && resp[6] == 0x83)
         {
-            chargingIdx = 7;
-            pctIdx = 8;
+            bool hasHeader = resp[1] is 0xA1 or 0xA2;
+            bool hasLegacyMarker = resp[3] == 0x02 && resp[1] != 0xA0;
+            if (hasHeader || hasLegacyMarker)
+            {
+                var parsed = DecodeAuroraBatteryPair(resp[7], resp[8]);
+                if (parsed.IsValid)
+                    return parsed;
+            }
         }
-        else if (resp.Length >= 8 && resp[2] == 0x02 && resp[3] == 0x02 && resp[5] == 0x83)
+
+        // 2. Unprefixed layout (64 bytes, no leading Report ID):
+        //    [0]=0xA1/0xA2 (or legacy [2]=0x02), [3]=0x02, [5]=0x83, [6..7]=charging/percent pair.
+        if (resp.Length >= 8 && resp[3] == 0x02 && resp[5] == 0x83)
         {
-            chargingIdx = 6;
-            pctIdx = 7;
+            bool hasHeader = resp[0] is 0xA1 or 0xA2;
+            bool hasLegacyMarker = resp[2] == 0x02 && resp[0] != 0xA0;
+            if (hasHeader || hasLegacyMarker)
+            {
+                var parsed = DecodeAuroraBatteryPair(resp[6], resp[7]);
+                if (parsed.IsValid)
+                    return parsed;
+            }
+        }
+
+        return default;
+    }
+
+    private static ParsedBattery DecodeAuroraBatteryPair(byte byteA, byte byteB)
+    {
+        int pct;
+        bool charging;
+
+        if (byteA is 0 or 1 && byteB <= 100)
+        {
+            // Standard layout: [charging (0/1), level (0..100)]
+            charging = byteA == 1;
+            pct = byteB;
+        }
+        else if (byteA == 2 && byteB > 1 && byteB <= 100)
+        {
+            // page83 cable/charging state 2: [charging=2, level (2..100)]
+            charging = true;
+            pct = byteB;
+        }
+        else if (byteA <= 100 && byteB is 0 or 1)
+        {
+            // Swapped layout seen on Attack Shark R5 Ultra firmware revisions: [level (2..100), charging (0/1)]
+            pct = byteA;
+            charging = byteB == 1;
         }
         else
         {
             return default;
         }
 
-        byte chargingByte = resp[chargingIdx];
-        byte pct = resp[pctIdx];
-
-        if (chargingByte > 1 || pct > 100)
+        if (pct == 0 && !charging)
             return default;
 
-        if (pct == 0 && chargingByte == 0)
-            return default;
-
-        var status = chargingByte == 1
+        var status = charging
             ? (pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
             : BatteryStatus.Discharging;
 
@@ -905,4 +960,47 @@ public static class RadioDongleParsers
     public static bool IsKnownAsusRogWirelessPid(ushort vid, ushort pid) => vid == AsusVid && pid is
         0x18E5 or 0x1958 or 0x197D or 0x197F or 0x1994 or 0x19B6 or 0x1A1E or 0x1A30 or
         0x1A68 or 0x1A6A or 0x1A8B or 0x1ACE or 0x1B08 or 0x1B10 or 0x1B46 or 0x1B48;
+
+    public static bool IsArdorEdgeHeadset(ushort vid, ushort pid, string? productName)
+    {
+        if (vid == ArdorHeadsetVid && pid is 0x0861 or 0x0871 or 0x0881)
+            return true;
+
+        return !string.IsNullOrWhiteSpace(productName) &&
+               productName.Contains("edge wireless", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string? TryGetKnownModelName(ushort vid, ushort pid)
+    {
+        if (vid == LamzuAuroraVid1)
+        {
+            return pid switch
+            {
+                0x0047 or 0x0046 => "Attack Shark R5 Ultra",
+                0x0022 or 0x0021 => "Attack Shark R6",
+                0x003B or 0x003A => "Attack Shark R8",
+                0x000A or 0x0009 => "Arbiter Studio Akitsu",
+                0x0039 or 0x0038 => "Arbiter Studio Akitsu 3950",
+                0x0067 or 0x0066 => "Arbiter Studio Akitsu Medium",
+                0x006B or 0x006A => "CRDRAKO KO-ONE",
+                0x0033 or 0x0032 => "LunaFury LUNA33",
+                0x0084 or 0x0054 => "LunaFury TYPE33",
+                0x001E or 0x001C or 0x0016 or 0x001D => "LAMZU Maya X",
+                _ => null
+            };
+        }
+
+        if (vid == ArdorHeadsetVid)
+        {
+            return pid switch
+            {
+                0x0881 => "ARDOR Edge Wireless White",
+                0x0871 => "ARDOR Edge Wireless Black",
+                0x0861 => "ARDOR Edge Wireless",
+                _ => null
+            };
+        }
+
+        return null;
+    }
 }

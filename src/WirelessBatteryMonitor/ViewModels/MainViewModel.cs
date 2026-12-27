@@ -604,9 +604,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Добавлено чтение реального заряда и статуса зарядки для наушников MCHOSE V9 Pro 2 (3837:6011) и MCHOSE R9 (3837:6013) на чипсете Bestechnic (2.4 ГГц HID, UsagePage 0xFF07:0x0222, протокол 0x55 0xAA с проверкой XOR-контрольной суммы и определением сна гарнитуры).\n" +
-        "• Улучшено отображение статуса зарядки и полного заряда для гарнитур MCHOSE V9 Turbo+ / V9 Pro / V9 Turbo / S9 / X9 на чипсете C-Media.\n" +
-        "• Сохранены полный Apple Liquid Glass дизайн v1.11.0 (OLED Dark + Apple Light), RGB Подсветка ПК, Кастомизация Windows 11, Зима на рабочем столе и все функции мониторинга.";
+        "• Исправлено чтение реального заряда и статуса зарядки для беспроводных мышей Attack Shark R5 Ultra (373E:0047/0046), R6, R8, Arbiter Studio Akitsu, CRDRAKO и LunaFury по протоколу 0x83 (приоритет интерфейса 0xFF00:0x0001 / 0xFFFF, разбор ответов 0xA1/0xA2 в обоих форматах байтов и защита от сна 0xA0).\n" +
+        "• Улучшено распознавание и классификация гарнитуры ARDOR GAMING Edge Wireless (3206:0881/0871/0861) как наушников по 2.4 ГГц и Bluetooth с честной подсказкой на карточке.\n" +
+        "• Сохранены поддержка MCHOSE V9 Pro 2 / R9 (Bestechnic) и V9 Turbo+, дизайн Apple Liquid Glass v1.11, RGB Подсветка ПК, Кастомизация Windows 11 и Зима на рабочем столе.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -618,7 +618,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Добавлена поддержка реального заряда и зарядки для наушников MCHOSE V9 Pro 2 и R9 (Bestechnic 2.4 ГГц) + улучшен статус зарядки V9 Turbo+ / V9 Pro!");
+                "Добавлена поддержка реального заряда Attack Shark R5 Ultra / R6 / R8 и улучшено распознавание ARDOR Edge Wireless!");
         }
     }
 
