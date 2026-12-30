@@ -45,6 +45,21 @@ public static class DeviceClassifier
             {
                 return DeviceType.Mouse;
             }
+
+            // Dedicated Ajazz / EVision / Semico / SONiX wireless keyboard receivers
+            if (Parsers.RadioDongleParsers.IsKnownSonixKeyboardPid(vid, pid) ||
+                Parsers.RadioDongleParsers.IsSemicoKeyboardPid(vid, pid) ||
+                Parsers.RadioDongleParsers.IsEvisionKeyboardPid(vid, pid) ||
+                Parsers.RadioDongleParsers.IsIchipKeyboardPid(vid, pid))
+            {
+                return DeviceType.Keyboard;
+            }
+
+            // Dedicated Ajazz wireless mice (AJ179 V2 MAX 249A:5C2F, AJ199 Pro 320F:2275, AJ200/AJ200P 363C:*)
+            if (Parsers.RadioDongleParsers.IsAjazzMousePid(vid, pid))
+            {
+                return DeviceType.Mouse;
+            }
         }
 
         // 2. HID UsagePage / Usage
@@ -102,11 +117,11 @@ public static class DeviceClassifier
             if (ContainsAny(n, "speaker", "boombox", "flip ", "charge ", "xtreme", "soundlink", "homepod", "колонка", "динамик", "jbl go", "jbl clip"))
                 return DeviceType.Speaker;
 
-            if (ContainsAny(n, "keyboard", "keychron", "mx keys", "k380", "k780", "g915", "blackwidow", "huntsman", "anne pro", "aula", "f75", "f87", "f99", "ak820", "g87", "k99", "royal kludge", "epomaker", "nuphy", "monsgeek", "azoth", "falchion", "клавиатур"))
-                return DeviceType.Keyboard;
-
-            if (ContainsAny(n, "mouse", "mx master", "mx anywhere", "g304", "g305", "g pro", "g502", "g703", "g903", "superlight", "deathadder", "viper", "basilisk", "orochi", "naga", "aerox", "rival", "lamzu", "maya", "atlantis", "thorn", "paro", "inca", "tachi", "vxe", "darmoshark", "harpe", "keris", "gladius", "chakram", "spatha", "pulsar", "scyrox", "zaopin", "incott", "waizowl", "ninjutso", "attack shark", "akitsu", "crdrako", "lunafury", "мышь", "мышк"))
+            if (ContainsAny(n, "mouse", "mx master", "mx anywhere", "g304", "g305", "g pro", "g502", "g703", "g903", "superlight", "deathadder", "viper", "basilisk", "orochi", "naga", "aerox", "rival", "lamzu", "maya", "atlantis", "thorn", "paro", "inca", "tachi", "vxe", "darmoshark", "harpe", "keris", "gladius", "chakram", "spatha", "pulsar", "scyrox", "zaopin", "incott", "waizowl", "ninjutso", "attack shark r", "attack shark x3", "attack shark x6", "attack shark x11", "akitsu", "crdrako", "lunafury", "aj099", "aj139", "aj159", "aj179", "aj199", "aj200", "aj390", "мышь", "мышк"))
                 return DeviceType.Mouse;
+
+            if (ContainsAny(n, "keyboard", "keychron", "mx keys", "k380", "k780", "g915", "blackwidow", "huntsman", "anne pro", "aula", "f75", "f87", "f99", "f108", "ak820", "ak992", "ak980", "ak870", "ak873", "ak832", "ak816", "ak680", "ak650", "ak966", "ak510", "ak35", "ak33", "k870t", "k620t", "k685t", "ac081", "ac067", "nacodex", "ajazz", "g87", "k99", "x98", "royal kludge", "epomaker", "nuphy", "monsgeek", "akko", "weikav", "yunzii", "rainy 75", "azoth", "falchion", "клавиатур"))
+                return DeviceType.Keyboard;
 
             if (ContainsAny(n, "pen", "stylus", "pencil", "стилус"))
                 return DeviceType.Stylus;

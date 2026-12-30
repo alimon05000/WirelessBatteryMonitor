@@ -678,9 +678,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Живой «Кот-курсор 🐱» прямо как с видео: чёрный, рыжий и белый коты, реагируют на движение (ходьба/бег в 8 сторон), клики (ЛКМ / ПКМ / СКМ обе лапки), перетаскивание, колесо (кувырок), смену громкости (MEOW!), тряску (мурчание + сердечки / звёздочки) и сон (Zzz) + интерактивная песочница с клубком!\n" +
-        "• 6 новых тем оформления Liquid Glass: Полночный океан, Космический аметист, Изумрудный лес, Тёплый закат, Сакура и Северный лёд (всего 9 тем с визуальной галереей в Настройках).\n" +
-        "• Плавные пружинные анимации как на macOS (эффект нажатия, парение карточек, переходы разделов, растяжение тумблеров и лёгкий Force-Touch микро-отклик) + расширенные настройки мыши (двойной клик, горизонтальная прокрутка, Sonar, Hover, ClickLock, пресеты Киберспорт/Комфорт и живой тестер Гц и дабл-клика)!";
+        "• Полная поддержка ВСЕХ беспроводных клавиатур Ajazz по 2.4 ГГц, USB-C и Bluetooth: AK820 Pro, AK820 MAX, AK820 Max Plus, AK992, AK980 / AK980 V2, AK870, AK680 MAX, AK966, AK832 Pro, AK650, AK35I V3, K870T, K620T, AC081 и другие модели!\n" +
+        "• Реализованы все 6 аппаратных чипсетов и протоколов Ajazz: SONiX 20 01 и веб-драйвер GET_DEVICE_INFO (0C45:FDFD/FEFE/FEFD/FEFC, 05AC:024F MI_03), Semico AA 55 CC 33 0E (1A2C:8FFF / A036), EVision / Telink 0x04/0x1A (320F:50C3 / 5088), Rongyuan dual-slot 0xF7 (3151:* для клавиатур и мышей одновременно), CompX/BY 0x13/0x4A и VIA/QMK Raw HID — со строгой защитой от ложных срабатываний на проводных клавиатурах.\n" +
+        "• Бонус: добавлено точное чтение заряда беспроводных мышей Ajazz (AJ159 PRO / APEX, AJ179 PRO / V2 MAX, AJ199 PRO, AJ200 / AJ200P) и улучшена автоклассификация клавиатур Ajazz, Attack Shark, AULA, Akko, MonsGeek, Epomaker и Weikav.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -692,7 +692,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Новое в v1.12.0: живой Кот-курсор 🐱, 6 новых тем оформления, macOS-анимации и расширенные настройки мыши с тестером Гц!");
+                "Новое в v1.12.1: полная поддержка заряда всех беспроводных клавиатур Ajazz (AK820 Pro/MAX/Max Plus, AK992, AK980, AK870, AK680 и др.) и мышей Ajazz!");
         }
     }
 

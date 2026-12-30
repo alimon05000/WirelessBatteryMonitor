@@ -33,6 +33,47 @@ public static class RadioDongleParsers
     public const ushort ArdorHeadsetVid = 0x3206;
     public const ushort NordicVid = 0x1915;
 
+    // Ajazz / SONiX / Semico / EVision / Rongyuan / I-CHIP wireless keyboard & mouse chipsets
+    public const ushort AppleSharedDongleVid = 0x05AC;
+    public const ushort SonixVid = 0x0C45;
+    public const ushort SemicoVid = 0x1A2C;
+    public const ushort EvisionVid = 0x320F;
+    public const ushort RongyuanAjazzVid = 0x3151;
+    public const ushort SinoWealthVid = 0x258A;
+    public const ushort IchipVid = 0x056D;
+    public const ushort AjazzAj179DongleVid = 0x249A;
+    public const ushort AjazzAj179CableVid = 0x248A;
+    public const ushort AjazzAj200pVid = 0x363C;
+
+    /// <summary>
+    /// Lightweight HID collection descriptor used for interface-aware wireless dongle classification (unit-testable).
+    /// </summary>
+    public readonly record struct HidInterfaceDescriptor(
+        ushort UsagePage,
+        ushort Usage,
+        ushort InputReportLength,
+        ushort OutputReportLength,
+        ushort FeatureReportLength,
+        int? InterfaceNumber = null);
+
+    /// <summary>
+    /// Extracts the USB composite interface number (e.g., <c>MI_03</c> -&gt; <c>3</c>) from a Windows HID path or PnP InstanceId.
+    /// </summary>
+    public static int? ParseUsbInterfaceNumber(string? pathOrInstanceId)
+    {
+        if (string.IsNullOrWhiteSpace(pathOrInstanceId))
+            return null;
+
+        int idx = pathOrInstanceId.IndexOf("mi_", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0 || idx + 5 > pathOrInstanceId.Length)
+            return null;
+
+        var hex = pathOrInstanceId.AsSpan(idx + 3, 2);
+        return int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int iface)
+            ? iface
+            : null;
+    }
+
     // Known dedicated 2.4 GHz wireless dongle silicon/brand Vendor IDs (wireless-only receivers)
     private static readonly HashSet<ushort> DedicatedRadioVendorIds =
     [
@@ -54,6 +95,18 @@ public static class RadioDongleParsers
     /// Determines if a USB HID peripheral is connected via a 2.4 GHz wireless radio dongle (never wired-only).
     /// </summary>
     public static bool IsRadio24GhzPeripheral(ushort vid, ushort pid, string? productName, string? manufacturer)
+        => IsRadio24GhzPeripheral(vid, pid, productName, manufacturer, interfaces: null);
+
+    /// <summary>
+    /// Interface-aware 2.4 GHz wireless peripheral detector. Inspects HID collections on shared VIDs
+    /// (such as 05AC:024F, 0C45:*, 1A2C:*, 320F:*, 258A:*) so wired Apple/QMK/office keyboards are never misclassified.
+    /// </summary>
+    public static bool IsRadio24GhzPeripheral(
+        ushort vid,
+        ushort pid,
+        string? productName,
+        string? manufacturer,
+        IReadOnlyList<HidInterfaceDescriptor>? interfaces)
     {
         if (vid == 0 || pid == 0)
             return false;
@@ -62,11 +115,25 @@ public static class RadioDongleParsers
         if (vid == MchoseG3Vid && pid is 0x418C or 0x40A6 or 0x4028 or 0x6008)
             return false;
 
+        // Explicitly exclude known wired-only Rongyuan cable mice (no battery reporting on cable)
+        if (IsKnownRongyuanWiredMousePid(vid, pid))
+            return false;
+
+        // 0. Shared Apple VID:PID (05AC:024F) — reused by AJAZZ AK820 MAX, AULA F108 Pro / F99 MAX, MCHOSE K87/K99
+        //    AND also by real wired Apple keyboards & wired QMK keyboards (which put FF60:0061 on MI_01, not MI_03).
+        if (vid == AppleSharedDongleVid && pid == 0x024F)
+        {
+            if (interfaces is not null)
+                return HasSonix05AcWirelessLayout(interfaces) || HasBy05AcWirelessLayout(interfaces);
+
+            return HasExplicitWirelessKeyword(productName);
+        }
+
         // 1. Known wireless-only chipset / dongle Vendor IDs
         if (DedicatedRadioVendorIds.Contains(vid))
             return true;
 
-        // 2. Known brand wireless dongle PIDs
+        // 2. Known brand wireless dongle PIDs (with strict collection checks on hybrid VIDs when descriptors are provided)
         if (IsKnownRazerWirelessPid(vid, pid) ||
             IsKnownSteelSeriesWirelessPid(vid, pid) ||
             IsKnownCorsairWirelessPid(vid, pid) ||
@@ -74,47 +141,235 @@ public static class RadioDongleParsers
             IsKnown8BitDoWirelessPid(vid, pid) ||
             IsKnownMchoseWirelessPid(vid, pid) ||
             IsKnownAsusRogWirelessPid(vid, pid) ||
-            IsArdorEdgeHeadset(vid, pid, productName))
+            IsArdorEdgeHeadset(vid, pid, productName) ||
+            IsAjazzMousePid(vid, pid))
         {
             return true;
         }
 
+        // 2b. SONiX wireless keyboard dongles (AJAZZ AK820 Pro / MAX / Max Plus / AK980 V2, AULA, Epomaker, etc.)
+        if (IsKnownSonixKeyboardPid(vid, pid))
+        {
+            if (interfaces is null)
+                return true;
+
+            if (vid == SonixVid && pid == 0xFEFC)
+                return HasSonixFefcCollection(interfaces);
+
+            return HasSonixRawHidCollection(vid, pid, interfaces);
+        }
+
+        // 2c. Semico tri-mode keyboards (AJAZZ AK820 Max Plus 1A2C:8FFF / A036, Attack Shark X98 1A2C:8FFF / A034)
+        if (IsSemicoKeyboardPid(vid, pid))
+        {
+            return interfaces is null || HasSemicoCollection(interfaces);
+        }
+
+        // 2d. EVision / Telink wireless keyboards & mice (AJAZZ AK992 320F:50C3, 320F:5088, 320F:5055 tri-mode cable, 320F:2275/226F)
+        if (IsEvisionKeyboardPid(vid, pid) || IsEvisionMousePid(vid, pid))
+        {
+            return interfaces is null || HasEvisionCollection(interfaces);
+        }
+
+        if (vid == EvisionVid && pid == 0x5055 && IsKnownEvisionCableProduct(productName))
+        {
+            return interfaces is null || HasEvisionCollection(interfaces);
+        }
+
+        // 2e. Rongyuan (RY) dual-slot 2.4G receivers (AJAZZ keyboards & AJ159/AJ179 mice, Akko, MonsGeek, Attack Shark)
+        if (IsKnownRongyuanReceiverPid(vid, pid) ||
+            (vid == RongyuanAjazzVid && interfaces is not null && HasRongyuanControlCollection(interfaces)))
+        {
+            return interfaces is null || HasRongyuanControlCollection(interfaces);
+        }
+
+        // 2f. BY / CompX 20-byte wireless keyboard receivers on SINO WEALTH (258A) & 379A (never wired 258A:010C!)
+        if (IsKnownByKeyboardReceiverPid(vid, pid))
+        {
+            return interfaces is null || HasBy20ByteCollection(interfaces);
+        }
+
+        // 2g. I-CHIP 2.4G wireless keyboard receiver (056D:C077)
+        if (IsIchipKeyboardPid(vid, pid))
+        {
+            return interfaces is null || HasIchipCollection(interfaces);
+        }
+
         // 3. Explicit wireless / 2.4G / receiver / dongle keywords in USB product string
+        if (HasExplicitWirelessKeyword(productName))
+            return true;
+
+        // 4. Explicit Ajazz wireless keyboard model names (excluding explicitly wired units)
         if (!string.IsNullOrWhiteSpace(productName))
         {
             var n = productName.ToLowerInvariant();
+            if (!n.Contains("wired", StringComparison.Ordinal) &&
+                (n.Contains("ajazz", StringComparison.Ordinal) ||
+                 n.Contains("ak820", StringComparison.Ordinal) ||
+                 n.Contains("ak992", StringComparison.Ordinal) ||
+                 n.Contains("ak980", StringComparison.Ordinal) ||
+                 n.Contains("ak870", StringComparison.Ordinal) ||
+                 n.Contains("ak966", StringComparison.Ordinal) ||
+                 n.Contains("ak832", StringComparison.Ordinal) ||
+                 n.Contains("ak680", StringComparison.Ordinal) ||
+                 n.Contains("ak650", StringComparison.Ordinal) ||
+                 n.Contains("ak35", StringComparison.Ordinal) ||
+                 n.Contains("k870t", StringComparison.Ordinal) ||
+                 n.Contains("k620t", StringComparison.Ordinal)))
+            {
+                // Require either a tri-mode/wireless model marker or a known vendor battery collection
+                bool modelIsWireless =
+                    n.Contains("pro", StringComparison.Ordinal) ||
+                    n.Contains("max", StringComparison.Ordinal) ||
+                    n.Contains("ak992", StringComparison.Ordinal) ||
+                    n.Contains("ak980", StringComparison.Ordinal) ||
+                    n.Contains("ak870", StringComparison.Ordinal) ||
+                    n.Contains("ak966", StringComparison.Ordinal) ||
+                    n.Contains("ak832", StringComparison.Ordinal) ||
+                    n.Contains("ak650", StringComparison.Ordinal) ||
+                    n.Contains("ak35", StringComparison.Ordinal) ||
+                    n.Contains("k870t", StringComparison.Ordinal) ||
+                    n.Contains("k620t", StringComparison.Ordinal) ||
+                    n.Contains("aj159", StringComparison.Ordinal) ||
+                    n.Contains("aj179", StringComparison.Ordinal) ||
+                    n.Contains("aj199", StringComparison.Ordinal) ||
+                    n.Contains("aj200", StringComparison.Ordinal);
 
-            bool hasRadioKeyword =
-                n.Contains("2.4g", StringComparison.Ordinal) ||
-                n.Contains("2.4 g", StringComparison.Ordinal) ||
-                n.Contains("wireless", StringComparison.Ordinal) ||
-                n.Contains("receiver", StringComparison.Ordinal) ||
-                n.Contains("transceiver", StringComparison.Ordinal) ||
-                n.Contains("dongle", StringComparison.Ordinal) ||
-                n.Contains("lightspeed", StringComparison.Ordinal) ||
-                n.Contains("hyperspeed", StringComparison.Ordinal) ||
-                n.Contains("slipstream", StringComparison.Ordinal) ||
-                n.Contains("unifying", StringComparison.Ordinal) ||
-                n.Contains("tri-mode", StringComparison.Ordinal) ||
-                n.Contains("trimode", StringComparison.Ordinal) ||
-                n.Contains("dual-mode", StringComparison.Ordinal) ||
-                n.Contains("dual mode", StringComparison.Ordinal) ||
-                n.Contains("omni receiver", StringComparison.Ordinal) ||
-                n.Contains("charging dock", StringComparison.Ordinal) ||
-                n.Contains("nano", StringComparison.Ordinal) ||
-                n.Contains("rf ", StringComparison.Ordinal) ||
-                n.Contains("air ", StringComparison.Ordinal) ||
-                n.Contains("lamzu", StringComparison.Ordinal) ||
-                (n.Contains("mchose", StringComparison.Ordinal) && !n.Contains("wired", StringComparison.Ordinal)) ||
-                n.Contains("8bitdo", StringComparison.Ordinal) && (n.Contains("ultimate", StringComparison.Ordinal) || n.Contains("dock", StringComparison.Ordinal) || n.Contains("adapter", StringComparison.Ordinal)) ||
-                n.Contains("беспровод", StringComparison.Ordinal);
-
-            if (hasRadioKeyword)
-                return true;
+                if (modelIsWireless || (interfaces is not null && HasAnyWirelessKeyboardVendorCollection(interfaces)))
+                    return true;
+            }
         }
 
         return false;
     }
+
+    private static bool HasExplicitWirelessKeyword(string? productName)
+    {
+        if (string.IsNullOrWhiteSpace(productName))
+            return false;
+
+        var n = productName.ToLowerInvariant();
+        if (n.Contains("wired", StringComparison.Ordinal) &&
+            !n.Contains("wireless", StringComparison.Ordinal) &&
+            !n.Contains("2.4g", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return
+            n.Contains("2.4g", StringComparison.Ordinal) ||
+            n.Contains("2.4 g", StringComparison.Ordinal) ||
+            n.Contains("2.4 wireless", StringComparison.Ordinal) ||
+            n.Contains("wireless", StringComparison.Ordinal) ||
+            n.Contains("receiver", StringComparison.Ordinal) ||
+            n.Contains("transceiver", StringComparison.Ordinal) ||
+            n.Contains("dongle", StringComparison.Ordinal) ||
+            n.Contains("lightspeed", StringComparison.Ordinal) ||
+            n.Contains("hyperspeed", StringComparison.Ordinal) ||
+            n.Contains("slipstream", StringComparison.Ordinal) ||
+            n.Contains("unifying", StringComparison.Ordinal) ||
+            n.Contains("tri-mode", StringComparison.Ordinal) ||
+            n.Contains("trimode", StringComparison.Ordinal) ||
+            n.Contains("dual-mode", StringComparison.Ordinal) ||
+            n.Contains("dual mode", StringComparison.Ordinal) ||
+            n.Contains("omni receiver", StringComparison.Ordinal) ||
+            n.Contains("charging dock", StringComparison.Ordinal) ||
+            n.Contains("nano", StringComparison.Ordinal) ||
+            n.Contains("rf ", StringComparison.Ordinal) ||
+            n.Contains("air ", StringComparison.Ordinal) ||
+            n.Contains("lamzu", StringComparison.Ordinal) ||
+            (n.Contains("mchose", StringComparison.Ordinal) && !n.Contains("wired", StringComparison.Ordinal)) ||
+            (n.Contains("8bitdo", StringComparison.Ordinal) && (n.Contains("ultimate", StringComparison.Ordinal) || n.Contains("dock", StringComparison.Ordinal) || n.Contains("adapter", StringComparison.Ordinal))) ||
+            n.Contains("беспровод", StringComparison.Ordinal);
+    }
+
+    public static bool HasSonix05AcWirelessLayout(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.InterfaceNumber == 3 &&
+            c.UsagePage == 0xFF60 &&
+            c.Usage == 0x0061 &&
+            c.InputReportLength == 33 &&
+            c.OutputReportLength == 33);
+
+    public static bool HasBy05AcWirelessLayout(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.InterfaceNumber == 1 &&
+            c.UsagePage == 0xFF02 &&
+            c.Usage == 0x0002 &&
+            c.InputReportLength == 20 &&
+            c.OutputReportLength == 20) &&
+        interfaces.Any(c =>
+            c.InterfaceNumber == 1 &&
+            c.UsagePage == 0xFF04 &&
+            c.Usage == 0x0002 &&
+            c.FeatureReportLength > 0);
+
+    public static bool HasSonixRawHidCollection(ushort vid, ushort pid, IReadOnlyList<HidInterfaceDescriptor> interfaces)
+    {
+        bool allow65 = vid == SonixVid && pid is 0xFEF9 or 0xFEFA;
+        bool requireIface3 = (vid == AppleSharedDongleVid && pid == 0x024F) ||
+                             (vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEF9 or 0xFEFA);
+
+        return interfaces.Any(c =>
+            (!requireIface3 || c.InterfaceNumber is null or 3) &&
+            c.UsagePage == 0xFF60 &&
+            c.Usage == 0x0061 &&
+            c.InputReportLength == c.OutputReportLength &&
+            (c.OutputReportLength == 33 || (allow65 && c.OutputReportLength == 65)));
+    }
+
+    public static bool HasSonixFefcCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.UsagePage == 0xFF80 &&
+            c.Usage == 0x0001 &&
+            c.InputReportLength == 33 &&
+            c.OutputReportLength == 33);
+
+    public static bool HasSemicoCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.InterfaceNumber is null or 0 &&
+            c.UsagePage == 0xFF02 &&
+            c.Usage == 0x0002 &&
+            c.InputReportLength == 65 &&
+            c.OutputReportLength == 65);
+
+    public static bool HasEvisionCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.UsagePage == 0xFF1C &&
+            c.Usage == 0x0092 &&
+            c.InputReportLength >= 32 &&
+            c.OutputReportLength >= 32);
+
+    public static bool HasRongyuanControlCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.InterfaceNumber is null or 2 &&
+            c.UsagePage == 0xFFFF &&
+            c.Usage == 0x0002 &&
+            c.FeatureReportLength >= 7);
+
+    public static bool HasBy20ByteCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.UsagePage is 0xFF02 or 0xFF04 &&
+            c.Usage == 0x0002 &&
+            c.InputReportLength == 20 &&
+            c.OutputReportLength == 20);
+
+    public static bool HasIchipCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        interfaces.Any(c =>
+            c.InterfaceNumber is null or 1 &&
+            c.UsagePage == 0xFF00 &&
+            c.Usage == 0x0001 &&
+            c.InputReportLength == 64 &&
+            c.OutputReportLength == 64 &&
+            c.FeatureReportLength == 0);
+
+    public static bool HasAnyWirelessKeyboardVendorCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
+        HasSemicoCollection(interfaces) ||
+        HasEvisionCollection(interfaces) ||
+        HasSonixFefcCollection(interfaces) ||
+        HasRongyuanControlCollection(interfaces) ||
+        HasBy20ByteCollection(interfaces) ||
+        interfaces.Any(c => c.UsagePage == 0xFF60 && c.Usage == 0x0061 && c.InputReportLength is 33 or 65 && c.OutputReportLength is 33 or 65);
 
     // === RAZER 90-BYTE FEATURE REPORT PROTOCOL (VID 0x1532) ===
 
@@ -308,12 +563,27 @@ public static class RadioDongleParsers
     }
 
     /// <summary>
-    /// Parses the 20-byte Report ID 0x13 / Command 0x4A battery reply:
-    /// [0]=0x13, [1]=0x4A, [5]=battery percent (1..100), [6]=power state (0x10 or 0x02 = charging, 0x01/0x00 = discharging).
+    /// Parses the 20-byte Report ID 0x13 / Command 0x4A (or 0xCA masked) battery reply:
+    /// [0]=0x13, ([1]&amp;0x7F)=0x4A, [5]=battery percent (1..100), [6]=power state (0x10 or 0x02 = charging, 0x01/0x00 = discharging).
+    /// Rejects echoed request frames where payload bytes [4..18] are all zero.
     /// </summary>
     public static ParsedBattery ParseCompxKeyboardBatteryResponse(ReadOnlySpan<byte> resp)
     {
-        if (resp.Length < 7 || resp[0] != 0x13 || resp[1] != 0x4A)
+        if (resp.Length < 7 || resp[0] != 0x13 || (resp[1] & 0x7F) != 0x4A)
+            return default;
+
+        // Ignore echo of an unanswered request (bytes [4..end-1] all zero)
+        bool anyPayload = false;
+        int checkEnd = Math.Min(resp.Length, 19);
+        for (int i = 4; i < checkEnd; i++)
+        {
+            if (resp[i] != 0)
+            {
+                anyPayload = true;
+                break;
+            }
+        }
+        if (!anyPayload)
             return default;
 
         byte pct = resp[5];
@@ -922,7 +1192,528 @@ public static class RadioDongleParsers
         return new ParsedBattery(pct, status, true);
     }
 
+    // === SONiX 2.4 GHz KEYBOARD PROTOCOLS ===
+    // Covers AJAZZ AK820 Pro (0C45:FDFD/FEFE), AK820 MAX (05AC:024F, 0C45:FEFD/FEFC), AK820 Max Plus (0C45:FEFE),
+    // AK980 V2 (0C45:FEFE), AULA F108 Pro / F87 Pro V2C / F99 MAX, Epomaker, Weikav, NuPhy, Royal Kludge SONiX dongles.
+
+    /// <summary>
+    /// Builds the 33-byte (or 65-byte zero-padded for 0C45:FEF9/FEFA) SONiX 20 01 battery query:
+    /// [0]=0x00 (Report ID), [1]=0x20, [2]=0x01, ..., [32]=0x21 (mod-256 sum of bytes 1..31).
+    /// </summary>
+    public static byte[] BuildSonixBatteryRequest(int reportLength = 33)
+    {
+        int len = Math.Max(reportLength, 33);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0x20;
+        buf[2] = 0x01;
+        buf[32] = 0x21;
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses a SONiX 20 01 battery reply (handles both Windows Report-ID-0-prefixed 33/65-byte and unprefixed 32/64-byte buffers).
+    /// Returns <c>IsAsleep = true</c> when the dongle answers <c>20 01 00 00</c> (keyboard off/asleep or AK820 Max Plus needing GET_DEVICE_INFO).
+    /// </summary>
+    public static (ParsedBattery Battery, bool IsZeroOrAsleep) ParseSonixBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 33 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 4 || p[0] != 0x20 || p[1] != 0x01 || p[2] != 0x00)
+            return (default, false);
+
+        byte level = p[3];
+        if (level == 0)
+            return (default, true);
+        if (level > 100)
+            return (default, false);
+
+        // Optional Lofree LF2-v1 r3 extended charging telemetry ('L','F','2', 0x01, 'P', 0x01, power)
+        BatteryStatus status = BatteryStatus.Discharging;
+        if (p.Length >= 32 && p[5] == (byte)'L' && p[6] == (byte)'F' && p[7] == (byte)'2' && p[8] == 0x01 && p[9] == 0x50 && p[10] == 0x01)
+        {
+            status = p[11] switch
+            {
+                0x64 => level >= 100 ? BatteryStatus.Full : BatteryStatus.Charging,
+                0x66 => BatteryStatus.Full,
+                _ => BatteryStatus.Discharging
+            };
+        }
+
+        return (new ParsedBattery(level, status, true), false);
+    }
+
+    /// <summary>
+    /// Builds the AJAZZ web-driver / SONiX GET_DEVICE_INFO (command 0xAA 0x10) request.
+    /// Used by AJAZZ AK820 Max Plus (0C45:FEFE), AULA F99 MAX (05AC:024F), and 0C45:FEFC (short mode without length byte).
+    /// </summary>
+    public static byte[] BuildSonixDeviceInfoRequest(int reportLength = 33, int address = 0, bool lastPacket = false, bool fefcShort = false)
+    {
+        int len = Math.Max(reportLength, 33);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0xAA;
+        buf[2] = 0x10;
+        if (!fefcShort)
+        {
+            buf[3] = 24;
+            buf[4] = (byte)(address & 0xFF);
+            buf[5] = (byte)((address >> 8) & 0xFF);
+            buf[7] = lastPacket ? (byte)1 : (byte)0;
+        }
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses a SONiX / AJAZZ GET_DEVICE_INFO reply (<c>55 10 18 00 00 ... [24]=workMode, [25]=level, [26]=charging</c>)
+    /// or 0C45:FEFC reply (<c>55 10 ... [25]=level</c>).
+    /// </summary>
+    public static ParsedBattery ParseSonixDeviceInfoResponse(ReadOnlySpan<byte> resp, bool fefcMode = false)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 33 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 27 || p[0] != 0x55 || p[1] != 0x10)
+            return default;
+
+        if (fefcMode)
+        {
+            byte fefcLevel = p[25];
+            return fefcLevel is >= 1 and <= 100
+                ? new ParsedBattery(fefcLevel, BatteryStatus.Discharging, true)
+                : default;
+        }
+
+        // Standard 24-byte GET_DEVICE_INFO packet at addr 0: p[2]=24 (0x18), p[3]=0, p[4]=0
+        if (p.Length < 32 || p[2] != 24 || p[3] != 0 || p[4] != 0)
+            return default;
+
+        byte workMode = p[24]; // info[16]: 0..3 (2 = 2.4 GHz)
+        byte level = p[25];    // info[17]: 1..100 %
+        byte charge = p[26];   // info[18]: 0 = battery, != 0 = charging
+
+        if (workMode > 3 || level == 0 || level > 100)
+            return default;
+
+        var status = charge != 0
+            ? (level >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+
+        return new ParsedBattery(level, status, true);
+    }
+
+    public static bool IsSonixDeviceInfoAckPacket(ReadOnlySpan<byte> resp, int expectedAddress)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 33 && resp[0] == 0x00 ? resp[1..] : resp;
+        return p.Length >= 32 &&
+               p[0] == 0x55 &&
+               p[1] == 0x10 &&
+               p[2] == 24 &&
+               p[3] == (byte)(expectedAddress & 0xFF) &&
+               p[4] == (byte)((expectedAddress >> 8) & 0xFF);
+    }
+
+    // === SEMICO TRI-MODE KEYBOARD PROTOCOL (VID 0x1A2C: 8FFF dongle, A036 AJAZZ AK820 Max Plus, A034 Attack Shark X98) ===
+
+    public static byte[] BuildSemicoBatteryRequest(int reportLength = 65)
+    {
+        int len = Math.Max(reportLength, 65);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0xAA;
+        buf[2] = 0x55;
+        buf[3] = 0xCC;
+        buf[4] = 0x33;
+        buf[5] = 0x0E;
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses Semico <c>AA 55 CC 33 0E LL SS</c> reply (Report-ID-0-prefixed or unprefixed).
+    /// <c>SS == 0</c> = keyboard offline/asleep; <c>SS in 1..3</c> = online with level <c>LL in 1..100</c>.
+    /// </summary>
+    public static (ParsedBattery Battery, bool IsOffline) ParseSemicoBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 8 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 7 || p[0] != 0xAA || p[1] != 0x55 || p[2] != 0xCC || p[3] != 0x33 || p[4] != 0x0E)
+            return (default, false);
+
+        byte pct = p[5];
+        byte state = p[6];
+
+        if (state == 0)
+            return (default, true);
+
+        if (state > 3 || pct == 0 || pct > 100)
+            return (default, false);
+
+        return (new ParsedBattery(pct, BatteryStatus.Discharging, true), false);
+    }
+
+    // === EVISION / TELINK KEYBOARD & MOUSE PROTOCOL (VID 0x320F: 50C3 AJAZZ AK992, 5088/5055 EVision, 2275 AJ199 Pro) ===
+
+    public static byte[] BuildEvisionBatteryRequest(ushort sequence, int reportLength = 64, byte flag = 0x00)
+    {
+        int len = Math.Max(reportLength, 32);
+        var buf = new byte[len];
+        buf[0] = 0x04;
+        buf[1] = (byte)(sequence & 0xFF);
+        buf[2] = (byte)(sequence >> 8);
+        buf[3] = 0x1A;
+        buf[4] = flag;
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses an EVision / Telink Report ID 0x04 / Command 0x1A battery reply:
+    /// <c>[0]=0x04, [1]=seqLo, [2]=seqHi, [3]=0x1A, [5]=0x00, [6]=0x00, [8]=percent (1..100), [9]=state (0=battery, 1/2=charging)</c>.
+    /// </summary>
+    public static (ParsedBattery Battery, bool IsAsleep) ParseEvisionBatteryResponse(ReadOnlySpan<byte> resp, ushort expectedSequence)
+    {
+        byte seqLo = (byte)(expectedSequence & 0xFF);
+        byte seqHi = (byte)(expectedSequence >> 8);
+
+        if (resp.Length >= 4 && resp[0] == 0x04 && resp[1] == seqLo && resp[2] == seqHi && resp[3] == 0xFF)
+            return (default, true);
+
+        if (resp.Length < 10 || resp[0] != 0x04 || resp[1] != seqLo || resp[2] != seqHi || resp[3] != 0x1A || resp[5] != 0x00 || resp[6] != 0x00)
+            return (default, false);
+
+        byte pct = resp[8];
+        byte state = resp[9];
+        if (pct == 0 || pct > 100 || state > 2)
+            return (default, false);
+
+        var status = state is 1 or 2
+            ? (pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+
+        return (new ParsedBattery(pct, status, true), false);
+    }
+
+    // === RONGYUAN (RY) DUAL-SLOT 2.4 GHz RECEIVER PROTOCOL (VID 0x3151 + RY Table — AJAZZ keyboards & AJ159/AJ179 mice) ===
+
+    public readonly record struct RongyuanSlotStatus(
+        ParsedBattery KeyboardBattery,
+        bool KeyboardOnline,
+        ParsedBattery MouseBattery,
+        bool MouseOnline,
+        bool IsValid);
+
+    public static byte[] BuildRongyuanStatusRequest(int featureLength = 65)
+    {
+        int len = Math.Max(featureLength, 8);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0xF7;
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses a Rongyuan Feature Report 0x00 (or Report 0x05 on AJ159 PRO 3151:402D) dual-slot status frame:
+    /// <c>[0]=0x00/0x05, [2]=keyboard %, [3]=mouse %, [4]=keyboard offline (0=online), [5]=mouse offline (0=online)</c>.
+    /// </summary>
+    public static RongyuanSlotStatus ParseRongyuanStatusResponse(ReadOnlySpan<byte> resp)
+    {
+        if (resp.Length < 7)
+            return default;
+
+        if (resp[0] == 0x00)
+        {
+            if ((resp[2] | resp[3] | resp[4] | resp[5] | resp[6]) == 0)
+                return default;
+
+            bool kbOnline = resp[4] == 0;
+            bool msOnline = resp[5] == 0;
+
+            ParsedBattery kb = kbOnline && resp[2] is >= 1 and <= 100
+                ? new ParsedBattery(resp[2], BatteryStatus.Discharging, true)
+                : default;
+
+            ParsedBattery ms = msOnline && resp[3] is >= 1 and <= 100
+                ? new ParsedBattery(resp[3], BatteryStatus.Discharging, true)
+                : default;
+
+            return new RongyuanSlotStatus(kb, kbOnline, ms, msOnline, true);
+        }
+
+        if (resp[0] == 0x05 && resp[1] == 0x00)
+        {
+            bool kbOnline = resp.Length >= 8 && resp[4] == 0 && resp[2] is >= 1 and <= 100;
+            ParsedBattery kb = kbOnline
+                ? new ParsedBattery(resp[2], BatteryStatus.Discharging, true)
+                : default;
+
+            bool allowMouseWithKb = resp.Length >= 8 && resp[7] == 3 && kbOnline;
+            bool msValid = (resp[2] == 0 || allowMouseWithKb) && resp[3] is >= 1 and <= 100;
+            ParsedBattery ms = msValid
+                ? new ParsedBattery(resp[3], BatteryStatus.Discharging, true)
+                : default;
+
+            if (kb.IsValid || ms.IsValid)
+                return new RongyuanSlotStatus(kb, kbOnline, ms, msValid, true);
+        }
+
+        return default;
+    }
+
+    // === VIA CUSTOM VALUE 7 BATTERY PROTOCOL (FF60:0061) & I-CHIP (056D:C077) ===
+
+    public static byte[] BuildViaCustomBatteryRequest(int reportLength = 33)
+    {
+        int len = Math.Max(reportLength, 32);
+        var buf = new byte[len];
+        if (len >= 33)
+        {
+            buf[0] = 0x00;
+            buf[1] = 0x08; // id_custom_get_value
+            buf[2] = 0x00; // channel 0
+            buf[3] = 0x07; // value 7 (battery level)
+        }
+        else
+        {
+            buf[0] = 0x08;
+            buf[1] = 0x00;
+            buf[2] = 0x07;
+        }
+        return buf;
+    }
+
+    public static ParsedBattery ParseViaCustomBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 33 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 4 || p[0] != 0x08 || p[1] != 0x00 || p[2] != 0x07)
+            return default;
+
+        byte pct = p[3];
+        return pct is >= 1 and <= 100
+            ? new ParsedBattery(pct, BatteryStatus.Discharging, true)
+            : default;
+    }
+
+    public static byte[] BuildIchipBatteryRequest(int reportLength = 64)
+    {
+        int len = Math.Max(reportLength, 64);
+        var buf = new byte[len];
+        buf[0] = 0x0A;
+        buf[1] = 0x05;
+        return buf;
+    }
+
+    public static ParsedBattery ParseIchipBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        if (resp.Length < 16 || resp[0] != 0x0A || resp[1] != 0x05)
+            return default;
+
+        byte pct = resp[14];
+        return pct is >= 1 and <= 100
+            ? new ParsedBattery(pct, BatteryStatus.Discharging, true)
+            : default;
+    }
+
+    // === AKKO / ODM 25A7:2420 KEYBOARD FEATURE PROTOCOLS (0x83 & 0xFD/0xFB) ===
+
+    public static byte[] BuildAkko2420StatusRequest(int featureLength = 65)
+    {
+        int len = Math.Max(featureLength, 65);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0x83;
+        buf[8] = unchecked((byte)~0x83); // 0x7C
+        return buf;
+    }
+
+    public static ParsedBattery ParseAkko2420StatusResponse(ReadOnlySpan<byte> resp)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 65 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 6 || p[1] == 0 || p[1] > 100)
+            return default;
+
+        if (p[3] == 0x01 && p[4] == 0x00 && p[5] == 0x01)
+        {
+            bool charging = p[2] != 0;
+            var st = charging
+                ? (p[1] >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+                : BatteryStatus.Discharging;
+            return new ParsedBattery(p[1], st, true);
+        }
+
+        return default;
+    }
+
+    public static ParsedBattery ParseAkko2420FbBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 65 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 4 || p[0] > 1 || p[2] > 1 || p[3] > 1 || p[1] == 0 || p[1] > 100)
+            return default;
+
+        return new ParsedBattery(p[1], BatteryStatus.Discharging, true);
+    }
+
+    // === AJAZZ WIRELESS MICE (AJ179 V2 MAX 249A:5C2F & AJ200/AJ200P 363C:*) ===
+
+    public static byte[] BuildAjazzAj179Request(int reportLength = 33)
+    {
+        int len = Math.Max(reportLength, 33);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0x10;
+        return buf;
+    }
+
+    public static ParsedBattery ParseAjazzAj179Response(ReadOnlySpan<byte> resp)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 33 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 32)
+            return default;
+
+        // Announcement frame: [0]=0xC0, [1]=0x01, [2]=level (1..100)
+        if (p[0] == 0xC0)
+            return p[1] == 0x01 && p[2] is >= 1 and <= 100
+                ? new ParsedBattery(p[2], BatteryStatus.Discharging, true)
+                : default;
+
+        // Info frame: [0]=0x10, [1]=0x00, [2]=0x01, [3]=0x0B, [31]=sum(4..30), [13]=level, [14]==0 charging
+        if (p[0] != 0x10 || p[1] != 0x00 || p[2] != 0x01 || p[3] != 0x0B)
+            return default;
+
+        int sum = 0;
+        for (int i = 4; i < 31; i++)
+            sum += p[i];
+
+        if ((sum & 0xFF) != p[31] || p[13] == 0 || p[13] > 100)
+            return default;
+
+        bool charging = p[14] == 0;
+        var st = charging
+            ? (p[13] >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+        return new ParsedBattery(p[13], st, true);
+    }
+
+    public static byte[] BuildAjazzAj200pRequest(int reportLength = 128)
+    {
+        int len = Math.Max(reportLength, 128);
+        var buf = new byte[len];
+        buf[0] = 0x0B;
+        buf[1] = 0x13;
+        buf[2] = 0x00;
+        return buf;
+    }
+
+    public static ParsedBattery ParseAjazzAj200pResponse(ReadOnlySpan<byte> resp)
+    {
+        if (resp.Length < 21 || resp[0] is not (0x0A or 0x0B) || resp[1] != 0x13 || resp[2] < 18 || resp[3] != 0x00)
+            return default;
+
+        byte pct = resp[18];
+        if (pct == 0 || pct > 100)
+            return default;
+
+        bool charging = resp[20] != 1 && resp[17] == 1;
+        var st = charging
+            ? (pct >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
+            : BatteryStatus.Discharging;
+        return new ParsedBattery(pct, st, true);
+    }
+
     // === KNOWN WIRELESS BRAND PID TABLES ===
+
+    public static bool IsKnownSonixKeyboardPid(ushort vid, ushort pid) =>
+        (vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEFC or 0xFEF9 or 0xFEFA) ||
+        (vid == 0x342D && pid is 0xE479 or 0xE411 or 0xE489 or 0xE485 or 0xE4BC or 0xE4C2 or 0xE407 or 0xE51A or 0xE487 or 0xE537 or 0xE49F or 0xE4C5 or 0xE471 or 0xEA80 or 0xE40B or 0xE406 or 0xE421 or 0xE453 or 0xE494 or 0xE4D2 or 0xE4D3 or 0xE4E3 or 0xE50A or 0xE538 or 0xE543 or 0xE554) ||
+        (vid == 0x36B0 && pid is 0x3002 or 0x30BD or 0x3122 or 0x3035 or 0x3005 or 0x2003 or 0x300E or 0x30A9 or 0x30C3 or 0x30CC or 0x30DB) ||
+        (vid == 0x362D && pid is 0xD028 or 0xD030 or 0xD101 or 0xD107 or 0x1310 or 0x1313 or 0x1316 or 0x1329 or 0x132B or 0x150C) ||
+        (vid == 0x19F5 && pid is 0x3245 or 0x3265 or 0x32F5) ||
+        (vid == 0x388D && pid is 0x0002 or 0x0003) ||
+        (vid == 0x0DB0 && pid is 0x0CA0 or 0x8A8F) ||
+        (vid == 0x373B && pid is 0x111F or 0x1053 or 0x1151 or 0x1193 or 0x11FF) ||
+        (vid == 0x55D4 && pid == 0x0664) ||
+        (vid == 0xFFFE && pid is 0x003D or 0x0047) ||
+        (vid == 0x6D66 && pid is 0x8888 or 0x8572) ||
+        (vid == 0x1EA7 && pid == 0xCED3) ||
+        (vid == 0x222C && pid == 0x111C) ||
+        (vid == 0x28E9 && pid is 0x3199 or 0xCB0C or 0xCB66) ||
+        (vid == 0x3869 && pid is 0x63E1 or 0x7C18) ||
+        (vid == 0x379A && pid == 0x0303) ||
+        (vid == 0x514B && pid == 0x4D02) ||
+        (vid == 0xA1C3 && pid == 0xB0BB);
+
+    public static bool IsSemicoKeyboardPid(ushort vid, ushort pid) =>
+        vid == SemicoVid && pid is 0x8FFF or 0xA036 or 0xA034;
+
+    public static bool IsEvisionKeyboardPid(ushort vid, ushort pid) =>
+        (vid == EvisionVid && pid is 0x50C3 or 0x5088) ||
+        (vid == 0x3738 && pid == 0x00BB) ||
+        (vid == 0x373B && pid is 0x1012 or 0x305F);
+
+    public static bool IsEvisionMousePid(ushort vid, ushort pid) =>
+        vid == EvisionVid && pid is 0x2275 or 0x226F;
+
+    public static bool IsKnownEvisionCableProduct(string? productName)
+    {
+        if (string.IsNullOrWhiteSpace(productName))
+            return false;
+
+        var n = productName.ToLowerInvariant();
+        return n.Contains("ajazz", StringComparison.Ordinal) ||
+               n.Contains("ak992", StringComparison.Ordinal) ||
+               n.Contains("ak966", StringComparison.Ordinal) ||
+               n.Contains("atk v75x", StringComparison.Ordinal) ||
+               n.Contains("vgn", StringComparison.Ordinal) ||
+               n.Contains("vxe", StringComparison.Ordinal) ||
+               n.Contains("rainy 75", StringComparison.Ordinal) ||
+               n.Contains("wireless", StringComparison.Ordinal);
+    }
+
+    public static bool IsKnownByKeyboardReceiverPid(ushort vid, ushort pid) =>
+        (vid == SinoWealthVid && pid is 0x01BB or 0x0150 or 0x0148 or 0x0233 or 0x01E4) ||
+        (vid == 0x379A && pid is 0xA009 or 0xA006);
+
+    public static bool IsIchipKeyboardPid(ushort vid, ushort pid) =>
+        vid == IchipVid && pid == 0xC077;
+
+    public static bool IsAjazzMousePid(ushort vid, ushort pid) =>
+        (vid == AjazzAj179DongleVid && pid == 0x5C2F) ||
+        (vid == AjazzAj179CableVid && pid is 0x5D2E or 0x5C2E or 0x5E2E) ||
+        (vid == EvisionVid && pid == 0x2275) ||
+        (vid == AjazzAj200pVid && pid is 0xED00 or 0xED05 or 0xED08 or 0xED0A or 0xED0C or 0xED1C or 0xED1E or 0xED26 or 0xFC08 or 0xFC0A or 0xFC0C or 0xFC1C or 0xFC1E or 0xFC26);
+
+    private static readonly HashSet<uint> KnownRongyuanReceivers =
+    [
+        0x046A012F, 0x0DB0197E, 0x0DB08E9A, 0x145F0376, 0x145F038D, 0x14A5C045,
+        0x25AA2008, 0x25AA4008, 0x25AA4018,
+        0x31514011, 0x31514014, 0x31514017, 0x31514021, 0x31514027, 0x3151402D, 0x31514038,
+        0x31515006, 0x31515007, 0x31515008, 0x31515020, 0x31515026, 0x3151502B, 0x31515031,
+        0x31515037, 0x31515038, 0x3151503D, 0x3151503F, 0x31515040, 0x31515042, 0x31515045,
+        0x3151504B, 0x3151504E, 0x31515050, 0x31515052, 0x31515055, 0x3151505A,
+        0x342DE3E0, 0x342DE3E1, 0x342DE3E2, 0x342DE3E6, 0x342DE3E7, 0x342DE3E8,
+        0x342DE3F5, 0x342DE3F6, 0x342DE3F7, 0x342DE3FB, 0x342DE3FC, 0x342DE3FD,
+        0x347AA302, 0x347AA305,
+        0x374AA205, 0x374AA217, 0x374AA220, 0x374AA223, 0x374AA226, 0x374AA229,
+        0x374AA234, 0x374AA237, 0x374AA251, 0x374AA263, 0x374AA268, 0x374AA272,
+        0x374AA281, 0x374AA311, 0x374AA314, 0x374AA319, 0x374AA322, 0x374AA329,
+        0x374AA334, 0x374AA340, 0x374AA355,
+        0x379A1804, 0x379A1806, 0x379A1807,
+        0x38A90002,
+        0x38EE0000, 0x38EE0002, 0x38EE0004, 0x38EE0039,
+        0x391D1A04, 0x391D1A08, 0x391D1A0E, 0x391D1A13, 0x391D1A25, 0x391D1A2B, 0x391D1A34, 0x391D2017, 0x391D2A05,
+        0x39AB7000, 0x39AB7003, 0x39AB7006, 0x39AB7007, 0x39AB7008, 0x39AB7009,
+    ];
+
+    private static readonly HashSet<uint> KnownRongyuanWiredMice =
+    [
+        0x25AA4005, 0x25AA4006, 0x25AA4007, 0x25AA4019,
+        0x3151400B, 0x31514026, 0x3151402A, 0x31515032, 0x31515035, 0x3151503A, 0x31515043, 0x31515058,
+        0x347AA301, 0x347AA304,
+        0x374AA310, 0x374AA313, 0x374AA318, 0x374AA321, 0x374AA328, 0x374AA354,
+        0x379A3357, 0x38A90019, 0x38A90021, 0x38EE0038,
+        0x391D1004, 0x391D1008, 0x391D100F, 0x391D1015, 0x391D1028, 0x391D102F, 0x391D103A,
+        0x39AB6001, 0x39AB6003, 0x39AB6007, 0x39AB6009,
+    ];
+
+    public static bool IsKnownRongyuanReceiverPid(ushort vid, ushort pid) =>
+        KnownRongyuanReceivers.Contains(((uint)vid << 16) | pid);
+
+    public static bool IsKnownRongyuanWiredMousePid(ushort vid, ushort pid) =>
+        KnownRongyuanWiredMice.Contains(((uint)vid << 16) | pid);
 
     public static bool IsKnownRazerWirelessPid(ushort vid, ushort pid) => vid == RazerVid && pid is
         0x007B or 0x0083 or 0x0086 or 0x0088 or 0x0090 or 0x0094 or 0x0096 or 0x0099 or
@@ -997,6 +1788,59 @@ public static class RadioDongleParsers
                 0x0881 => "ARDOR Edge Wireless White",
                 0x0871 => "ARDOR Edge Wireless Black",
                 0x0861 => "ARDOR Edge Wireless",
+                _ => null
+            };
+        }
+
+        if (vid == SonixVid)
+        {
+            return pid switch
+            {
+                0xFDFD => "AJAZZ AK820 Pro",
+                0xFEFD => "AJAZZ AK820 MAX",
+                0xFEFE => "AJAZZ Wireless Keyboard",
+                0xFEFC => "AJAZZ / AULA Wireless Keyboard",
+                _ => null
+            };
+        }
+
+        if (vid == SemicoVid)
+        {
+            return pid switch
+            {
+                0xA036 => "AJAZZ AK820 Max Plus",
+                0xA034 => "Attack Shark X98",
+                _ => null
+            };
+        }
+
+        if (vid == EvisionVid)
+        {
+            return pid switch
+            {
+                0x50C3 => "AJAZZ AK992",
+                0x2275 => "AJAZZ AJ199 PRO",
+                0x226F => "Redragon Wireless Mouse",
+                _ => null
+            };
+        }
+
+        if (vid == AjazzAj179DongleVid && pid == 0x5C2F)
+            return "AJAZZ AJ179 V2 MAX";
+
+        if (vid == AjazzAj179CableVid && pid is 0x5D2E or 0x5C2E or 0x5E2E)
+            return "AJAZZ AJ179";
+
+        if (vid == AjazzAj200pVid && IsAjazzMousePid(vid, pid))
+            return "AJAZZ AJ200";
+
+        if (vid == RongyuanAjazzVid)
+        {
+            return pid switch
+            {
+                0x402D => "AJAZZ AJ159 / AJ179 PRO",
+                0x5007 => "AJAZZ AJ159 APEX",
+                0x5038 => "MonsGeek Wireless Keyboard",
                 _ => null
             };
         }

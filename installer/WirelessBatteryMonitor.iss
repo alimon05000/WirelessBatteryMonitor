@@ -1,6 +1,6 @@
 ﻿#define MyAppName "Wireless Device Battery Monitor"
 #define MyAppShortName "WirelessBatteryMonitor"
-#define MyAppVersion "1.12.0"
+#define MyAppVersion "1.12.1"
 #define MyAppPublisher "WirelessBatteryMonitor"
 #define MyAppExeName "WirelessBatteryMonitor.exe"
 
