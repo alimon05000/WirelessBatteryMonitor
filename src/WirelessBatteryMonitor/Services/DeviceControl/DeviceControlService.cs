@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Windows.Devices.Lights;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Native;
@@ -19,6 +20,15 @@ public sealed class DeviceControlService : IDisposable
     private readonly LampArrayRgbBackend _lampBackend = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly Dictionary<string, DeviceControlCapabilities> _probedCapsCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CancellationTokenSource _lightbarKeeperCts = new();
+    private Task? _lightbarKeeperTask;
+    private IntPtr _lastLightbarForegroundHwnd = IntPtr.Zero;
+    private long _lastLightbarReassertMs;
+    private long _lastLightbarPathRepairMs;
+    private readonly Queue<long> _lightbarBurstScheduleMs = new();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     private List<ConfigurableDevice> _devices = new();
     private string _lastWirelessTopologySignature = string.Empty;
@@ -58,6 +68,9 @@ public sealed class DeviceControlService : IDisposable
         {
             await ApplyProfileToAllDevicesAsync(profile, ct);
         }
+
+        // Start lightweight zero-hook anti-reset keeper for PlayStation DualShock 4 / DualSense lightbar colors in games
+        _lightbarKeeperTask ??= Task.Run(() => RunGamepadLightbarKeeperAsync(_lightbarKeeperCts.Token));
     }
 
     public async Task RefreshConfigurableDevicesAsync(CancellationToken ct = default)
@@ -800,10 +813,98 @@ public sealed class DeviceControlService : IDisposable
         });
     }
 
+    private async Task RunGamepadLightbarKeeperAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var profile = ActiveProfile;
+                var targets = _devices
+                    .Where(d => d.IsConnected &&
+                                d.Capabilities.SupportsPlayStationHardwareCalibration &&
+                                profile.DeviceConfigs.TryGetValue(d.Id, out var cfg) &&
+                                cfg.RgbConfigured &&
+                                cfg.LockRgbInGames)
+                    .Select(d => (Device: d, Config: profile.DeviceConfigs[d.Id]))
+                    .ToList();
+
+                if (targets.Count == 0)
+                {
+                    _lightbarBurstScheduleMs.Clear();
+                    await Task.Delay(2500, ct);
+                    continue;
+                }
+
+                long now = Environment.TickCount64;
+                IntPtr fg = GetForegroundWindow();
+
+                // Detect window/game launch or Alt-Tab focus switch:
+                // games and Steam Input commonly initialize DualSense/DS4 0.3s-7s after focus!
+                if (fg != IntPtr.Zero && fg != _lastLightbarForegroundHwnd)
+                {
+                    _lastLightbarForegroundHwnd = fg;
+                    _lightbarBurstScheduleMs.Clear();
+                    _lightbarBurstScheduleMs.Enqueue(now + 350);
+                    _lightbarBurstScheduleMs.Enqueue(now + 1500);
+                    _lightbarBurstScheduleMs.Enqueue(now + 3500);
+                    _lightbarBurstScheduleMs.Enqueue(now + 7000);
+                }
+
+                bool dueBurst = _lightbarBurstScheduleMs.Count > 0 && now >= _lightbarBurstScheduleMs.Peek();
+                bool duePeriodic = (now - _lastLightbarReassertMs) >= 2000;
+
+                if (dueBurst)
+                {
+                    while (_lightbarBurstScheduleMs.Count > 0 && now >= _lightbarBurstScheduleMs.Peek())
+                        _lightbarBurstScheduleMs.Dequeue();
+                }
+
+                if (dueBurst || duePeriodic)
+                {
+                    _lastLightbarReassertMs = now;
+                    foreach (var (dev, cfg) in targets)
+                    {
+                        if (ct.IsCancellationRequested) break;
+
+                        bool ok = await PlayStationControlBackend.ReassertLightbarSilentAsync(dev, cfg, ct);
+                        if (!ok && (now - _lastLightbarPathRepairMs) >= 10_000 && dev.VendorId.HasValue && dev.ProductId.HasValue)
+                        {
+                            _lastLightbarPathRepairMs = now;
+                            var freshHid = HidNative.EnumerateHidDevices();
+                            var psIface = freshHid.FirstOrDefault(h =>
+                                h.VendorId == dev.VendorId && h.ProductId == dev.ProductId &&
+                                h.UsagePage == 0x01 && h.Usage is 0x04 or 0x05 &&
+                                (!dev.ContainerId.HasValue || h.ContainerId == dev.ContainerId));
+                            if (psIface is not null)
+                            {
+                                dev.HidPath = psIface.DevicePath;
+                                await PlayStationControlBackend.ReassertLightbarSilentAsync(dev, cfg, ct);
+                            }
+                        }
+                    }
+                }
+
+                await Task.Delay(450, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn($"Gamepad lightbar keeper warning: {ex.Message}");
+                try { await Task.Delay(2000, ct); } catch (OperationCanceledException) { break; }
+            }
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        try { _lightbarKeeperCts.Cancel(); } catch { }
+        _lightbarKeeperCts.Dispose();
         _monitorService.DevicesUpdated -= OnWirelessDevicesUpdated;
         _monitorService.DeviceConnected -= OnWirelessDeviceConnected;
         _lampBackend.Dispose();

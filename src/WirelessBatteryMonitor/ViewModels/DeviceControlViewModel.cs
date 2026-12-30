@@ -190,6 +190,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     private string _rgbColorHex = "#00A8FF";
     private int _rgbBrightness = 100;
     private int _rgbSpeed = 50;
+    private bool _lockRgbInGames = true;
 
     public ObservableCollection<UserProfile> Profiles { get; } = new();
     public ObservableCollection<ConfigurableDeviceItemViewModel> Devices { get; } = new();
@@ -574,6 +575,20 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
 
     public bool ShowRgbColorControls => _rgbMode is RgbEffectMode.Static or RgbEffectMode.Breathing;
     public bool ShowRgbSpeedControl => SupportsRgbEffects && _rgbMode is RgbEffectMode.Breathing or RgbEffectMode.ColorCycle;
+    public bool ShowLockRgbInGamesOption => _selectedDevice?.Model.Capabilities.SupportsPlayStationHardwareCalibration ?? false;
+
+    public bool LockRgbInGames
+    {
+        get => _lockRgbInGames;
+        set
+        {
+            if (SetProperty(ref _lockRgbInGames, value) && !_isLoadingSelection)
+            {
+                SaveCurrentDeviceConfigToActiveProfile();
+                _ = ApplyCurrentDeviceAsync();
+            }
+        }
+    }
 
     public string RgbColorHex
     {
@@ -906,6 +921,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             cfg.RgbColorHex = RgbColorHex;
             cfg.RgbBrightness = RgbBrightness;
             cfg.RgbSpeed = RgbSpeed;
+            cfg.LockRgbInGames = LockRgbInGames;
         }
 
         if (SupportsGamepadCalibration)
@@ -1000,6 +1016,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             _rgbColorHex = saved is { RgbConfigured: true } && !string.IsNullOrWhiteSpace(saved.RgbColorHex) ? saved.RgbColorHex : "#00A8FF";
             _rgbBrightness = saved is { RgbConfigured: true } ? saved.RgbBrightness : 100;
             _rgbSpeed = saved is { RgbConfigured: true } ? saved.RgbSpeed : 50;
+            _lockRgbInGames = saved is { RgbConfigured: true } ? saved.LockRgbInGames : true;
 
             // Universal Gamepad Stick Calibration
             GamepadCalibration.BindDevice(_selectedDevice.Model, saved?.GamepadCalibration);
@@ -1033,6 +1050,8 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(RgbPreviewBrush));
             OnPropertyChanged(nameof(RgbBrightness));
             OnPropertyChanged(nameof(RgbSpeed));
+            OnPropertyChanged(nameof(LockRgbInGames));
+            OnPropertyChanged(nameof(ShowLockRgbInGamesOption));
         }
         finally
         {
@@ -1052,6 +1071,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SupportsKeyboardRepeat));
         OnPropertyChanged(nameof(SupportsHardwareRgb));
         OnPropertyChanged(nameof(SupportsRgbEffects));
+        OnPropertyChanged(nameof(ShowLockRgbInGamesOption));
         OnPropertyChanged(nameof(SupportsGamepadRumble));
         OnPropertyChanged(nameof(SupportsGamepadCalibration));
         OnPropertyChanged(nameof(GamepadRumbleSubtitle));

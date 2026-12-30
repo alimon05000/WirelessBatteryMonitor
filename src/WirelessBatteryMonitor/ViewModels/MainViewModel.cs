@@ -678,9 +678,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Полная поддержка ВСЕХ беспроводных клавиатур Ajazz по 2.4 ГГц, USB-C и Bluetooth: AK820 Pro, AK820 MAX, AK820 Max Plus, AK992, AK980 / AK980 V2, AK870, AK680 MAX, AK966, AK832 Pro, AK650, AK35I V3, K870T, K620T, AC081 и другие модели!\n" +
-        "• Реализованы все 6 аппаратных чипсетов и протоколов Ajazz: SONiX 20 01 и веб-драйвер GET_DEVICE_INFO (0C45:FDFD/FEFE/FEFD/FEFC, 05AC:024F MI_03), Semico AA 55 CC 33 0E (1A2C:8FFF / A036), EVision / Telink 0x04/0x1A (320F:50C3 / 5088), Rongyuan dual-slot 0xF7 (3151:* для клавиатур и мышей одновременно), CompX/BY 0x13/0x4A и VIA/QMK Raw HID — со строгой защитой от ложных срабатываний на проводных клавиатурах.\n" +
-        "• Бонус: добавлено точное чтение заряда беспроводных мышей Ajazz (AJ159 PRO / APEX, AJ179 PRO / V2 MAX, AJ199 PRO, AJ200 / AJ200P) и улучшена автоклассификация клавиатур Ajazz, Attack Shark, AULA, Akko, MonsGeek, Epomaker и Weikav.";
+        "• Удержание цвета световой панели геймпада в играх (анти-сброс): DualShock 4 и DualSense (по Bluetooth и USB) больше не сбрасывают выбранный вами цвет при запуске игр и Steam! Работает через LED-only HID-флаги без влияния на вибрацию, тактильную отдачу и адаптивные триггеры (включено по умолчанию в разделе «Управление»).\n" +
+        "• Расширенная поддержка AJAZZ AK820 Pro по донглу 2.4 ГГц и USB-C: добавлены 65-байтные GET_DEVICE_INFO запросы (AA 10 30 / AA 10 38) для ревизий 0C45:FEFA / FDFD MI_04 / 8009 / 800A / 8039, сессионные команды COMMUNICATION_START/END, legacy-интерфейс 0xFF13, удержание сопутствующих vendor-хэндлов и честная диагностика для ревизий FDFD, у которых прошивка донгла возвращает 0%.\n" +
+        "• Включены все 6 чипсетов клавиатур и мышей Ajazz из v1.12.1, живой Кот-курсор 🐱, 9 тем Apple Liquid Glass, анимации macOS и расширенные настройки мыши.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -692,7 +692,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Новое в v1.12.1: полная поддержка заряда всех беспроводных клавиатур Ajazz (AK820 Pro/MAX/Max Plus, AK992, AK980, AK870, AK680 и др.) и мышей Ajazz!");
+                "Новое в v1.12.2: цвет геймпада PS4/PS5 больше не сбрасывается в играх (анти-сброс) + расширенный опрос AJAZZ AK820 Pro (0C45:FDFD/FEFA/8009)!");
         }
     }
 

@@ -12,28 +12,37 @@ public static class PlayStationOutputBuilder
 {
     private static readonly uint[] Crc32Table = BuildCrc32Table();
 
-    public static byte[] BuildDualShock4UsbReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0)
+    public static byte[] BuildDualShock4UsbReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0, bool ledOnly = false)
     {
         var report = new byte[32];
         report[0] = 0x05; // USB Output Report ID
-        report[1] = 0xFF; // Enable rumble + lightbar + flash
-        report[4] = smallRumble;
-        report[5] = largeRumble;
+        // Bit 0 (0x01) = rumble motors, Bit 1 (0x02) = LED RGB, Bit 2 (0x04) = LED flash.
+        // Using 0x02 in ledOnly mode updates ONLY the lightbar color without cancelling ongoing game vibration!
+        report[1] = ledOnly ? (byte)0x02 : (byte)0xFF;
+        if (!ledOnly)
+        {
+            report[4] = smallRumble;
+            report[5] = largeRumble;
+        }
         report[6] = r;
         report[7] = g;
         report[8] = b;
         return report;
     }
 
-    public static byte[] BuildDualShock4BluetoothReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0)
+    public static byte[] BuildDualShock4BluetoothReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0, bool ledOnly = false)
     {
         var report = new byte[78];
         report[0] = 0x11; // BT Output Report ID
         report[1] = 0xC0; // HID + CRC
         report[2] = 0x20;
-        report[3] = 0xF3; // Enable rumble + lightbar
-        report[6] = smallRumble;
-        report[7] = largeRumble;
+        // Bit 1 (0x02) = LED RGB only (never touches game rumble motors!)
+        report[3] = ledOnly ? (byte)0x02 : (byte)0xF3;
+        if (!ledOnly)
+        {
+            report[6] = smallRumble;
+            report[7] = largeRumble;
+        }
         report[8] = r;
         report[9] = g;
         report[10] = b;
@@ -46,31 +55,41 @@ public static class PlayStationOutputBuilder
         return report;
     }
 
-    public static byte[] BuildDualSenseUsbReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0)
+    public static byte[] BuildDualSenseUsbReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0, bool ledOnly = false)
     {
         var report = new byte[48];
         report[0] = 0x02;
-        report[1] = 0x03; // Enable rumble
-        report[2] = 0x04; // Enable lightbar LED color
-        report[3] = smallRumble;
-        report[4] = largeRumble;
-        report[42] = 0x02; // Lightbar setup
+        // valid_flag0 = 0x00 in ledOnly mode so game haptics, rumble motors, and adaptive triggers are NEVER disturbed!
+        report[1] = ledOnly ? (byte)0x00 : (byte)0x03;
+        report[2] = 0x04; // valid_flag1: DS_OUTPUT_VALID_FLAG1_LIGHTBAR_CONTROL_ENABLE
+        if (!ledOnly)
+        {
+            report[3] = smallRumble;
+            report[4] = largeRumble;
+        }
+        report[39] = 0x02; // valid_flag2: DS_OUTPUT_VALID_FLAG2_LIGHTBAR_SETUP_CONTROL_ENABLE (clears game fade lock)
+        report[42] = 0x02; // lightbar_setup: DS_OUTPUT_LIGHTBAR_SETUP_LIGHT_OUT
         report[45] = r;
         report[46] = g;
         report[47] = b;
         return report;
     }
 
-    public static byte[] BuildDualSenseBluetoothReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0)
+    public static byte[] BuildDualSenseBluetoothReport(byte r, byte g, byte b, byte smallRumble = 0, byte largeRumble = 0, bool ledOnly = false)
     {
         var report = new byte[78];
         report[0] = 0x31;
         report[1] = 0x02; // Tag
-        report[2] = 0x03; // Enable rumble
-        report[3] = 0x04; // Enable lightbar LED color
-        report[4] = smallRumble;
-        report[5] = largeRumble;
-        report[43] = 0x02;
+        // valid_flag0 = 0x00 in ledOnly mode so game haptics, rumble motors, and adaptive triggers are NEVER disturbed!
+        report[2] = ledOnly ? (byte)0x00 : (byte)0x03;
+        report[3] = 0x04; // valid_flag1: DS_OUTPUT_VALID_FLAG1_LIGHTBAR_CONTROL_ENABLE
+        if (!ledOnly)
+        {
+            report[4] = smallRumble;
+            report[5] = largeRumble;
+        }
+        report[40] = 0x02; // valid_flag2: DS_OUTPUT_VALID_FLAG2_LIGHTBAR_SETUP_CONTROL_ENABLE
+        report[43] = 0x02; // lightbar_setup: DS_OUTPUT_LIGHTBAR_SETUP_LIGHT_OUT
         report[46] = r;
         report[47] = g;
         report[48] = b;
@@ -128,10 +147,28 @@ internal static class PlayStationControlBackend
             ? ((byte)0, (byte)0, (byte)0)
             : LogitechHidppControlBackend.ParseHexColor(config.RgbColorHex, config.RgbBrightness);
 
-        bool ok = await SendReportAsync(device, r, g, b, smallRumble: 0, largeRumble: 0, ct);
+        // Always use ledOnly: true so setting/re-asserting the lightbar never interrupts game vibration or triggers!
+        bool ok = await SendReportAsync(device, r, g, b, smallRumble: 0, largeRumble: 0, ledOnly: true, ct);
         return ok
-            ? (true, "Цвет световой панели контроллера обновлён")
+            ? (true, config.LockRgbInGames
+                ? "Цвет световой панели обновлён и закреплён для игр"
+                : "Цвет световой панели контроллера обновлён")
             : (false, "Не удалось отправить команду на контроллер.");
+    }
+
+    public static Task<bool> ReassertLightbarSilentAsync(
+        ConfigurableDevice device,
+        DeviceConfigSettings config,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(device.HidPath) || !device.VendorId.HasValue || !device.ProductId.HasValue)
+            return Task.FromResult(false);
+
+        var (r, g, b) = config.RgbMode == RgbEffectMode.Off
+            ? ((byte)0, (byte)0, (byte)0)
+            : LogitechHidppControlBackend.ParseHexColor(config.RgbColorHex, config.RgbBrightness);
+
+        return SendReportAsync(device, r, g, b, smallRumble: 0, largeRumble: 0, ledOnly: true, ct);
     }
 
     public static async Task<bool> TestRumbleAsync(ConfigurableDevice device, DeviceConfigSettings? config, CancellationToken ct)
@@ -143,11 +180,11 @@ internal static class PlayStationControlBackend
             ? LogitechHidppControlBackend.ParseHexColor(config.RgbColorHex, config.RgbBrightness)
             : ((byte)0, (byte)168, (byte)255);
 
-        bool started = await SendReportAsync(device, r, g, b, smallRumble: 140, largeRumble: 180, ct);
+        bool started = await SendReportAsync(device, r, g, b, smallRumble: 140, largeRumble: 180, ledOnly: false, ct);
         if (!started) return false;
 
         await Task.Delay(340, ct);
-        await SendReportAsync(device, r, g, b, smallRumble: 0, largeRumble: 0, ct);
+        await SendReportAsync(device, r, g, b, smallRumble: 0, largeRumble: 0, ledOnly: false, ct);
         return true;
     }
 
@@ -155,6 +192,7 @@ internal static class PlayStationControlBackend
         ConfigurableDevice device,
         byte r, byte g, byte b,
         byte smallRumble, byte largeRumble,
+        bool ledOnly,
         CancellationToken ct)
     {
         try
@@ -178,14 +216,14 @@ internal static class PlayStationControlBackend
             if (PlayStationReportParser.IsDualSense(device.VendorId!.Value, device.ProductId!.Value))
             {
                 report = isBt
-                    ? PlayStationOutputBuilder.BuildDualSenseBluetoothReport(r, g, b, smallRumble, largeRumble)
-                    : PlayStationOutputBuilder.BuildDualSenseUsbReport(r, g, b, smallRumble, largeRumble);
+                    ? PlayStationOutputBuilder.BuildDualSenseBluetoothReport(r, g, b, smallRumble, largeRumble, ledOnly)
+                    : PlayStationOutputBuilder.BuildDualSenseUsbReport(r, g, b, smallRumble, largeRumble, ledOnly);
             }
             else
             {
                 report = isBt
-                    ? PlayStationOutputBuilder.BuildDualShock4BluetoothReport(r, g, b, smallRumble, largeRumble)
-                    : PlayStationOutputBuilder.BuildDualShock4UsbReport(r, g, b, smallRumble, largeRumble);
+                    ? PlayStationOutputBuilder.BuildDualShock4BluetoothReport(r, g, b, smallRumble, largeRumble, ledOnly)
+                    : PlayStationOutputBuilder.BuildDualShock4UsbReport(r, g, b, smallRumble, largeRumble, ledOnly);
             }
 
             using var stream = new FileStream(handle, FileAccess.Write, report.Length, isAsync: true);

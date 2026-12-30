@@ -70,6 +70,39 @@ public class DeviceControlAndProfilesTests
         Assert.Equal(0xFF, dsBt[47]);
         Assert.Equal(0x88, dsBt[48]);
         Assert.Equal(PlayStationOutputBuilder.ComputeBluetoothHidCrc32(dsBt.AsSpan(0, 74)), BitConverter.ToUInt32(dsBt, 74));
+
+        // LED-only anti-reset reports MUST NOT set rumble/haptics flag bits so gameplay vibration & adaptive triggers stay untouched!
+        var ds4UsbLedOnly = PlayStationOutputBuilder.BuildDualShock4UsbReport(0xAA, 0x22, 0xCC, ledOnly: true);
+        Assert.Equal(0x02, ds4UsbLedOnly[1]); // LED RGB bit ONLY (rumble bit 0x01 cleared!)
+        Assert.Equal(0xAA, ds4UsbLedOnly[6]);
+        Assert.Equal(0x22, ds4UsbLedOnly[7]);
+        Assert.Equal(0xCC, ds4UsbLedOnly[8]);
+
+        var ds4BtLedOnly = PlayStationOutputBuilder.BuildDualShock4BluetoothReport(0x11, 0xEE, 0x55, ledOnly: true);
+        Assert.Equal(0x02, ds4BtLedOnly[3]); // LED RGB bit ONLY
+        Assert.Equal(PlayStationOutputBuilder.ComputeBluetoothHidCrc32(ds4BtLedOnly.AsSpan(0, 74)), BitConverter.ToUInt32(ds4BtLedOnly, 74));
+
+        var dsUsbLedOnly = PlayStationOutputBuilder.BuildDualSenseUsbReport(0xFF, 0x00, 0x44, ledOnly: true);
+        Assert.Equal(0x00, dsUsbLedOnly[1]);  // valid_flag0 = 0 (no rumble/trigger interference!)
+        Assert.Equal(0x04, dsUsbLedOnly[2]);  // valid_flag1 = LIGHTBAR_CONTROL_ENABLE
+        Assert.Equal(0x02, dsUsbLedOnly[39]); // valid_flag2 = LIGHTBAR_SETUP_CONTROL_ENABLE
+        Assert.Equal(0x02, dsUsbLedOnly[42]); // LIGHT_OUT
+        Assert.Equal(0xFF, dsUsbLedOnly[45]);
+        Assert.Equal(0x00, dsUsbLedOnly[46]);
+        Assert.Equal(0x44, dsUsbLedOnly[47]);
+
+        var dsBtLedOnly = PlayStationOutputBuilder.BuildDualSenseBluetoothReport(0x33, 0x99, 0xFF, ledOnly: true);
+        Assert.Equal(0x00, dsBtLedOnly[2]);   // valid_flag0 = 0
+        Assert.Equal(0x04, dsBtLedOnly[3]);   // valid_flag1 = LIGHTBAR_CONTROL_ENABLE
+        Assert.Equal(0x02, dsBtLedOnly[40]);  // valid_flag2 = LIGHTBAR_SETUP_CONTROL_ENABLE
+        Assert.Equal(0x02, dsBtLedOnly[43]);  // LIGHT_OUT
+        Assert.Equal(PlayStationOutputBuilder.ComputeBluetoothHidCrc32(dsBtLedOnly.AsSpan(0, 74)), BitConverter.ToUInt32(dsBtLedOnly, 74));
+
+        // LockRgbInGames defaults to true and preserves across Clone()
+        var cfg = new DeviceConfigSettings();
+        Assert.True(cfg.LockRgbInGames);
+        cfg.LockRgbInGames = false;
+        Assert.False(cfg.Clone().LockRgbInGames);
     }
 
     [Fact]

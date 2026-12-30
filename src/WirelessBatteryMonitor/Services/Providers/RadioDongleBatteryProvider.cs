@@ -21,6 +21,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
     private readonly Dictionary<string, CachedRadioReading> _idleCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, long> _lastProbeAttemptMs = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RadioDongleParsers.RongyuanSlotStatus> _rongyuanCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _loggedSonixDiagKeys = new(StringComparer.OrdinalIgnoreCase);
     private int _evisionSequence;
 
     public string Name => "2.4 GHz Radio Dongles";
@@ -175,7 +176,8 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                     }
                     else if (RadioDongleParsers.HasSonix05AcWirelessLayout(descriptors))
                     {
-                        battery = await TryReadSonixKeyboardBatteryAsync(primary.VendorId, primary.ProductId, list, ct);
+                        var (sonixBatt, _) = await TryReadSonixKeyboardBatteryAsync(primary.VendorId, primary.ProductId, list, ct);
+                        battery = sonixBatt;
                         if (battery.IsValid) providerLabel = "SONiX 2.4 GHz Keyboard HID";
                     }
                     skipGenericOem = true;
@@ -185,12 +187,21 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                     if (primary.VendorId == RadioDongleParsers.SonixVid && primary.ProductId == 0xFEFC)
                     {
                         battery = await TryReadSonixFefcBatteryAsync(list, ct);
+                        if (battery.IsValid) providerLabel = "SONiX 2.4 GHz Keyboard HID";
                     }
                     else
                     {
-                        battery = await TryReadSonixKeyboardBatteryAsync(primary.VendorId, primary.ProductId, list, ct);
+                        var (sonixBatt, reportedZeroOnly) = await TryReadSonixKeyboardBatteryAsync(primary.VendorId, primary.ProductId, list, ct);
+                        battery = sonixBatt;
+                        if (battery.IsValid)
+                        {
+                            providerLabel = "SONiX 2.4 GHz Keyboard HID";
+                        }
+                        else if (reportedZeroOnly && primary.VendorId == RadioDongleParsers.SonixVid && primary.ProductId == 0xFDFD)
+                        {
+                            providerLabel = "2.4 ГГц (прошивка донгла шлёт 0% — заряд есть по Bluetooth / USB)";
+                        }
                     }
-                    if (battery.IsValid) providerLabel = "SONiX 2.4 GHz Keyboard HID";
                     skipGenericOem = true;
                 }
                 else if (RadioDongleParsers.IsSemicoKeyboardPid(primary.VendorId, primary.ProductId))
@@ -964,10 +975,11 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                     return (fefc, "SONiX 2.4 GHz Keyboard HID");
             }
 
-            // 4. SONiX 20 01 / GET_DEVICE_INFO AA 10 18 / VIA 08 00 07 (FF60:0061, 33 or 65 — AJAZZ AK820 Pro/MAX/Max Plus, AK980 V2)
-            if (vendorIfaces.Any(x => x.UsagePage == 0xFF60 && x.Usage == 0x0061 && x.InputReportLength is 33 or 65 && x.OutputReportLength is 33 or 65))
+            // 4. SONiX 20 01 / GET_DEVICE_INFO AA 10 18/30/38 / VIA 08 00 07 (FF60/FF68/FF59:0061, 33 or 65 — AJAZZ AK820 Pro/MAX/Max Plus, AK980 V2)
+            if (vendorIfaces.Any(x => (x.UsagePage is 0xFF60 or 0xFF68 or 0xFF59 && x.Usage == 0x0061 && x.InputReportLength is 33 or 65 && x.OutputReportLength is 33 or 65) ||
+                                      (x.UsagePage == 0xFF13 && x.FeatureReportLength >= 64)))
             {
-                var sonix = await TryReadSonixKeyboardBatteryAsync(vendorIfaces[0].VendorId, vendorIfaces[0].ProductId, vendorIfaces, ct);
+                var (sonix, _) = await TryReadSonixKeyboardBatteryAsync(vendorIfaces[0].VendorId, vendorIfaces[0].ProductId, vendorIfaces, ct);
                 if (sonix.IsValid)
                     return (sonix, "SONiX 2.4 GHz Keyboard HID");
             }
@@ -1152,129 +1164,364 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
 
     // === SONiX / SEMICO / EVISION / RONGYUAN / I-CHIP / AJAZZ KEYBOARD & MOUSE READERS ===
 
-    private static Task<ParsedBattery> TryReadSonixKeyboardBatteryAsync(
+    private Task<(ParsedBattery Battery, bool FirmwareReportedZeroOnly)> TryReadSonixKeyboardBatteryAsync(
         ushort vid,
         ushort pid,
         List<HidNative.HidDeviceInfo> interfaces,
         CancellationToken ct)
     {
-        return Task.Run(() =>
+        return Task.Run<(ParsedBattery, bool)>(() =>
         {
-            bool allow65 = vid == RadioDongleParsers.SonixVid && pid is 0xFEF9 or 0xFEFA;
+            // 0. Legacy AK820 Pro USB Feature Report channel (0xFF13, 65B): [00 20 01 ...] -> [00 20 01 00 <pct|FF>]
+            var legacyFeatureIface = interfaces.FirstOrDefault(x => x.UsagePage == 0xFF13 && x.FeatureReportLength >= 64);
+            if (legacyFeatureIface is not null)
+            {
+                var featBatt = TryReadSonixLegacyFeatureBattery(legacyFeatureIface);
+                if (featBatt.IsValid)
+                    return (featBatt, false);
+            }
+
+            bool allow65 = vid == RadioDongleParsers.SonixVid;
             bool preferIface3 = (vid == RadioDongleParsers.AppleSharedDongleVid && pid == 0x024F) ||
                                 (vid == RadioDongleParsers.SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEF9 or 0xFEFA);
 
             var candidates = interfaces
-                .Where(x => x.UsagePage == 0xFF60 && x.Usage == 0x0061 &&
+                .Where(x => (x.UsagePage == 0xFF60 || (vid == RadioDongleParsers.SonixVid && x.UsagePage is 0xFF68 or 0xFF59)) &&
+                            x.Usage == 0x0061 &&
                             x.InputReportLength == x.OutputReportLength &&
                             (x.OutputReportLength == 33 || (allow65 && x.OutputReportLength == 65)))
                 .OrderByDescending(x =>
                 {
                     int? ifaceNum = RadioDongleParsers.ParseUsbInterfaceNumber(x.DevicePath) ??
                                     RadioDongleParsers.ParseUsbInterfaceNumber(x.InstanceId);
-                    return preferIface3 && ifaceNum == 3;
+                    int score = 0;
+                    if (x.UsagePage == 0xFF60) score += 40;
+                    else if (x.UsagePage == 0xFF68) score += 35;
+                    else if (x.UsagePage == 0xFF59) score += 20;
+
+                    if (preferIface3 && ifaceNum == 3) score += 30;
+                    else if (ifaceNum == 2 && x.UsagePage == 0xFF68) score += 30;
+                    else if (ifaceNum == 4) score += 10;
+
+                    // Prefer 33B MI_03 first on FDFD/FEFE/05AC, 65B first on FEFA/FEF9/8039
+                    bool prefer65 = vid == RadioDongleParsers.SonixVid && pid is 0xFEF9 or 0xFEFA or 0x8039;
+                    if (prefer65 && x.OutputReportLength == 65) score += 15;
+                    else if (!prefer65 && x.OutputReportLength == 33) score += 15;
+
+                    return score;
                 })
-                .Take(2)
+                .Take(3)
                 .ToList();
 
-            foreach (var iface in candidates)
+            // Some SONiX 0C45 dongles only reply on MI_03/MI_04 while companion vendor collections are also open
+            // (never open standard keyboard/mouse collections 0001:0006 or 0001:0002!).
+            var companionHandles = new List<Microsoft.Win32.SafeHandles.SafeFileHandle>();
+            bool sawZero2001 = false;
+            var diagNotes = new List<string>();
+
+            try
             {
-                if (ct.IsCancellationRequested) break;
-
-                try
+                if (vid == RadioDongleParsers.SonixVid)
                 {
-                    using var handle = HidNative.OpenHidOverlapped(iface.DevicePath, writeAccess: true);
-                    if (handle.IsInvalid) continue;
-
-                    int reportLen = iface.OutputReportLength;
-
-                    // 1. Standard SONiX 20 01 battery query (AK820 Pro, AK820 MAX, AK980 V2 — retry once to wake 2.4G link)
-                    var req20 = RadioDongleParsers.BuildSonixBatteryRequest(reportLen);
-                    bool gotZeroReply = false;
-
-                    for (int attempt = 0; attempt < 2 && !ct.IsCancellationRequested; attempt++)
+                    foreach (var v in interfaces.Where(x => x.UsagePage >= 0xFF00))
                     {
-                        HidNative.HidD_FlushQueue(handle);
-                        if (!HidNative.WriteWithTimeout(handle, req20, 350))
-                            break;
-
-                        var r = ReadMatchingPacket(handle, iface.InputReportLength, 550, ct, pkt =>
-                        {
-                            var (b, zero) = RadioDongleParsers.ParseSonixBatteryResponse(pkt);
-                            return b.IsValid || zero;
-                        });
-
-                        if (r is not null)
-                        {
-                            var (parsed, isZero) = RadioDongleParsers.ParseSonixBatteryResponse(r);
-                            if (parsed.IsValid)
-                                return parsed;
-                            if (isZero)
-                            {
-                                gotZeroReply = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    // 2. SONiX / AJAZZ Web Driver GET_DEVICE_INFO (AA 10 18):
-                    //    Used by AJAZZ AK820 Max Plus (0C45:FEFE), AULA F99 MAX (05AC:024F), and 0C45:FEF9/FEFA
-                    //    when 20 01 returns level 0 or goes unanswered.
-                    for (int attempt = 0; attempt < 2 && !ct.IsCancellationRequested; attempt++)
-                    {
-                        var reqInfo0 = RadioDongleParsers.BuildSonixDeviceInfoRequest(reportLen, address: 0, lastPacket: false);
-                        HidNative.HidD_FlushQueue(handle);
-                        if (!HidNative.WriteWithTimeout(handle, reqInfo0, 350))
-                            break;
-
-                        var r0 = ReadMatchingPacket(handle, iface.InputReportLength, 650, ct,
-                            pkt => RadioDongleParsers.IsSonixDeviceInfoAckPacket(pkt, 0));
-
-                        if (r0 is not null)
-                        {
-                            var parsed = RadioDongleParsers.ParseSonixDeviceInfoResponse(r0, fefcMode: false);
-
-                            // Send closing packet (addr=24, last=1) cleanly to finish the firmware's 48-byte read transaction
-                            var reqInfo24 = RadioDongleParsers.BuildSonixDeviceInfoRequest(reportLen, address: 24, lastPacket: true);
-                            if (HidNative.WriteWithTimeout(handle, reqInfo24, 300))
-                            {
-                                ReadMatchingPacket(handle, iface.InputReportLength, 400, ct,
-                                    pkt => RadioDongleParsers.IsSonixDeviceInfoAckPacket(pkt, 24));
-                            }
-
-                            if (parsed.IsValid)
-                                return parsed;
-                            break;
-                        }
-                    }
-
-                    // 3. VIA Custom Value 7 (08 00 07) fallback on FF60:0061 (URX / EVO80 / VIA 2.4G boards)
-                    if (!gotZeroReply && !ct.IsCancellationRequested)
-                    {
-                        var viaReq = RadioDongleParsers.BuildViaCustomBatteryRequest(reportLen);
-                        HidNative.HidD_FlushQueue(handle);
-                        if (HidNative.WriteWithTimeout(handle, viaReq, 300))
-                        {
-                            var rVia = ReadMatchingPacket(handle, iface.InputReportLength, 500, ct,
-                                pkt => RadioDongleParsers.ParseViaCustomBatteryResponse(pkt).IsValid);
-
-                            if (rVia is not null)
-                            {
-                                var parsedVia = RadioDongleParsers.ParseViaCustomBatteryResponse(rVia);
-                                if (parsedVia.IsValid)
-                                    return parsedVia;
-                            }
-                        }
+                        if (candidates.Any(c => string.Equals(c.DevicePath, v.DevicePath, StringComparison.OrdinalIgnoreCase)))
+                            continue;
+                        var ch = HidNative.CreateFile(v.DevicePath, 0, HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                            IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
+                        if (!ch.IsInvalid)
+                            companionHandles.Add(ch);
+                        else
+                            ch.Dispose();
                     }
                 }
-                catch (Exception ex)
+
+                foreach (var iface in candidates)
                 {
-                    LogService.Warn($"SONiX 2.4G keyboard query warning ({vid:X4}:{pid:X4}): {ex.Message}");
+                    if (ct.IsCancellationRequested) break;
+
+                    try
+                    {
+                        using var handle = HidNative.OpenHidOverlapped(iface.DevicePath, writeAccess: true);
+                        if (handle.IsInvalid) continue;
+
+                        int reportLen = iface.OutputReportLength;
+                        int? ifaceNum = RadioDongleParsers.ParseUsbInterfaceNumber(iface.DevicePath) ??
+                                        RadioDongleParsers.ParseUsbInterfaceNumber(iface.InstanceId);
+
+                        // Official AK820 Pro / SONiX driver waits 35ms after open before first command
+                        Thread.Sleep(35);
+
+                        if (reportLen == 33)
+                        {
+                            // --- 33-BYTE SONiX CHANNEL (e.g. AK820 Pro 0C45:FDFD MI_03, AK820 MAX 05AC:024F, AK980 V2 0C45:FEFE) ---
+
+                            // 1. Standard SONiX 20 01 battery query (retry once to wake 2.4G link)
+                            var req20 = RadioDongleParsers.BuildSonixBatteryRequest(33);
+                            bool gotZeroHere = false;
+
+                            for (int attempt = 0; attempt < 2 && !ct.IsCancellationRequested; attempt++)
+                            {
+                                HidNative.HidD_FlushQueue(handle);
+                                if (!WriteHidOutputWithFallback(handle, req20, 350))
+                                    break;
+
+                                var r = ReadMatchingPacket(handle, iface.InputReportLength, 550, ct, pkt =>
+                                {
+                                    var (b, zero) = RadioDongleParsers.ParseSonixBatteryResponse(pkt);
+                                    return b.IsValid || zero;
+                                });
+
+                                if (r is not null)
+                                {
+                                    var (parsed, isZero) = RadioDongleParsers.ParseSonixBatteryResponse(r);
+                                    if (parsed.IsValid)
+                                        return (parsed, false);
+                                    if (isZero)
+                                    {
+                                        gotZeroHere = true;
+                                        sawZero2001 = true;
+                                        diagNotes.Add($"MI_{ifaceNum:D2} {iface.UsagePage:X4}:33B 20-01->0%");
+                                        break;
+                                    }
+                                }
+                            }
+
+                            // 2. Single-shot Huafenda / Web-Driver GET_DEVICE_INFO (00 AA 10 18 00 00 00 01)
+                            if (!ct.IsCancellationRequested)
+                            {
+                                var reqSingle = RadioDongleParsers.BuildSonixDeviceInfoRequest(33, address: 0, lastPacket: true, lengthByte: 24);
+                                HidNative.HidD_FlushQueue(handle);
+                                if (WriteHidOutputWithFallback(handle, reqSingle, 350))
+                                {
+                                    var rSingle = ReadMatchingPacket(handle, iface.InputReportLength, 600, ct,
+                                        pkt => RadioDongleParsers.IsSonixDeviceInfoAckPacket(pkt, 0));
+
+                                    if (rSingle is not null)
+                                    {
+                                        var parsed = RadioDongleParsers.ParseSonixDeviceInfoResponse(rSingle, fefcMode: false);
+                                        if (parsed.IsValid)
+                                            return (parsed, false);
+                                    }
+                                }
+                            }
+
+                            // 3. Multi-frame GET_DEVICE_INFO (AK820 Max Plus 0C45:FEFE / AULA F99 MAX / 3-frame 0C45:FEF9)
+                            if (!ct.IsCancellationRequested)
+                            {
+                                var reqInfo0 = RadioDongleParsers.BuildSonixDeviceInfoRequest(33, address: 0, lastPacket: false, lengthByte: 24);
+                                HidNative.HidD_FlushQueue(handle);
+                                if (WriteHidOutputWithFallback(handle, reqInfo0, 350))
+                                {
+                                    var r0 = ReadMatchingPacket(handle, iface.InputReportLength, 600, ct,
+                                        pkt => RadioDongleParsers.IsSonixDeviceInfoAckPacket(pkt, 0));
+
+                                    if (r0 is not null)
+                                    {
+                                        var parsed = RadioDongleParsers.ParseSonixDeviceInfoResponse(r0, fefcMode: false);
+
+                                        // Finish 48-byte read cleanly (addr=24, last=1)
+                                        var reqInfo24 = RadioDongleParsers.BuildSonixDeviceInfoRequest(33, address: 24, lastPacket: true, lengthByte: 24);
+                                        if (WriteHidOutputWithFallback(handle, reqInfo24, 300))
+                                        {
+                                            ReadMatchingPacket(handle, iface.InputReportLength, 350, ct,
+                                                pkt => RadioDongleParsers.IsSonixDeviceInfoAckPacket(pkt, 24));
+                                        }
+
+                                        if (parsed.IsValid)
+                                            return (parsed, false);
+                                    }
+                                }
+                            }
+
+                            // 4. Session-wrapped GET_DEVICE_INFO (COMMUNICATION_START 0x01 -> GET_DEVICE_INFO -> COMMUNICATION_END 0x02)
+                            if (!ct.IsCancellationRequested)
+                            {
+                                var sessBatt = TrySonixSessionDeviceInfo(handle, iface.InputReportLength, reportLen: 33, lengthByte: 24, ct);
+                                if (sessBatt.IsValid)
+                                    return (sessBatt, false);
+                            }
+
+                            // 5. VIA Custom Value 7 (08 00 07) fallback on FF60:0061
+                            if (!gotZeroHere && !ct.IsCancellationRequested)
+                            {
+                                var viaReq = RadioDongleParsers.BuildViaCustomBatteryRequest(33);
+                                HidNative.HidD_FlushQueue(handle);
+                                if (WriteHidOutputWithFallback(handle, viaReq, 300))
+                                {
+                                    var rVia = ReadMatchingPacket(handle, iface.InputReportLength, 450, ct,
+                                        pkt => RadioDongleParsers.ParseViaCustomBatteryResponse(pkt).IsValid);
+
+                                    if (rVia is not null)
+                                    {
+                                        var parsedVia = RadioDongleParsers.ParseViaCustomBatteryResponse(rVia);
+                                        if (parsedVia.IsValid)
+                                            return (parsedVia, false);
+                                    }
+                                }
+                            }
+                        }
+                        else if (reportLen == 65)
+                        {
+                            // --- 65-BYTE SONiX CHANNEL (AK820 Pro 0C45:FEFA / 8009 / FDFD MI_04, AK980 PRO 0C45:8039/FEFE, WEIKAV FEF9) ---
+
+                            // 1. Single-shot 48-byte & 56-byte GET_DEVICE_INFO (00 AA 10 30 00 00 00 01, then 00 AA 10 38 00 00 00 01)
+                            foreach (byte lenByte in new byte[] { 0x30, 0x38 })
+                            {
+                                if (ct.IsCancellationRequested) break;
+
+                                var req65 = RadioDongleParsers.BuildSonixDeviceInfoRequest(65, address: 0, lastPacket: true, lengthByte: lenByte);
+                                HidNative.HidD_FlushQueue(handle);
+                                if (!WriteHidOutputWithFallback(handle, req65, 350))
+                                    break;
+
+                                var r65 = ReadMatchingPacket(handle, iface.InputReportLength, 600, ct,
+                                    pkt => RadioDongleParsers.IsSonixDeviceInfoAckPacket(pkt, 0));
+
+                                if (r65 is not null)
+                                {
+                                    var parsed = RadioDongleParsers.ParseSonixDeviceInfoResponse(r65, fefcMode: false);
+                                    if (parsed.IsValid)
+                                        return (parsed, false);
+                                    diagNotes.Add($"MI_{ifaceNum:D2} {iface.UsagePage:X4}:65B AA10-{lenByte:X2}->mode={r65[25]},lvl={r65[26]}");
+                                    break;
+                                }
+                            }
+
+                            // 2. Session-wrapped 65-byte GET_DEVICE_INFO (COMMUNICATION_START -> AA 10 30 -> COMMUNICATION_END)
+                            if (!ct.IsCancellationRequested)
+                            {
+                                var sessBatt = TrySonixSessionDeviceInfo(handle, iface.InputReportLength, reportLen: 65, lengthByte: 0x30, ct);
+                                if (sessBatt.IsValid)
+                                    return (sessBatt, false);
+                            }
+
+                            // 3. 65-byte 20 01 query (both checksummed and legacy plain 20 01; ignores 0f 01 01 11 junk frames)
+                            if (!ct.IsCancellationRequested)
+                            {
+                                var req65v20 = RadioDongleParsers.BuildSonixBatteryRequest(65);
+                                HidNative.HidD_FlushQueue(handle);
+                                if (WriteHidOutputWithFallback(handle, req65v20, 350))
+                                {
+                                    var r20 = ReadMatchingPacket(handle, iface.InputReportLength, 550, ct, pkt =>
+                                    {
+                                        var (b, zero) = RadioDongleParsers.ParseSonixBatteryResponse(pkt);
+                                        return b.IsValid || zero;
+                                    });
+
+                                    if (r20 is not null)
+                                    {
+                                        var (parsed, isZero) = RadioDongleParsers.ParseSonixBatteryResponse(r20);
+                                        if (parsed.IsValid)
+                                            return (parsed, false);
+                                        if (isZero)
+                                            sawZero2001 = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        LogService.Warn($"SONiX 2.4G keyboard query warning ({vid:X4}:{pid:X4}): {ex.Message}");
+                    }
                 }
             }
+            finally
+            {
+                foreach (var ch in companionHandles)
+                    ch.Dispose();
+            }
 
-            return default;
+            // Log one-time diagnostics for troubleshooting any unresponsive SONiX 0C45 revision
+            string diagKey = $"{vid:X4}:{pid:X4}";
+            if (vid == RadioDongleParsers.SonixVid && _loggedSonixDiagKeys.Add(diagKey))
+            {
+                string ifaceSummary = string.Join(", ", interfaces
+                    .Where(x => x.UsagePage >= 0xFF00)
+                    .Select(x => $"MI_{RadioDongleParsers.ParseUsbInterfaceNumber(x.DevicePath) ?? -1:D2} {x.UsagePage:X4}:{x.Usage:X4} ({x.InputReportLength}/{x.OutputReportLength}/{x.FeatureReportLength})"));
+                LogService.Info($"SONiX {diagKey} no battery reading yet. Vendor HID: [{ifaceSummary}]. Notes: [{string.Join("; ", diagNotes)}]");
+            }
+
+            return (default, sawZero2001);
         }, ct);
+    }
+
+    private static ParsedBattery TryReadSonixLegacyFeatureBattery(HidNative.HidDeviceInfo iface)
+    {
+        try
+        {
+            using var handle = HidNative.CreateFile(
+                iface.DevicePath, 0,
+                HidNative.FILE_SHARE_READ | HidNative.FILE_SHARE_WRITE,
+                IntPtr.Zero, HidNative.OPEN_EXISTING, 0, IntPtr.Zero);
+
+            if (handle.IsInvalid)
+                return default;
+
+            int len = Math.Max((int)iface.FeatureReportLength, 65);
+            var req = RadioDongleParsers.BuildSonixLegacyFeatureBatteryRequest(len);
+            Thread.Sleep(35);
+            if (!HidNative.HidD_SetFeature(handle, req, (uint)req.Length))
+                return default;
+
+            Thread.Sleep(50);
+            var resp = new byte[len];
+            resp[0] = 0x00;
+            if (!HidNative.HidD_GetFeature(handle, resp, (uint)resp.Length))
+                return default;
+
+            return RadioDongleParsers.ParseSonixLegacyFeatureBatteryResponse(resp);
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    private static ParsedBattery TrySonixSessionDeviceInfo(
+        Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+        int inputReportLength,
+        int reportLen,
+        byte lengthByte,
+        CancellationToken ct)
+    {
+        var startReq = RadioDongleParsers.BuildSonixSessionCommandRequest(0x01, reportLen);
+        HidNative.HidD_FlushQueue(handle);
+        if (!WriteHidOutputWithFallback(handle, startReq, 300))
+            return default;
+
+        // Wait briefly for optional COMMUNICATION_START ack (55 01) — some firmwares ack, some don't
+        ReadMatchingPacket(handle, inputReportLength, 200, ct, pkt =>
+            (pkt.Length >= 3 && pkt[0] == 0x00 && pkt[1] == 0x55 && pkt[2] == 0x01) ||
+            (pkt.Length >= 2 && pkt[0] == 0x55 && pkt[1] == 0x01));
+
+        ParsedBattery result = default;
+        var infoReq = RadioDongleParsers.BuildSonixDeviceInfoRequest(reportLen, address: 0, lastPacket: true, lengthByte: lengthByte);
+        if (WriteHidOutputWithFallback(handle, infoReq, 350))
+        {
+            var r = ReadMatchingPacket(handle, inputReportLength, 550, ct,
+                pkt => RadioDongleParsers.IsSonixDeviceInfoAckPacket(pkt, 0));
+            if (r is not null)
+                result = RadioDongleParsers.ParseSonixDeviceInfoResponse(r, fefcMode: false);
+        }
+
+        // Always close the read-only session cleanly
+        var endReq = RadioDongleParsers.BuildSonixSessionCommandRequest(0x02, reportLen);
+        WriteHidOutputWithFallback(handle, endReq, 250);
+        return result;
+    }
+
+    private static bool WriteHidOutputWithFallback(
+        Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+        byte[] request,
+        int timeoutMs)
+    {
+        if (HidNative.WriteWithTimeout(handle, request, timeoutMs))
+            return true;
+
+        // Fallback to control-pipe HidD_SetOutputReport if interrupt OUT is unavailable on a composite hub
+        return HidNative.HidD_SetOutputReport(handle, request, (uint)request.Length);
     }
 
     private static Task<ParsedBattery> TryReadSonixFefcBatteryAsync(

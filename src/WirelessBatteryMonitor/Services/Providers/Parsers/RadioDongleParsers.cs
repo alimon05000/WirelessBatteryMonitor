@@ -306,13 +306,20 @@ public static class RadioDongleParsers
 
     public static bool HasSonixRawHidCollection(ushort vid, ushort pid, IReadOnlyList<HidInterfaceDescriptor> interfaces)
     {
-        bool allow65 = vid == SonixVid && pid is 0xFEF9 or 0xFEFA;
-        bool requireIface3 = (vid == AppleSharedDongleVid && pid == 0x024F) ||
-                             (vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEF9 or 0xFEFA);
+        if (vid == SonixVid && pid is 0x8009 or 0x800A or 0x8039)
+        {
+            return interfaces.Any(c =>
+                (c.UsagePage == 0xFF13 && c.FeatureReportLength >= 64) ||
+                (c.UsagePage is 0xFF68 or 0xFF60 && c.Usage == 0x0061 && c.InputReportLength is 33 or 65 && c.OutputReportLength is 33 or 65));
+        }
+
+        bool allow65 = vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEF9 or 0xFEFA;
+        bool requireIface3Or4 = (vid == AppleSharedDongleVid && pid == 0x024F) ||
+                                (vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEF9 or 0xFEFA);
 
         return interfaces.Any(c =>
-            (!requireIface3 || c.InterfaceNumber is null or 3) &&
-            c.UsagePage == 0xFF60 &&
+            (!requireIface3Or4 || (vid == AppleSharedDongleVid ? c.InterfaceNumber == 3 : c.InterfaceNumber is null or 3 or 4)) &&
+            (c.UsagePage == 0xFF60 || (vid == SonixVid && c.UsagePage == 0xFF59)) &&
             c.Usage == 0x0061 &&
             c.InputReportLength == c.OutputReportLength &&
             (c.OutputReportLength == 33 || (allow65 && c.OutputReportLength == 65)));
@@ -1244,9 +1251,17 @@ public static class RadioDongleParsers
 
     /// <summary>
     /// Builds the AJAZZ web-driver / SONiX GET_DEVICE_INFO (command 0xAA 0x10) request.
-    /// Used by AJAZZ AK820 Max Plus (0C45:FEFE), AULA F99 MAX (05AC:024F), and 0C45:FEFC (short mode without length byte).
+    /// Supports:
+    /// - 33-byte endpoints: <c>lengthByte = 24 (0x18)</c> (single-shot <c>lastPacket=true</c> or multi-frame 0/24/48)
+    /// - 65-byte endpoints: <c>lengthByte = 48 (0x30)</c> or <c>56 (0x38)</c> single-shot (<c>lastPacket=true</c>)
+    /// - 0C45:FEFC short mode (<c>00 AA 10 00 ...</c>)
     /// </summary>
-    public static byte[] BuildSonixDeviceInfoRequest(int reportLength = 33, int address = 0, bool lastPacket = false, bool fefcShort = false)
+    public static byte[] BuildSonixDeviceInfoRequest(
+        int reportLength = 33,
+        int address = 0,
+        bool lastPacket = false,
+        bool fefcShort = false,
+        byte? lengthByte = null)
     {
         int len = Math.Max(reportLength, 33);
         var buf = new byte[len];
@@ -1255,7 +1270,7 @@ public static class RadioDongleParsers
         buf[2] = 0x10;
         if (!fefcShort)
         {
-            buf[3] = 24;
+            buf[3] = lengthByte ?? (len >= 65 ? (byte)0x30 : (byte)24);
             buf[4] = (byte)(address & 0xFF);
             buf[5] = (byte)((address >> 8) & 0xFF);
             buf[7] = lastPacket ? (byte)1 : (byte)0;
@@ -1264,12 +1279,62 @@ public static class RadioDongleParsers
     }
 
     /// <summary>
-    /// Parses a SONiX / AJAZZ GET_DEVICE_INFO reply (<c>55 10 18 00 00 ... [24]=workMode, [25]=level, [26]=charging</c>)
-    /// or 0C45:FEFC reply (<c>55 10 ... [25]=level</c>).
+    /// Builds a read-only SONiX web-driver session control frame (<c>0x01 COMMUNICATION_START</c> / <c>0x02 COMMUNICATION_END</c>).
+    /// </summary>
+    public static byte[] BuildSonixSessionCommandRequest(byte cmd, int reportLength = 65)
+    {
+        int len = Math.Max(reportLength, 33);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0xAA;
+        buf[2] = cmd;
+        buf[7] = 0x01;
+        return buf;
+    }
+
+    /// <summary>
+    /// Builds the 65-byte legacy AK820 Pro Feature Report battery query on UsagePage <c>0xFF13</c> (<c>00 20 01 ...</c>).
+    /// </summary>
+    public static byte[] BuildSonixLegacyFeatureBatteryRequest(int featureLength = 65)
+    {
+        int len = Math.Max(featureLength, 65);
+        var buf = new byte[len];
+        buf[0] = 0x00;
+        buf[1] = 0x20;
+        buf[2] = 0x01;
+        return buf;
+    }
+
+    /// <summary>
+    /// Parses the 65-byte legacy AK820 Pro <c>0xFF13</c> Feature Report battery reply:
+    /// <c>[0]=0x00, [1]=0x20, [2]=0x01, [4]=level (1..100, or 0xFF = wired full 100%)</c>.
+    /// </summary>
+    public static ParsedBattery ParseSonixLegacyFeatureBatteryResponse(ReadOnlySpan<byte> resp)
+    {
+        ReadOnlySpan<byte> p = resp.Length >= 65 && resp[0] == 0x00 ? resp[1..] : resp;
+        if (p.Length < 4 || p[0] != 0x20 || p[1] != 0x01)
+            return default;
+
+        byte raw = p[3];
+        if (raw == 0xFF)
+            return new ParsedBattery(100, BatteryStatus.Full, true);
+        if (raw is >= 1 and <= 100)
+            return new ParsedBattery(raw, BatteryStatus.Discharging, true);
+
+        return default;
+    }
+
+    /// <summary>
+    /// Parses a SONiX / AJAZZ GET_DEVICE_INFO reply (<c>55 10 [lenOrType] 00 00 ... [24]=workMode, [25]=level, [26]=charging</c>)
+    /// across both 33-byte (24-byte chunk) and 65-byte (48/56-byte chunk) responses, or 0C45:FEFC (<c>55 10 ... [25]=level</c>).
     /// </summary>
     public static ParsedBattery ParseSonixDeviceInfoResponse(ReadOnlySpan<byte> resp, bool fefcMode = false)
     {
-        ReadOnlySpan<byte> p = resp.Length >= 33 && resp[0] == 0x00 ? resp[1..] : resp;
+        ReadOnlySpan<byte> p = (resp.Length == 33 || resp.Length == 65 || (resp.Length >= 33 && resp[0] == 0x00))
+            && resp[0] == 0x00
+            ? resp[1..]
+            : resp;
+
         if (p.Length < 27 || p[0] != 0x55 || p[1] != 0x10)
             return default;
 
@@ -1281,18 +1346,18 @@ public static class RadioDongleParsers
                 : default;
         }
 
-        // Standard 24-byte GET_DEVICE_INFO packet at addr 0: p[2]=24 (0x18), p[3]=0, p[4]=0
-        if (p.Length < 32 || p[2] != 24 || p[3] != 0 || p[4] != 0)
+        // Address 0 reply: p[3]=0, p[4]=0 (p[2] may be 0x18=24, 0x30=48, 0x38=56, or firmware type code!)
+        if (p.Length < 32 || p[3] != 0 || p[4] != 0)
             return default;
 
-        byte workMode = p[24]; // info[16]: 0..3 (2 = 2.4 GHz)
+        byte workMode = p[24]; // info[16]: 0=USB, 1=BT, 2=2.4G, 3=other
         byte level = p[25];    // info[17]: 1..100 %
-        byte charge = p[26];   // info[18]: 0 = battery, != 0 = charging
+        byte charge = p[26];   // info[18]: 0 = battery, 1 = charging
 
         if (workMode > 3 || level == 0 || level > 100)
             return default;
 
-        var status = charge != 0
+        var status = charge == 1
             ? (level >= 100 ? BatteryStatus.Full : BatteryStatus.Charging)
             : BatteryStatus.Discharging;
 
@@ -1301,11 +1366,10 @@ public static class RadioDongleParsers
 
     public static bool IsSonixDeviceInfoAckPacket(ReadOnlySpan<byte> resp, int expectedAddress)
     {
-        ReadOnlySpan<byte> p = resp.Length >= 33 && resp[0] == 0x00 ? resp[1..] : resp;
+        ReadOnlySpan<byte> p = (resp.Length >= 33 && resp[0] == 0x00) ? resp[1..] : resp;
         return p.Length >= 32 &&
                p[0] == 0x55 &&
                p[1] == 0x10 &&
-               p[2] == 24 &&
                p[3] == (byte)(expectedAddress & 0xFF) &&
                p[4] == (byte)((expectedAddress >> 8) & 0xFF);
     }
@@ -1617,7 +1681,7 @@ public static class RadioDongleParsers
     // === KNOWN WIRELESS BRAND PID TABLES ===
 
     public static bool IsKnownSonixKeyboardPid(ushort vid, ushort pid) =>
-        (vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEFC or 0xFEF9 or 0xFEFA) ||
+        (vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEFC or 0xFEF9 or 0xFEFA or 0x8009 or 0x800A or 0x8039) ||
         (vid == 0x342D && pid is 0xE479 or 0xE411 or 0xE489 or 0xE485 or 0xE4BC or 0xE4C2 or 0xE407 or 0xE51A or 0xE487 or 0xE537 or 0xE49F or 0xE4C5 or 0xE471 or 0xEA80 or 0xE40B or 0xE406 or 0xE421 or 0xE453 or 0xE494 or 0xE4D2 or 0xE4D3 or 0xE4E3 or 0xE50A or 0xE538 or 0xE543 or 0xE554) ||
         (vid == 0x36B0 && pid is 0x3002 or 0x30BD or 0x3122 or 0x3035 or 0x3005 or 0x2003 or 0x300E or 0x30A9 or 0x30C3 or 0x30CC or 0x30DB) ||
         (vid == 0x362D && pid is 0xD028 or 0xD030 or 0xD101 or 0xD107 or 0x1310 or 0x1313 or 0x1316 or 0x1329 or 0x132B or 0x150C) ||
@@ -1796,9 +1860,10 @@ public static class RadioDongleParsers
         {
             return pid switch
             {
-                0xFDFD => "AJAZZ AK820 Pro",
+                0xFDFD or 0x8009 or 0x800A => "AJAZZ AK820 Pro",
+                0x8039 => "AJAZZ AK980 PRO",
                 0xFEFD => "AJAZZ AK820 MAX",
-                0xFEFE => "AJAZZ Wireless Keyboard",
+                0xFEFE or 0xFEFA => "AJAZZ Wireless Keyboard",
                 0xFEFC => "AJAZZ / AULA Wireless Keyboard",
                 _ => null
             };

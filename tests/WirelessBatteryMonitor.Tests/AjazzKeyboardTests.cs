@@ -156,6 +156,47 @@ public class AjazzKeyboardTests
         var parsedFefc = RadioDongleParsers.ParseSonixDeviceInfoResponse(respFefc, fefcMode: true);
         Assert.True(parsedFefc.IsValid);
         Assert.Equal(81, parsedFefc.Percent);
+
+        // 65-byte single-shot GET_DEVICE_INFO (00 AA 10 30 00 00 00 01) for 0C45:FEFA / FEF9 / 8009 / FDFD MI_04
+        var req65 = RadioDongleParsers.BuildSonixDeviceInfoRequest(65, address: 0, lastPacket: true, lengthByte: 0x30);
+        Assert.Equal(65, req65.Length);
+        Assert.Equal(new byte[] { 0x00, 0xAA, 0x10, 0x30, 0x00, 0x00, 0x00, 0x01 }, req65[..8]);
+
+        var resp65 = new byte[65];
+        resp65[0] = 0x00; resp65[1] = 0x55; resp65[2] = 0x10; resp65[3] = 0x30;
+        resp65[25] = 0x02; // workMode = 2.4G
+        resp65[26] = 87;   // 87%
+        resp65[27] = 0x00;
+        Assert.True(RadioDongleParsers.IsSonixDeviceInfoAckPacket(resp65, 0));
+        var parsed65 = RadioDongleParsers.ParseSonixDeviceInfoResponse(resp65, fefcMode: false);
+        Assert.True(parsed65.IsValid);
+        Assert.Equal(87, parsed65.Percent);
+
+        // Legacy AK820 Pro 0xFF13 Feature Report (0C45:8009 / 800A) with 0xFF = wired full 100%
+        var featReq = RadioDongleParsers.BuildSonixLegacyFeatureBatteryRequest(65);
+        Assert.Equal(new byte[] { 0x00, 0x20, 0x01 }, featReq[..3]);
+        var featRespFull = new byte[65];
+        featRespFull[0] = 0x00; featRespFull[1] = 0x20; featRespFull[2] = 0x01; featRespFull[4] = 0xFF;
+        var parsedFeatFull = RadioDongleParsers.ParseSonixLegacyFeatureBatteryResponse(featRespFull);
+        Assert.True(parsedFeatFull.IsValid);
+        Assert.Equal(100, parsedFeatFull.Percent);
+        Assert.Equal(BatteryStatus.Full, parsedFeatFull.Status);
+
+        // 0C45:FEFA (MI_03 FF60:0061 65/65 + MI_04 FF59:0061 65/65) and 0C45:8009 (FF13 feature) discovery
+        var fefaDesc = new HidDesc[]
+        {
+            new(0xFF60, 0x0061, 65, 65, 0, InterfaceNumber: 3),
+            new(0xFF59, 0x0061, 65, 65, 0, InterfaceNumber: 4),
+        };
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x0C45, 0xFEFA, "2.4G Dongle", null, fefaDesc));
+
+        var ak820WiredDesc = new HidDesc[] { new(0xFF13, 0x0001, 65, 65, 65, InterfaceNumber: 3) };
+        Assert.True(RadioDongleParsers.IsRadio24GhzPeripheral(0x0C45, 0x8009, "AK820", null, ak820WiredDesc));
+        Assert.Equal("AJAZZ AK820 Pro", RadioDongleParsers.TryGetKnownModelName(0x0C45, 0x8009));
+
+        // 0C45 webcam with no SONiX keyboard HID collection must still be REJECTED
+        var webcamDesc = new HidDesc[] { new(0x000C, 0x0001, 2, 0, 0, InterfaceNumber: 0) };
+        Assert.False(RadioDongleParsers.IsRadio24GhzPeripheral(0x0C45, 0x8009, "USB Camera", null, webcamDesc));
     }
 
     [Fact]

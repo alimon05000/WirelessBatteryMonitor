@@ -138,6 +138,11 @@ public sealed class DeviceConfigSettings
     public string RgbColorHex { get; set; } = "#00A8FF";
     public int RgbBrightness { get; set; } = 100;
     public int RgbSpeed { get; set; } = 50;
+    /// <summary>
+    /// Continuously re-asserts PlayStation DualShock 4 / DualSense lightbar RGB using LED-only HID flags
+    /// (zero impact on game rumble or adaptive triggers) so games and Steam Input never reset the user's color.
+    /// </summary>
+    public bool LockRgbInGames { get; set; } = true;
 
     // Universal gamepad stick calibration (Wireless BT / 2.4G / Wired USB for any gamepad)
     public GamepadCalibrationSettings? GamepadCalibration { get; set; }
@@ -170,6 +175,7 @@ public sealed class DeviceConfigSettings
             RgbColorHex = RgbColorHex,
             RgbBrightness = RgbBrightness,
             RgbSpeed = RgbSpeed,
+            LockRgbInGames = LockRgbInGames,
             GamepadCalibration = GamepadCalibration?.Clone()
         };
     }

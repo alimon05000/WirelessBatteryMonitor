@@ -788,6 +788,23 @@
                                         <TextBlock Text="{Binding RgbSpeed, StringFormat={}{0}%}" Width="38" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Grid>
+
+                                <!-- PlayStation Anti-Reset Game Lightbar Lock -->
+                                <Grid Margin="0,10,0,2" Visibility="{Binding ShowLockRgbInGamesOption, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="Удерживать цвет в играх (анти-сброс)" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Сохраняет ваш цвет панели PS4/PS5 при запуске игр и Steam без влияния на вибрацию и триггеры"
+                                                   FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1"
+                                              Style="{StaticResource FluentToggleSwitch}"
+                                              IsChecked="{Binding LockRgbInGames, Mode=TwoWay}"
+                                              VerticalAlignment="Center"/>
+                                </Grid>
                             </StackPanel>
                         </Border>
 
