@@ -171,8 +171,11 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
     private AudioEndpointItemViewModel? _selectedPlayback;
     private AudioEndpointItemViewModel? _selectedCapture;
     private int _masterVolume = 100;
+    private bool _hasInitialVolumeSync;
     private bool _isMasterMuted;
     private double _masterPeakPercent;
+
+    public event EventHandler<int>? MasterVolumeChanged;
 
     private int _micVolume = 100;
     private bool _isMicMuted;
@@ -232,6 +235,15 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(MasterVolumeIconGlyph));
                 if (!_suppressWrite && _selectedPlayback is not null)
                     _audioService.SetEndpointVolume(_selectedPlayback.Id, clamped);
+
+                if (_hasInitialVolumeSync)
+                    MasterVolumeChanged?.Invoke(this, clamped);
+                else
+                    _hasInitialVolumeSync = true;
+            }
+            else if (!_hasInitialVolumeSync)
+            {
+                _hasInitialVolumeSync = true;
             }
         }
     }

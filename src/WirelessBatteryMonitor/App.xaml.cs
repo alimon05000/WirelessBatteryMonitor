@@ -36,6 +36,7 @@ public partial class App : System.Windows.Application
     private RightClickQrService? _rightClickQrService;
     private FloatingNotesManager? _floatingNotesManager;
     private WinterDesktopService? _winterDesktopService;
+    private CatCursorService? _catCursorService;
     private PcRgbStudioService? _pcRgbStudioService;
     private WindhawkCustomizationService? _windhawkCustomizationService;
     private UpdateService? _updateService;
@@ -120,6 +121,8 @@ public partial class App : System.Windows.Application
         LogService.Info($"Starting Wireless Device Battery Monitor {UpdateService.CurrentVersionDisplay}...");
 
         _settingsService = new SettingsService();
+        Themes.MacOsMotion.AnimationsEnabled = _settingsService.Current.MacOsAnimationsEnabled;
+        TactileFeedbackPlayer.Enabled = _settingsService.Current.TactileSoundFeedback;
         _startupService = new StartupService();
         _startupService.SyncIfEnabled(_settingsService.Current.StartWithWindows);
 
@@ -191,6 +194,9 @@ public partial class App : System.Windows.Application
         _globalHotkeyService = new GlobalHotkeyService(_settingsService);
         _rightClickQrService = new RightClickQrService(Dispatcher);
         _winterDesktopService = new WinterDesktopService(_settingsService, Dispatcher);
+        _catCursorService = new CatCursorService(_settingsService, Dispatcher);
+
+        _audioCenterViewModel.MasterVolumeChanged += (_, _) => _catCursorService?.NotifyVolumeChanged();
 
         _mainViewModel.ApplyHotkeyRegistrationStatus(_globalHotkeyService.LastStatus);
 
@@ -225,6 +231,18 @@ public partial class App : System.Windows.Application
         _mainViewModel.WinterSettingsChanged += (_, _) =>
         {
             _winterDesktopService.ApplyCurrentSettings();
+            _catCursorService.ApplyCurrentSettings();
+            _trayIconService?.SetWinterState(
+                _settingsService.Current.Winter.Enabled,
+                _settingsService.Current.Winter.CursorTool,
+                _settingsService.Current.Winter.RedWinterCursor);
+            _trayIconService?.SetCatCursorState(_settingsService.Current.CatCursor.Enabled);
+        };
+        _mainViewModel.CatCursorSettingsChanged += (_, _) =>
+        {
+            _winterDesktopService.ApplyCurrentSettings();
+            _catCursorService.ApplyCurrentSettings();
+            _trayIconService?.SetCatCursorState(_settingsService.Current.CatCursor.Enabled);
             _trayIconService?.SetWinterState(
                 _settingsService.Current.Winter.Enabled,
                 _settingsService.Current.Winter.CursorTool,
@@ -261,6 +279,7 @@ public partial class App : System.Windows.Application
         _trayIconService.ToggleWinterModeRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.WinterEnabled = enabled);
         _trayIconService.WinterToolSelected += (_, tool) => _winterDesktopService.SetCursorTool(tool);
         _trayIconService.ToggleRedWinterCursorRequested += (_, enabled) => _winterDesktopService.ToggleRedWinterCursor(enabled);
+        _trayIconService.ToggleCatCursorRequested += (_, enabled) => Dispatcher.BeginInvoke(() => _mainViewModel.CatCursorEnabled = enabled);
         _trayIconService.ClearAllSnowRequested += (_, _) => _winterDesktopService.ClearAllSnow();
         _trayIconService.TriggerSnowplowRequested += (_, _) => _winterDesktopService.TriggerSnowplowNow();
         _trayIconService.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ShutdownApplication);
@@ -341,10 +360,12 @@ public partial class App : System.Windows.Application
         // Restore pinned/open floating notes on desktop, optional winter mode, and show post-update "Что нового" notification & banner
         _floatingNotesManager.RestoreOpenDesktopNotes();
         _winterDesktopService.ApplyCurrentSettings();
+        _catCursorService.ApplyCurrentSettings();
         _trayIconService.SetWinterState(
             _settingsService.Current.Winter.Enabled,
             _settingsService.Current.Winter.CursorTool,
             _settingsService.Current.Winter.RedWinterCursor);
+        _trayIconService.SetCatCursorState(_settingsService.Current.CatCursor.Enabled);
         _mainViewModel.CheckAndShowPostUpdateWhatsNew();
 
         if (!string.IsNullOrWhiteSpace(startupQrPayload))
@@ -445,6 +466,7 @@ public partial class App : System.Windows.Application
         try { _qrPopupWindow?.Close(); } catch { }
         try { _floatingNotesManager?.Dispose(); } catch { }
         try { _winterDesktopService?.Dispose(); } catch { }
+        try { _catCursorService?.Dispose(); } catch { }
         try { _pcRgbViewModel?.Dispose(); } catch { }
         try { _pcRgbStudioService?.Dispose(); } catch { }
         try { _globalHotkeyService?.Dispose(); } catch { }

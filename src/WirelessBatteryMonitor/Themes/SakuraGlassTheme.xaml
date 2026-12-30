@@ -1,0 +1,122 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- ==================== SAKURA GLASS — ROSE PEARL LIQUID GLASS (LIGHT) ==================== -->
+    <Color x:Key="AppBgColor">#FBF1F5</Color>
+    <Color x:Key="SidebarBgColor">#FFF9FB</Color>
+    <Color x:Key="SidebarBorderColor">#18BE185D</Color>
+    <Color x:Key="SurfaceColor">#FFFFFF</Color>
+    <Color x:Key="SurfaceHoverColor">#FFF5F8</Color>
+    <Color x:Key="CardBgColor">#FFFFFF</Color>
+    <Color x:Key="CardBorderColor">#18BE185D</Color>
+    <Color x:Key="CardHoverBorderColor">#58EC4899</Color>
+    <Color x:Key="SubtleBgColor">#10DB2777</Color>
+    <Color x:Key="SubtleHoverColor">#1DDB2777</Color>
+    <Color x:Key="DividerColor">#16BE185D</Color>
+
+    <Color x:Key="TextPrimaryColor">#2A1420</Color>
+    <Color x:Key="TextSecondaryColor">#744E61</Color>
+    <Color x:Key="TextTertiaryColor">#A37D90</Color>
+
+    <Color x:Key="AccentColor">#FF2D55</Color>
+    <Color x:Key="AccentHoverColor">#E11D48</Color>
+    <Color x:Key="AccentSoftColor">#1AFF2D55</Color>
+    <Color x:Key="WinterAccentColor">#0284C7</Color>
+    <Color x:Key="WinterSoftColor">#160284C7</Color>
+
+    <Color x:Key="FlyoutBgColor">#FAFFF9FB</Color>
+    <Color x:Key="FlyoutBorderColor">#22BE185D</Color>
+
+    <Color x:Key="ScrollThumbColor">#669D5F7E</Color>
+    <Color x:Key="ScrollThumbHoverColor">#ADBE185D</Color>
+    <Color x:Key="ScrollTrackHoverColor">#12EC4899</Color>
+
+    <Color x:Key="BatteryGreenColor">#28B84C</Color>
+    <Color x:Key="BatteryYellowColor">#F08C00</Color>
+    <Color x:Key="BatteryRedColor">#FF2D55</Color>
+    <Color x:Key="BatteryUnknownColor">#9E7D8E</Color>
+    <SolidColorBrush x:Key="BatteryTrackBrush" Color="#18BE185D"/>
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBgColor}"/>
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBgColor}"/>
+    <SolidColorBrush x:Key="SidebarBorderBrush" Color="{StaticResource SidebarBorderColor}"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}"/>
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHoverColor}"/>
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBgColor}"/>
+    <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource CardBorderColor}"/>
+    <SolidColorBrush x:Key="CardHoverBorderBrush" Color="{StaticResource CardHoverBorderColor}"/>
+    <SolidColorBrush x:Key="SubtleBackgroundBrush" Color="{StaticResource SubtleBgColor}"/>
+    <SolidColorBrush x:Key="SubtleHoverBrush" Color="{StaticResource SubtleHoverColor}"/>
+    <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource DividerColor}"/>
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}"/>
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="{StaticResource TextTertiaryColor}"/>
+
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}"/>
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="WinterAccentBrush" Color="{StaticResource WinterAccentColor}"/>
+    <SolidColorBrush x:Key="WinterSoftBrush" Color="{StaticResource WinterSoftColor}"/>
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#1A34C759"/>
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#1EFF9500"/>
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#1CFF2D55"/>
+
+    <SolidColorBrush x:Key="AppleSwitchOnBrush" Color="#FF2D55"/>
+    <SolidColorBrush x:Key="AppleSwitchOffBrush" Color="#F0DCE4"/>
+    <SolidColorBrush x:Key="AppleBlueBrush" Color="#DB2777"/>
+    <SolidColorBrush x:Key="AppleBlueSoftBrush" Color="#18DB2777"/>
+    <SolidColorBrush x:Key="AppleGlassPillBrush" Color="#F2FFFFFF"/>
+    <SolidColorBrush x:Key="AppleGlassPillHoverBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="AppleSegmentedTrackBrush" Color="#12BE185D"/>
+    <SolidColorBrush x:Key="AppleSegmentedActiveBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="AppleInputBgBrush" Color="#F9EAF0"/>
+    <SolidColorBrush x:Key="AppleThumbBrush" Color="#FFFFFF"/>
+
+    <LinearGradientBrush x:Key="AppleGlassBorderBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#26BE185D" Offset="0"/>
+        <GradientStop Color="#12BE185D" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleBrandSquircleBrush" StartPoint="0,0" EndPoint="0.85,1">
+        <GradientStop Color="#FB7185" Offset="0"/>
+        <GradientStop Color="#FF2D55" Offset="0.52"/>
+        <GradientStop Color="#BE185D" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleHeroCrimsonBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FFE4EE" Offset="0"/>
+        <GradientStop Color="#FFF2F7" Offset="0.55"/>
+        <GradientStop Color="#FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleHeroRgbBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FCE7F3" Offset="0"/>
+        <GradientStop Color="#F3E8FF" Offset="0.52"/>
+        <GradientStop Color="#FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleHeroWinterBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#EAF5FF" Offset="0"/>
+        <GradientStop Color="#FDF2F8" Offset="0.55"/>
+        <GradientStop Color="#FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AppleHeroGlassBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FCE7F3" Offset="0"/>
+        <GradientStop Color="#FFF1F5" Offset="0.55"/>
+        <GradientStop Color="#FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="{StaticResource FlyoutBgColor}"/>
+    <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{StaticResource FlyoutBorderColor}"/>
+
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="{StaticResource ScrollThumbColor}"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="{StaticResource ScrollThumbHoverColor}"/>
+    <SolidColorBrush x:Key="ScrollTrackHoverBrush" Color="{StaticResource ScrollTrackHoverColor}"/>
+
+    <SolidColorBrush x:Key="BatteryGreenBrush" Color="{StaticResource BatteryGreenColor}"/>
+    <SolidColorBrush x:Key="BatteryYellowBrush" Color="{StaticResource BatteryYellowColor}"/>
+    <SolidColorBrush x:Key="BatteryRedBrush" Color="{StaticResource BatteryRedColor}"/>
+    <SolidColorBrush x:Key="BatteryUnknownBrush" Color="{StaticResource BatteryUnknownColor}"/>
+</ResourceDictionary>

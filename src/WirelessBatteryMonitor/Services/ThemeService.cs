@@ -5,8 +5,8 @@ using WirelessBatteryMonitor.Models;
 namespace WirelessBatteryMonitor.Services;
 
 /// <summary>
-/// Manages Light, Dark, and System theme synchronization with Windows 10/11 Personalize registry keys.
-/// Tracks both AppsUseLightTheme (for main window/flyout) and SystemUsesLightTheme (for taskbar strip contrast).
+/// Manages all curated Liquid Glass themes (System, Apple Light, Apple OLED Dark, Midnight Ocean,
+/// Nebula Violet, Emerald Forest, Sunset Amber, Sakura Glass, Nordic Frost) and Windows taskbar contrast.
 /// </summary>
 public sealed class ThemeService : IDisposable
 {
@@ -14,10 +14,12 @@ public sealed class ThemeService : IDisposable
 
     private readonly SettingsService _settingsService;
     private ResourceDictionary? _currentThemeDict;
+    private string _appliedThemeFile = string.Empty;
     private bool _disposed;
 
     public bool IsDarkTheme { get; private set; }
     public bool IsTaskbarDark { get; private set; }
+    public AppTheme ActiveResolvedTheme { get; private set; } = AppTheme.Dark;
 
     public event EventHandler<bool>? ThemeChanged;
     public event EventHandler<bool>? TaskbarThemeChanged;
@@ -29,35 +31,66 @@ public sealed class ThemeService : IDisposable
         _settingsService.SettingsChanged += OnSettingsChanged;
     }
 
+    public static string ResolveThemeFileName(AppTheme theme, bool windowsAppsDark)
+    {
+        var resolved = theme == AppTheme.System
+            ? (windowsAppsDark ? AppTheme.Dark : AppTheme.Light)
+            : theme;
+
+        return resolved switch
+        {
+            AppTheme.Light => "LightTheme.xaml",
+            AppTheme.MidnightOcean => "MidnightOceanTheme.xaml",
+            AppTheme.NebulaViolet => "NebulaVioletTheme.xaml",
+            AppTheme.EmeraldForest => "EmeraldForestTheme.xaml",
+            AppTheme.SunsetAmber => "SunsetAmberTheme.xaml",
+            AppTheme.SakuraGlass => "SakuraGlassTheme.xaml",
+            AppTheme.NordicFrost => "NordicFrostTheme.xaml",
+            _ => "DarkTheme.xaml"
+        };
+    }
+
+    public static bool IsDarkPalette(AppTheme theme, bool windowsAppsDark)
+    {
+        var resolved = theme == AppTheme.System
+            ? (windowsAppsDark ? AppTheme.Dark : AppTheme.Light)
+            : theme;
+
+        return resolved is not (AppTheme.Light or AppTheme.SakuraGlass or AppTheme.NordicFrost);
+    }
+
     public void ApplyCurrentTheme()
     {
-        bool appDark = ResolveAppDarkTheme(_settingsService.Current.Theme);
+        bool winDark = IsWindowsAppsDark();
+        AppTheme selected = _settingsService.Current.Theme;
+        string themeFile = ResolveThemeFileName(selected, winDark);
+        bool appDark = IsDarkPalette(selected, winDark);
         bool taskbarDark = IsWindowsSystemDark();
 
-        bool appChanged = _currentThemeDict is null || IsDarkTheme != appDark;
+        bool appChanged = _currentThemeDict is null ||
+                          !string.Equals(_appliedThemeFile, themeFile, StringComparison.OrdinalIgnoreCase);
         bool tbChanged = IsTaskbarDark != taskbarDark;
 
         IsDarkTheme = appDark;
         IsTaskbarDark = taskbarDark;
+        ActiveResolvedTheme = selected == AppTheme.System
+            ? (winDark ? AppTheme.Dark : AppTheme.Light)
+            : selected;
 
         if (appChanged && System.Windows.Application.Current is { } app)
         {
             var uri = new Uri(
-                appDark ? "pack://application:,,,/WirelessBatteryMonitor;component/Themes/DarkTheme.xaml"
-                        : "pack://application:,,,/WirelessBatteryMonitor;component/Themes/LightTheme.xaml",
+                $"pack://application:,,,/WirelessBatteryMonitor;component/Themes/{themeFile}",
                 UriKind.Absolute);
 
             var newDict = new ResourceDictionary { Source = uri };
             var merged = app.Resources.MergedDictionaries;
 
-            // Remove any existing Light/Dark theme dictionaries (including the initial one from App.xaml)
-            // so the new theme dictionary is never shadowed by a later MergedDictionary!
+            // Remove any existing theme palette dictionaries (leaving Controls.xaml intact)
             for (int i = merged.Count - 1; i >= 0; i--)
             {
                 var src = merged[i].Source?.OriginalString;
-                if (src is not null &&
-                    (src.Contains("DarkTheme.xaml", StringComparison.OrdinalIgnoreCase) ||
-                     src.Contains("LightTheme.xaml", StringComparison.OrdinalIgnoreCase)))
+                if (src is not null && src.EndsWith("Theme.xaml", StringComparison.OrdinalIgnoreCase))
                 {
                     merged.RemoveAt(i);
                 }
@@ -65,6 +98,7 @@ public sealed class ThemeService : IDisposable
 
             merged.Insert(0, newDict);
             _currentThemeDict = newDict;
+            _appliedThemeFile = themeFile;
             ThemeChanged?.Invoke(this, IsDarkTheme);
         }
 
@@ -101,13 +135,6 @@ public sealed class ThemeService : IDisposable
 
         return IsWindowsAppsDark();
     }
-
-    private static bool ResolveAppDarkTheme(AppTheme theme) => theme switch
-    {
-        AppTheme.Light => false,
-        AppTheme.Dark => true,
-        _ => IsWindowsAppsDark()
-    };
 
     private void OnSettingsChanged(object? sender, AppSettings e)
     {

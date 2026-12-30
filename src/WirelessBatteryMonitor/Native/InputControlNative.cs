@@ -17,8 +17,27 @@ internal static class InputControlNative
     public const uint SPI_SETMOUSEBUTTONSWAP = 0x0021;
     public const uint SPI_GETWHEELSCROLLLINES = 0x0068;
     public const uint SPI_SETWHEELSCROLLLINES = 0x0069;
+    public const uint SPI_GETWHEELSCROLLCHARS = 0x006C;
+    public const uint SPI_SETWHEELSCROLLCHARS = 0x006D;
     public const uint SPI_GETMOUSESPEED = 0x0070;
     public const uint SPI_SETMOUSESPEED = 0x0071;
+    public const uint SPI_SETMOUSETRAILS = 0x005D;
+    public const uint SPI_GETMOUSETRAILS = 0x005E;
+    public const uint SPI_GETSNAPTODEFBUTTON = 0x005F;
+    public const uint SPI_SETSNAPTODEFBUTTON = 0x0060;
+    public const uint SPI_GETMOUSEHOVERTIME = 0x0066;
+    public const uint SPI_SETMOUSEHOVERTIME = 0x0067;
+    public const uint SPI_GETMOUSESONAR = 0x101C;
+    public const uint SPI_SETMOUSESONAR = 0x101D;
+    public const uint SPI_GETMOUSECLICKLOCK = 0x101E;
+    public const uint SPI_SETMOUSECLICKLOCK = 0x101F;
+    public const uint SPI_GETMOUSEVANISH = 0x1020;
+    public const uint SPI_SETMOUSEVANISH = 0x1021;
+    public const uint SPI_GETMOUSEWHEELROUTING = 0x201C;
+    public const uint SPI_SETMOUSEWHEELROUTING = 0x201D;
+    public const int MOUSEWHEEL_ROUTING_FOCUS = 0;
+    public const int MOUSEWHEEL_ROUTING_HYBRID = 1;
+    public const int MOUSEWHEEL_ROUTING_MOUSE_POS = 2;
 
     public const uint SPIF_UPDATEINIFILE = 0x01;
     public const uint SPIF_SENDCHANGE = 0x02;
@@ -128,6 +147,17 @@ internal static class InputControlNative
 
     [DllImport("user32.dll")]
     public static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDoubleClickTime();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetDoubleClickTime(uint uInterval);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, ref bool pvParam, uint fWinIni);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern IntPtr SetWindowsHookEx(int idHook, LowLevelHookProc lpfn, IntPtr hMod, uint dwThreadId);

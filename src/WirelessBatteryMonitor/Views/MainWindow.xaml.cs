@@ -30,6 +30,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         _themeService.ThemeChanged += (_, isDark) => Dispatcher.BeginInvoke(() => ApplyDwm(isDark));
+        _viewModel.ActiveViewChanged += (_, _) => Dispatcher.BeginInvoke(PlayActiveSectionEntrance);
         StateChanged += (_, _) =>
         {
             RootGrid.Margin = WindowState == WindowState.Maximized
@@ -69,6 +70,22 @@ public partial class MainWindow : Window
     private void OnSettingsCategoryChanged(object sender, RoutedEventArgs e)
     {
         SettingsScrollViewer?.ScrollToHome();
+        Themes.MacOsMotion.PlaySectionEntrance(SettingsScrollViewer);
+    }
+
+    private void PlayActiveSectionEntrance()
+    {
+        FrameworkElement? active =
+            _viewModel.IsAudioView ? AudioSectionView :
+            _viewModel.IsNotesView ? NotesSectionView :
+            _viewModel.IsControlView ? ControlSectionView :
+            _viewModel.IsWinterView ? WinterSectionView :
+            _viewModel.IsPcRgbView ? PcRgbSectionView :
+            _viewModel.IsCustomizationView ? CustomizationSectionView :
+            _viewModel.IsSettingsView ? SettingsSectionView :
+            DevicesSectionView;
+
+        Themes.MacOsMotion.PlaySectionEntrance(active);
     }
 
     protected override void OnSourceInitialized(EventArgs e)

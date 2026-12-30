@@ -374,12 +374,29 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- ============ 2. UNIVERSAL WINDOWS MOUSE POINTER SETTINGS ============ -->
+                        <!-- ============ 2. UNIVERSAL WINDOWS MOUSE POINTER SETTINGS (EXTENDED) ============ -->
                         <Border Style="{StaticResource SettingsGroupCardStyle}"
-                                Padding="16,12"
+                                Padding="16,14"
                                 Visibility="{Binding SupportsWindowsPointer, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
-                                <TextBlock Text="Параметры указателя и колеса (Windows)" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,10"/>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Параметры мыши, прокрутки и точности (Windows)" FontSize="14" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Работает для любой беспроводной и проводной мыши — сохраняется отдельно в профиле" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Content="🎮 Киберспорт"
+                                                Style="{StaticResource FluentButtonStyle}"
+                                                Padding="10,5" FontSize="11.5" Margin="0,0,6,0"
+                                                ToolTip="1:1 скорость 10, ускорение ВЫКЛ, двойной клик 350 мс, без шлейфа"
+                                                Command="{Binding ApplyMouseEsportsPresetCommand}"/>
+                                        <Button Content="💼 Комфорт"
+                                                Style="{StaticResource FluentButtonStyle}"
+                                                Padding="10,5" FontSize="11.5"
+                                                ToolTip="Удобная прокрутка, поиск курсора по Ctrl, скрытие при печати"
+                                                Command="{Binding ApplyMouseComfortPresetCommand}"/>
+                                    </StackPanel>
+                                </Grid>
 
                                 <Grid Margin="0,6">
                                     <Grid.ColumnDefinitions>
@@ -388,13 +405,13 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="Скорость указателя Windows" FontSize="13" FontWeight="Medium"/>
-                                        <TextBlock Text="Универсальная чувствительность (1–20, по умолчанию 10)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        <TextBlock Text="Универсальная чувствительность (1–20; 10 — точный 1:1 для игр)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Slider Minimum="1" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Width="130" VerticalAlignment="Center"
+                                                Width="136" VerticalAlignment="Center"
                                                 Value="{Binding WindowsPointerSpeed, Mode=TwoWay}"/>
-                                        <TextBlock Text="{Binding WindowsPointerSpeed}" Width="26" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding WindowsPointerSpeed}" Width="44" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Grid>
 
@@ -407,7 +424,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="Повышенная точность указателя (ускорение)" FontSize="13" FontWeight="Medium"/>
-                                        <TextBlock Text="Отключите для стабильного прицеливания в играх" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        <TextBlock Text="Отключите для стабильного прицеливания в шутерах (Raw 1:1)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding EnhancePointerPrecision, Mode=TwoWay}"/>
                                 </Grid>
@@ -420,14 +437,161 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="Скорость прокрутки колеса (строк за шаг)" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Вертикальная прокрутка колеса (строк за шаг)" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Количество прокручиваемых строк за 1 щелчок колеса" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Slider Minimum="1" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Width="130" VerticalAlignment="Center"
+                                                Width="136" VerticalAlignment="Center"
                                                 Value="{Binding ScrollLines, Mode=TwoWay}"/>
-                                        <TextBlock Text="{Binding ScrollLines}" Width="26" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding ScrollLines}" Width="44" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Горизонтальная прокрутка (символов за шаг)" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Шаг наклона колеса влево/вправо в таблицах и коде" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Slider Minimum="1" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Width="136" VerticalAlignment="Center"
+                                                Value="{Binding ScrollChars, Mode=TwoWay}"/>
+                                        <TextBlock Text="{Binding ScrollChars}" Width="44" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Скорость двойного клика" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Меньше мс — быстрее распознавание; больше мс — легче делать двойной щелчок" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Slider Minimum="200" Maximum="900" TickFrequency="25" IsSnapToTickEnabled="True"
+                                                Width="136" VerticalAlignment="Center"
+                                                Value="{Binding DoubleClickTimeMs, Mode=TwoWay}"/>
+                                        <TextBlock Text="{Binding DoubleClickTimeDisplay}" Width="48" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Задержка наведения (Hover Time)" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Как быстро всплывают подсказки и превью окон при наведении курсора" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Slider Minimum="50" Maximum="800" TickFrequency="25" IsSnapToTickEnabled="True"
+                                                Width="136" VerticalAlignment="Center"
+                                                Value="{Binding MouseHoverTimeMs, Mode=TwoWay}"/>
+                                        <TextBlock Text="{Binding MouseHoverTimeDisplay}" Width="48" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Шлейф курсора" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Визуальный след за указателем (0 — выключен, 2–7 — длина шлейфа)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Slider Minimum="0" Maximum="7" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Width="136" VerticalAlignment="Center"
+                                                Value="{Binding MouseTrails, Mode=TwoWay}"/>
+                                        <TextBlock Text="{Binding MouseTrailsDisplay}" Width="44" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Прокручивать неактивные окна при наведении" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Колесо мыши прокручивает любое окно под курсором без клика по нему" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding ScrollInactiveWindows, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Поиск курсора по нажатию Ctrl (Sonar)" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Подсвечивает расположение курсора кольцами при нажатии Ctrl" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding MouseSonar, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Скрывать курсор во время набора текста" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Автоматически убирает стрелку при печати в редакторах и чатах" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding MouseVanish, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Автопереход к кнопке по умолчанию в диалогах" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Курсор сам переходит на кнопку ОК / Да при открытии системных окон" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding SnapToDefaultButton, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
+
+                                <Grid Margin="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Залипание кнопки мыши (ClickLock)" FontSize="13" FontWeight="Medium"/>
+                                        <TextBlock Text="Позволяет выделять и перетаскивать объекты без постоянного удержания ЛКМ" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding MouseClickLock, Mode=TwoWay}"/>
                                 </Grid>
 
                                 <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6"/>
@@ -441,6 +605,41 @@
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding SwapMouseButtons, Mode=TwoWay}"/>
                                 </Grid>
                             </StackPanel>
+                        </Border>
+
+                        <!-- ============ 2B. LIVE MOUSE POLLING RATE (Hz) & DOUBLE-CLICK LAB ============ -->
+                        <Grid Visibility="{Binding SupportsWindowsPointer, Converter={StaticResource BoolToVis}}">
+                            <views:MouseDiagnosticsPanel/>
+                        </Grid>
+
+                        <!-- ============ 2C. QUICK CAT CURSOR BANNER INSIDE MOUSE SETTINGS ============ -->
+                        <Border Style="{StaticResource SettingsGroupCardStyle}"
+                                Padding="16,12"
+                                Visibility="{Binding SupportsWindowsPointer, Converter={StaticResource BoolToVis}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="36" Height="36" CornerRadius="11" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
+                                    <TextBlock Text="🐱" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock Text="Живой Кот-курсор (Cat Cursor)" FontSize="13.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Чёрный, рыжий или белый кот с реакцией на клики, колесо, тряску и громкость" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="2"
+                                          Style="{StaticResource FluentToggleSwitch}"
+                                          Margin="0,0,10,0"
+                                          IsChecked="{Binding DataContext.CatCursorEnabled, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"/>
+                                <Button Grid.Column="3"
+                                        Content="Песочница →"
+                                        Style="{StaticResource FluentButtonStyle}"
+                                        Padding="11,6" FontSize="12"
+                                        Command="{Binding DataContext.ShowSettingsViewCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </Grid>
                         </Border>
 
                         <!-- ============ 3. MOUSE SIDE-BUTTON REMAPPING ============ -->

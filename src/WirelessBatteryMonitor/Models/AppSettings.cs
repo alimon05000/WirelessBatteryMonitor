@@ -4,7 +4,13 @@ public enum AppTheme
 {
     System = 0,
     Light = 1,
-    Dark = 2
+    Dark = 2,
+    MidnightOcean = 3,
+    NebulaViolet = 4,
+    EmeraldForest = 5,
+    SunsetAmber = 6,
+    SakuraGlass = 7,
+    NordicFrost = 8
 }
 
 public enum TaskbarDisplayMode
@@ -62,8 +68,10 @@ public sealed class AppSettings
     public HotkeyBinding QuickNoteHotkey { get; set; } = new() { Ctrl = true, Alt = true, VirtualKey = 0x4E }; // Ctrl + Alt + N
     public HotkeyBinding ToggleAllNotesHotkey { get; set; } = new() { Ctrl = true, Alt = true, VirtualKey = 0x48 }; // Ctrl + Alt + H
 
-    // Appearance
+    // Appearance & macOS Tactile Motion
     public AppTheme Theme { get; set; } = AppTheme.System;
+    public bool MacOsAnimationsEnabled { get; set; } = true;
+    public bool TactileSoundFeedback { get; set; } = true;
     public bool HideDisconnectedDevices { get; set; } = false;
 
     // Notifications
@@ -85,6 +93,9 @@ public sealed class AppSettings
     // Optional Winter Desktop experience ("Зима на рабочем столе")
     public WinterDesktopSettings Winter { get; set; } = new();
 
+    // Interactive animated Cat Cursor ("Кот-курсор")
+    public CatCursorSettings CatCursor { get; set; } = new();
+
     // Universal PC RGB Lighting Studio ("RGB Подсветка ПК")
     public PcRgbSettings PcRgb { get; set; } = new();
 
@@ -99,7 +110,11 @@ public sealed class AppSettings
         QrCodeHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x51 };
         QuickNoteHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x4E };
         ToggleAllNotesHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x48 };
+        if (!Enum.IsDefined(typeof(AppTheme), Theme))
+            Theme = AppTheme.System;
         Winter ??= new WinterDesktopSettings();
+        CatCursor ??= new CatCursorSettings();
+        CatCursor.Normalize();
         PcRgb ??= new PcRgbSettings();
         PcRgb.Normalize();
         Profiles ??= new List<UserProfile>();

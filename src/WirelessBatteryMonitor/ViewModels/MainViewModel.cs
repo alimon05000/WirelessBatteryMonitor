@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using System.Windows.Threading;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Services;
 using WirelessBatteryMonitor.Services.Tools;
+using Color = System.Windows.Media.Color;
 
 namespace WirelessBatteryMonitor.ViewModels;
 
@@ -11,6 +13,41 @@ public sealed class ChoiceItem<T>(string label, T value)
     public string Label { get; } = label;
     public T Value { get; } = value;
     public override string ToString() => Label;
+}
+
+public sealed class ThemeCardOption : ObservableObject
+{
+    private bool _isSelected;
+    public AppTheme Theme { get; }
+    public string Name { get; }
+    public string Subtitle { get; }
+    public SolidColorBrush BgBrush { get; }
+    public SolidColorBrush CardBrush { get; }
+    public SolidColorBrush AccentBrush { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+
+    public ThemeCardOption(AppTheme theme, string name, string subtitle, string bgHex, string cardHex, string accentHex)
+    {
+        Theme = theme;
+        Name = name;
+        Subtitle = subtitle;
+        BgBrush = FreezeHex(bgHex);
+        CardBrush = FreezeHex(cardHex);
+        AccentBrush = FreezeHex(accentHex);
+    }
+
+    private static SolidColorBrush FreezeHex(string hex)
+    {
+        var c = (Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
 }
 
 public sealed class MainViewModel : ObservableObject, IDisposable
@@ -73,8 +110,40 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ChoiceItem<AppTheme>> ThemeChoices { get; } =
     [
         new("Системная", AppTheme.System),
-        new("Светлая", AppTheme.Light),
-        new("Тёмная", AppTheme.Dark)
+        new("Apple OLED (Тёмная)", AppTheme.Dark),
+        new("Apple Светлая", AppTheme.Light),
+        new("Полночный океан", AppTheme.MidnightOcean),
+        new("Космический аметист", AppTheme.NebulaViolet),
+        new("Изумрудный лес", AppTheme.EmeraldForest),
+        new("Тёплый закат", AppTheme.SunsetAmber),
+        new("Сакура (светлая)", AppTheme.SakuraGlass),
+        new("Северный лёд (светлая)", AppTheme.NordicFrost)
+    ];
+
+    public IReadOnlyList<ThemeCardOption> ThemeGallery { get; } =
+    [
+        new(AppTheme.System, "Системная", "Авто под Windows", "#1E222B", "#313745", "#0A84FF"),
+        new(AppTheme.Dark, "Apple OLED", "Чёрный · Коралл", "#000000", "#1C1C1E", "#FF453A"),
+        new(AppTheme.Light, "Apple Светлая", "Чистая белая", "#F2F2F7", "#FFFFFF", "#FF3B30"),
+        new(AppTheme.MidnightOcean, "Полночный океан", "Сапфир · Синий", "#060C18", "#101C33", "#0A84FF"),
+        new(AppTheme.NebulaViolet, "Аметист", "Индиго · Неон", "#0A0714", "#18122B", "#BF5AF2"),
+        new(AppTheme.EmeraldForest, "Изумрудный лес", "Хвоя · Изумруд", "#05100C", "#0E241C", "#30D158"),
+        new(AppTheme.SunsetAmber, "Тёплый закат", "Графит · Янтарь", "#120C08", "#241A13", "#FF9F0A"),
+        new(AppTheme.SakuraGlass, "Сакура", "Нежно-розовая", "#FBF1F5", "#FFFFFF", "#FF2D55"),
+        new(AppTheme.NordicFrost, "Северный лёд", "Арктическая светлая", "#EDF3F9", "#FFFFFF", "#0284C7")
+    ];
+
+    public IReadOnlyList<ChoiceItem<CatCursorVariant>> CatCursorVariantChoices { get; } =
+    [
+        new("🐈‍⬛ Чёрный кот (золотые глаза)", CatCursorVariant.Black),
+        new("🐈 Рыжий полосатый кот", CatCursorVariant.Orange),
+        new("🤍 Белый кот (голубые глаза)", CatCursorVariant.White)
+    ];
+
+    public IReadOnlyList<ChoiceItem<CatCursorMode>> CatCursorModeChoices { get; } =
+    [
+        new("Кот вместо стрелки (микро-точка)", CatCursorMode.ReplaceArrowWithDot),
+        new("Компаньон рядом с курсором", CatCursorMode.CompanionNearCursor)
     ];
 
     public IReadOnlyList<ChoiceItem<TaskbarDisplayMode>> TaskbarDisplayModeChoices { get; } =
@@ -171,7 +240,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ShowCustomizationViewCommand { get; }
     public RelayCommand ShowSettingsViewCommand { get; }
     public RelayCommand ToggleQuickThemeCommand { get; }
+    public RelayCommand SelectThemeCommand { get; }
     public RelayCommand ToggleWinterQuickCommand { get; }
+    public RelayCommand ToggleCatCursorQuickCommand { get; }
     public RelayCommand QuickCreateNoteCommand { get; }
     public RelayCommand QuickOpenQrCommand { get; }
     public RelayCommand ConfigureDeviceCommand { get; }
@@ -191,6 +262,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? HotkeysChanged;
     public event EventHandler<bool>? RightClickQrSettingChanged;
     public event EventHandler? WinterSettingsChanged;
+    public event EventHandler? CatCursorSettingsChanged;
+    public event EventHandler? ActiveViewChanged;
     public event EventHandler? TriggerSnowplowRequested;
     public event EventHandler? SpawnSnowmanRequested;
     public event EventHandler? ClearSnowRequested;
@@ -386,6 +459,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsSettingsView));
         OnPropertyChanged(nameof(CurrentSectionBreadcrumb));
         UpdateAudioFastMeterState();
+        ActiveViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // === Categorized Settings Quick-Filter Tabs ===
@@ -604,9 +678,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Исправлено чтение реального заряда и статуса зарядки для беспроводных мышей Attack Shark R5 Ultra (373E:0047/0046), R6, R8, Arbiter Studio Akitsu, CRDRAKO и LunaFury по протоколу 0x83 (приоритет интерфейса 0xFF00:0x0001 / 0xFFFF, разбор ответов 0xA1/0xA2 в обоих форматах байтов и защита от сна 0xA0).\n" +
-        "• Улучшено распознавание и классификация гарнитуры ARDOR GAMING Edge Wireless (3206:0881/0871/0861) как наушников по 2.4 ГГц и Bluetooth с честной подсказкой на карточке.\n" +
-        "• Сохранены поддержка MCHOSE V9 Pro 2 / R9 (Bestechnic) и V9 Turbo+, дизайн Apple Liquid Glass v1.11, RGB Подсветка ПК, Кастомизация Windows 11 и Зима на рабочем столе.";
+        "• Живой «Кот-курсор 🐱» прямо как с видео: чёрный, рыжий и белый коты, реагируют на движение (ходьба/бег в 8 сторон), клики (ЛКМ / ПКМ / СКМ обе лапки), перетаскивание, колесо (кувырок), смену громкости (MEOW!), тряску (мурчание + сердечки / звёздочки) и сон (Zzz) + интерактивная песочница с клубком!\n" +
+        "• 6 новых тем оформления Liquid Glass: Полночный океан, Космический аметист, Изумрудный лес, Тёплый закат, Сакура и Северный лёд (всего 9 тем с визуальной галереей в Настройках).\n" +
+        "• Плавные пружинные анимации как на macOS (эффект нажатия, парение карточек, переходы разделов, растяжение тумблеров и лёгкий Force-Touch микро-отклик) + расширенные настройки мыши (двойной клик, горизонтальная прокрутка, Sonar, Hover, ClickLock, пресеты Киберспорт/Комфорт и живой тестер Гц и дабл-клика)!";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -618,7 +692,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Добавлена поддержка реального заряда Attack Shark R5 Ultra / R6 / R8 и улучшено распознавание ARDOR Edge Wireless!");
+                "Новое в v1.12.0: живой Кот-курсор 🐱, 6 новых тем оформления, macOS-анимации и расширенные настройки мыши с тестером Гц!");
         }
     }
 
@@ -926,8 +1000,155 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (_settingsService.Current.Theme == value) return;
             _settingsService.Update(s => s.Theme = value);
+            SyncSelectedThemeCard();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(QuickThemeGlyph));
+            OnPropertyChanged(nameof(QuickThemeLabel));
+        }
+    }
+
+    public bool MacOsAnimationsEnabled
+    {
+        get => _settingsService.Current.MacOsAnimationsEnabled;
+        set
+        {
+            if (_settingsService.Current.MacOsAnimationsEnabled == value) return;
+            _settingsService.Update(s => s.MacOsAnimationsEnabled = value);
+            Themes.MacOsMotion.AnimationsEnabled = value;
             OnPropertyChanged();
         }
+    }
+
+    public bool TactileSoundFeedback
+    {
+        get => _settingsService.Current.TactileSoundFeedback;
+        set
+        {
+            if (_settingsService.Current.TactileSoundFeedback == value) return;
+            _settingsService.Update(s => s.TactileSoundFeedback = value);
+            TactileFeedbackPlayer.Enabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    // === Interactive Animated Cat Cursor ("Кот-курсор") Settings ===
+    public bool CatCursorEnabled
+    {
+        get => _settingsService.Current.CatCursor.Enabled;
+        set
+        {
+            if (_settingsService.Current.CatCursor.Enabled == value) return;
+            _settingsService.Update(s =>
+            {
+                s.CatCursor.Enabled = value;
+                if (value && s.CatCursor.Mode == CatCursorMode.ReplaceArrowWithDot && s.Winter.RedWinterCursor)
+                    s.Winter.RedWinterCursor = false;
+            });
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(WinterRedCursor));
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public CatCursorVariant CatCursorVariant
+    {
+        get => _settingsService.Current.CatCursor.Variant;
+        set
+        {
+            if (_settingsService.Current.CatCursor.Variant == value) return;
+            _settingsService.Update(s => s.CatCursor.Variant = value);
+            OnPropertyChanged();
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public CatCursorMode CatCursorMode
+    {
+        get => _settingsService.Current.CatCursor.Mode;
+        set
+        {
+            if (_settingsService.Current.CatCursor.Mode == value) return;
+            _settingsService.Update(s =>
+            {
+                s.CatCursor.Mode = value;
+                if (s.CatCursor.Enabled && value == CatCursorMode.ReplaceArrowWithDot && s.Winter.RedWinterCursor)
+                    s.Winter.RedWinterCursor = false;
+            });
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(WinterRedCursor));
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public double CatCursorScale
+    {
+        get => _settingsService.Current.CatCursor.Scale;
+        set
+        {
+            double clamped = Math.Round(Math.Clamp(value, 0.65, 1.5), 2);
+            if (Math.Abs(_settingsService.Current.CatCursor.Scale - clamped) < 0.005) return;
+            _settingsService.Update(s => s.CatCursor.Scale = clamped);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CatCursorScaleDisplay));
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public string CatCursorScaleDisplay => $"{(int)Math.Round(CatCursorScale * 100)}%";
+
+    public bool CatCursorMeowOnVolume
+    {
+        get => _settingsService.Current.CatCursor.MeowOnVolumeChange;
+        set
+        {
+            if (_settingsService.Current.CatCursor.MeowOnVolumeChange == value) return;
+            _settingsService.Update(s => s.CatCursor.MeowOnVolumeChange = value);
+            OnPropertyChanged();
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool CatCursorReactToShakes
+    {
+        get => _settingsService.Current.CatCursor.ReactToShakes;
+        set
+        {
+            if (_settingsService.Current.CatCursor.ReactToShakes == value) return;
+            _settingsService.Update(s => s.CatCursor.ReactToShakes = value);
+            OnPropertyChanged();
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool CatCursorSleepWhenIdle
+    {
+        get => _settingsService.Current.CatCursor.SleepWhenIdle;
+        set
+        {
+            if (_settingsService.Current.CatCursor.SleepWhenIdle == value) return;
+            _settingsService.Update(s => s.CatCursor.SleepWhenIdle = value);
+            OnPropertyChanged();
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool CatCursorAutoPauseGames
+    {
+        get => _settingsService.Current.CatCursor.AutoPauseInFullscreenGames;
+        set
+        {
+            if (_settingsService.Current.CatCursor.AutoPauseInFullscreenGames == value) return;
+            _settingsService.Update(s => s.CatCursor.AutoPauseInFullscreenGames = value);
+            OnPropertyChanged();
+            CatCursorSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void SyncSelectedThemeCard()
+    {
+        var current = _settingsService.Current.Theme;
+        foreach (var card in ThemeGallery)
+            card.IsSelected = card.Theme == current;
     }
 
     public bool HideDisconnectedDevices
@@ -1103,8 +1324,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         set
         {
             if (_settingsService.Current.Winter.RedWinterCursor == value) return;
-            _settingsService.Update(s => s.Winter.RedWinterCursor = value);
+            _settingsService.Update(s =>
+            {
+                s.Winter.RedWinterCursor = value;
+                if (value && s.CatCursor.Enabled && s.CatCursor.Mode == CatCursorMode.ReplaceArrowWithDot)
+                    s.CatCursor.Mode = CatCursorMode.CompanionNearCursor;
+            });
             OnPropertyChanged();
+            OnPropertyChanged(nameof(CatCursorMode));
             WinterSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -1264,10 +1491,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleQuickThemeCommand = new RelayCommand(() =>
         {
             Theme = _themeService.IsDarkTheme ? AppTheme.Light : AppTheme.Dark;
-            OnPropertyChanged(nameof(QuickThemeGlyph));
-            OnPropertyChanged(nameof(QuickThemeLabel));
+        });
+        SelectThemeCommand = new RelayCommand(param =>
+        {
+            if (param is AppTheme t)
+                Theme = t;
         });
         ToggleWinterQuickCommand = new RelayCommand(() => WinterEnabled = !WinterEnabled);
+        ToggleCatCursorQuickCommand = new RelayCommand(() => CatCursorEnabled = !CatCursorEnabled);
         QuickCreateNoteCommand = new RelayCommand(() => QuickCreateNoteRequested?.Invoke(this, EventArgs.Empty));
         QuickOpenQrCommand = new RelayCommand(() => QuickOpenQrRequested?.Invoke(this, EventArgs.Empty));
         ConfigureDeviceCommand = new RelayCommand(param =>
@@ -1342,7 +1573,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         };
         _timestampTimer.Start();
 
-        // Populate persisted device preferences even before first scan finishes
+        // Populate persisted device preferences & active theme swatch card
+        SyncSelectedThemeCard();
         RebuildDevicePreferenceList();
     }
 

@@ -115,7 +115,16 @@ public sealed class DeviceConfigSettings
     public int? WindowsPointerSpeed { get; set; }
     public bool? EnhancePointerPrecision { get; set; }
     public int? ScrollLines { get; set; }
+    public int? ScrollChars { get; set; }
+    public bool? ScrollInactiveWindows { get; set; }
     public bool? SwapMouseButtons { get; set; }
+    public int? DoubleClickTimeMs { get; set; }
+    public int? MouseHoverTimeMs { get; set; }
+    public bool? SnapToDefaultButton { get; set; }
+    public bool? MouseSonar { get; set; }
+    public bool? MouseVanish { get; set; }
+    public bool? MouseClickLock { get; set; }
+    public int? MouseTrails { get; set; }
     public List<MouseButtonRemap> MouseButtonRemaps { get; set; } = new();
 
     // Keyboard settings
@@ -142,7 +151,16 @@ public sealed class DeviceConfigSettings
             WindowsPointerSpeed = WindowsPointerSpeed,
             EnhancePointerPrecision = EnhancePointerPrecision,
             ScrollLines = ScrollLines,
+            ScrollChars = ScrollChars,
+            ScrollInactiveWindows = ScrollInactiveWindows,
             SwapMouseButtons = SwapMouseButtons,
+            DoubleClickTimeMs = DoubleClickTimeMs,
+            MouseHoverTimeMs = MouseHoverTimeMs,
+            SnapToDefaultButton = SnapToDefaultButton,
+            MouseSonar = MouseSonar,
+            MouseVanish = MouseVanish,
+            MouseClickLock = MouseClickLock,
+            MouseTrails = MouseTrails,
             MouseButtonRemaps = MouseButtonRemaps.Select(m => m.Clone()).ToList(),
             KeyRepeatSpeed = KeyRepeatSpeed,
             KeyRepeatDelay = KeyRepeatDelay,

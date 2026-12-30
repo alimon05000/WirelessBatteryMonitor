@@ -167,7 +167,16 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     private int _windowsPointerSpeed = 10;
     private bool _enhancePointerPrecision;
     private int _scrollLines = 3;
+    private int _scrollChars = 3;
+    private bool _scrollInactiveWindows = true;
     private bool _swapMouseButtons;
+    private int _doubleClickTimeMs = 500;
+    private int _mouseHoverTimeMs = 400;
+    private bool _snapToDefaultButton;
+    private bool _mouseSonar;
+    private bool _mouseVanish;
+    private bool _mouseClickLock;
+    private int _mouseTrails;
 
     // Keyboard editing state
     private int _keyRepeatSpeed = 31;
@@ -226,6 +235,8 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     public RelayCommand ApplyDeviceSettingsCommand { get; }
     public RelayCommand RefreshDevicesCommand { get; }
     public RelayCommand SetDpiPresetCommand { get; }
+    public RelayCommand ApplyMouseEsportsPresetCommand { get; }
+    public RelayCommand ApplyMouseComfortPresetCommand { get; }
     public RelayCommand SelectColorSwatchCommand { get; }
     public RelayCommand AddKeyRemapCommand { get; }
     public RelayCommand RemoveKeyRemapCommand { get; }
@@ -378,6 +389,27 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         }
     }
 
+    public int ScrollChars
+    {
+        get => _scrollChars;
+        set
+        {
+            int clamped = Math.Clamp(value, 1, 15);
+            if (SetProperty(ref _scrollChars, clamped) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public bool ScrollInactiveWindows
+    {
+        get => _scrollInactiveWindows;
+        set
+        {
+            if (SetProperty(ref _scrollInactiveWindows, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
     public bool SwapMouseButtons
     {
         get => _swapMouseButtons;
@@ -387,6 +419,94 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
                 SaveCurrentDeviceConfigToActiveProfile();
         }
     }
+
+    public int DoubleClickTimeMs
+    {
+        get => _doubleClickTimeMs;
+        set
+        {
+            int clamped = Math.Clamp(value, 200, 900);
+            if (SetProperty(ref _doubleClickTimeMs, clamped))
+            {
+                OnPropertyChanged(nameof(DoubleClickTimeDisplay));
+                if (!_isLoadingSelection) SaveCurrentDeviceConfigToActiveProfile();
+            }
+        }
+    }
+
+    public string DoubleClickTimeDisplay => $"{_doubleClickTimeMs} мс";
+
+    public int MouseHoverTimeMs
+    {
+        get => _mouseHoverTimeMs;
+        set
+        {
+            int clamped = Math.Clamp(value, 50, 800);
+            if (SetProperty(ref _mouseHoverTimeMs, clamped))
+            {
+                OnPropertyChanged(nameof(MouseHoverTimeDisplay));
+                if (!_isLoadingSelection) SaveCurrentDeviceConfigToActiveProfile();
+            }
+        }
+    }
+
+    public string MouseHoverTimeDisplay => $"{_mouseHoverTimeMs} мс";
+
+    public bool SnapToDefaultButton
+    {
+        get => _snapToDefaultButton;
+        set
+        {
+            if (SetProperty(ref _snapToDefaultButton, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public bool MouseSonar
+    {
+        get => _mouseSonar;
+        set
+        {
+            if (SetProperty(ref _mouseSonar, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public bool MouseVanish
+    {
+        get => _mouseVanish;
+        set
+        {
+            if (SetProperty(ref _mouseVanish, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public bool MouseClickLock
+    {
+        get => _mouseClickLock;
+        set
+        {
+            if (SetProperty(ref _mouseClickLock, value) && !_isLoadingSelection)
+                SaveCurrentDeviceConfigToActiveProfile();
+        }
+    }
+
+    public int MouseTrails
+    {
+        get => _mouseTrails;
+        set
+        {
+            int clamped = value <= 1 ? 0 : Math.Clamp(value, 2, 7);
+            if (SetProperty(ref _mouseTrails, clamped))
+            {
+                OnPropertyChanged(nameof(MouseTrailsDisplay));
+                if (!_isLoadingSelection) SaveCurrentDeviceConfigToActiveProfile();
+            }
+        }
+    }
+
+    public string MouseTrailsDisplay => _mouseTrails == 0 ? "Выкл" : $"{_mouseTrails}";
 
     // Keyboard properties
     public int KeyRepeatSpeed
@@ -528,6 +648,30 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
                 Dpi = preset;
                 await ApplyCurrentDeviceAsync();
             }
+        });
+        ApplyMouseEsportsPresetCommand = new RelayCommand(async () =>
+        {
+            WindowsPointerSpeed = 10;
+            EnhancePointerPrecision = false;
+            DoubleClickTimeMs = 350;
+            MouseTrails = 0;
+            SnapToDefaultButton = false;
+            ScrollInactiveWindows = true;
+            await ApplyCurrentDeviceAsync();
+            ShowStatus("Применён пресет «Киберспорт / FPS» (1:1 без ускорения)");
+        });
+        ApplyMouseComfortPresetCommand = new RelayCommand(async () =>
+        {
+            WindowsPointerSpeed = 11;
+            ScrollLines = 4;
+            ScrollChars = 4;
+            DoubleClickTimeMs = 500;
+            ScrollInactiveWindows = true;
+            MouseSonar = true;
+            MouseVanish = true;
+            MouseTrails = 0;
+            await ApplyCurrentDeviceAsync();
+            ShowStatus("Применён пресет «Работа и комфорт»");
         });
         SelectColorSwatchCommand = new RelayCommand(async p =>
         {
@@ -724,7 +868,16 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             cfg.WindowsPointerSpeed = WindowsPointerSpeed;
             cfg.EnhancePointerPrecision = EnhancePointerPrecision;
             cfg.ScrollLines = ScrollLines;
+            cfg.ScrollChars = ScrollChars;
+            cfg.ScrollInactiveWindows = ScrollInactiveWindows;
             cfg.SwapMouseButtons = SwapMouseButtons;
+            cfg.DoubleClickTimeMs = DoubleClickTimeMs;
+            cfg.MouseHoverTimeMs = MouseHoverTimeMs;
+            cfg.SnapToDefaultButton = SnapToDefaultButton;
+            cfg.MouseSonar = MouseSonar;
+            cfg.MouseVanish = MouseVanish;
+            cfg.MouseClickLock = MouseClickLock;
+            cfg.MouseTrails = MouseTrails;
         }
 
         if (SupportsMouseButtonRemap)
@@ -811,7 +964,16 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             _windowsPointerSpeed = saved?.WindowsPointerSpeed ?? winState.PointerSpeed;
             _enhancePointerPrecision = saved?.EnhancePointerPrecision ?? winState.EnhancePointerPrecision;
             _scrollLines = saved?.ScrollLines ?? winState.ScrollLines;
+            _scrollChars = saved?.ScrollChars ?? winState.ScrollChars;
+            _scrollInactiveWindows = saved?.ScrollInactiveWindows ?? winState.ScrollInactiveWindows;
             _swapMouseButtons = saved?.SwapMouseButtons ?? winState.SwapMouseButtons;
+            _doubleClickTimeMs = saved?.DoubleClickTimeMs ?? winState.DoubleClickTimeMs;
+            _mouseHoverTimeMs = saved?.MouseHoverTimeMs ?? winState.MouseHoverTimeMs;
+            _snapToDefaultButton = saved?.SnapToDefaultButton ?? winState.SnapToDefaultButton;
+            _mouseSonar = saved?.MouseSonar ?? winState.MouseSonar;
+            _mouseVanish = saved?.MouseVanish ?? winState.MouseVanish;
+            _mouseClickLock = saved?.MouseClickLock ?? winState.MouseClickLock;
+            _mouseTrails = saved?.MouseTrails ?? winState.MouseTrails;
 
             // Mouse Side Button Remaps
             if (caps.SupportsMouseButtonRemap)
@@ -848,7 +1010,19 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(WindowsPointerSpeed));
             OnPropertyChanged(nameof(EnhancePointerPrecision));
             OnPropertyChanged(nameof(ScrollLines));
+            OnPropertyChanged(nameof(ScrollChars));
+            OnPropertyChanged(nameof(ScrollInactiveWindows));
             OnPropertyChanged(nameof(SwapMouseButtons));
+            OnPropertyChanged(nameof(DoubleClickTimeMs));
+            OnPropertyChanged(nameof(DoubleClickTimeDisplay));
+            OnPropertyChanged(nameof(MouseHoverTimeMs));
+            OnPropertyChanged(nameof(MouseHoverTimeDisplay));
+            OnPropertyChanged(nameof(SnapToDefaultButton));
+            OnPropertyChanged(nameof(MouseSonar));
+            OnPropertyChanged(nameof(MouseVanish));
+            OnPropertyChanged(nameof(MouseClickLock));
+            OnPropertyChanged(nameof(MouseTrails));
+            OnPropertyChanged(nameof(MouseTrailsDisplay));
             OnPropertyChanged(nameof(KeyRepeatSpeed));
             OnPropertyChanged(nameof(KeyRepeatDelay));
             OnPropertyChanged(nameof(HasKeyRemaps));

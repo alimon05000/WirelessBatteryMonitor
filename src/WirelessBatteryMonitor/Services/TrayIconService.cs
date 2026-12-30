@@ -24,6 +24,7 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _winterSnowballItem;
     private readonly ToolStripMenuItem _winterShovelItem;
     private readonly ToolStripMenuItem _winterRedCursorItem;
+    private readonly ToolStripMenuItem _catCursorItem;
     private readonly ToolStripMenuItem _profilesMenuItem;
     private Icon? _currentDynamicIcon;
     private string _lastTooltip = string.Empty;
@@ -43,6 +44,7 @@ public sealed class TrayIconService : IDisposable
     public event EventHandler<bool>? ToggleWinterModeRequested;
     public event EventHandler<WinterCursorTool>? WinterToolSelected;
     public event EventHandler<bool>? ToggleRedWinterCursorRequested;
+    public event EventHandler<bool>? ToggleCatCursorRequested;
     public event EventHandler? ClearAllSnowRequested;
     public event EventHandler? TriggerSnowplowRequested;
     public event EventHandler<string>? ProfileSelected;
@@ -100,6 +102,12 @@ public sealed class TrayIconService : IDisposable
         };
         _winterModeItem.Click += (_, _) => ToggleWinterModeRequested?.Invoke(this, _winterModeItem.Checked);
 
+        _catCursorItem = new ToolStripMenuItem("Кот-курсор 🐱")
+        {
+            CheckOnClick = true
+        };
+        _catCursorItem.Click += (_, _) => ToggleCatCursorRequested?.Invoke(this, _catCursorItem.Checked);
+
         _winterToolsMenu = new ToolStripMenuItem("Зимние инструменты 🧤")
         {
             Visible = winterModeEnabled
@@ -155,6 +163,7 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(_networkSpeedItem);
         menu.Items.Add(_winterModeItem);
         menu.Items.Add(_winterToolsMenu);
+        menu.Items.Add(_catCursorItem);
         menu.Items.Add(refreshItem);
         menu.Items.Add(settingsItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -226,6 +235,12 @@ public sealed class TrayIconService : IDisposable
     {
         if (!_disposed)
             _winterModeItem.Checked = enabled;
+    }
+
+    public void SetCatCursorState(bool enabled)
+    {
+        if (!_disposed)
+            _catCursorItem.Checked = enabled;
     }
 
     public void UpdateProfilesMenu(IReadOnlyList<UserProfile> profiles, string? activeProfileId)
