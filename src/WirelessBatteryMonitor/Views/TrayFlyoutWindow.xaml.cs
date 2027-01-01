@@ -1,15 +1,17 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using WirelessBatteryMonitor.Native;
+using WirelessBatteryMonitor.Themes;
 using WirelessBatteryMonitor.ViewModels;
 
 namespace WirelessBatteryMonitor.Views;
 
 /// <summary>
-/// Sleek Windows 11 Quick-Settings-style flyout panel docked cleanly above the taskbar,
-/// featuring both the live Wireless Devices view and the integrated Windows 11 Audio Center.
+/// Taskbar flyout for wireless devices and audio controls.
 /// </summary>
 public partial class TrayFlyoutWindow : Window
 {
@@ -32,6 +34,8 @@ public partial class TrayFlyoutWindow : Window
         };
 
         IsVisibleChanged += (_, _) => _viewModel.SetFlyoutVisible(IsVisible);
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        Closed += (_, _) => _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -68,24 +72,36 @@ public partial class TrayFlyoutWindow : Window
     {
         SelectTab(openAudioTab);
 
+        bool animate = MacOsMotion.AnimationsEnabled && SystemParameters.ClientAreaAnimation;
+        BeginAnimation(OpacityProperty, null);
+        SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        Opacity = animate ? 0 : 1;
+
         PositionNearTaskbar();
-        Opacity = 0;
-        SlideTransform.Y = 14;
         Show();
         Activate();
         PositionNearTaskbar();
 
-        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        var slide = new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(190))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
+        Opacity = 1;
+        if (!animate) return;
 
-        BeginAnimation(OpacityProperty, fade);
-        SlideTransform.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, slide);
+        var ease = new QuarticEase { EasingMode = EasingMode.EaseOut };
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160))
+        {
+            EasingFunction = ease,
+            FillBehavior = FillBehavior.Stop
+        });
+        SlideTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(230))
+        {
+            EasingFunction = ease,
+            FillBehavior = FillBehavior.Stop
+        });
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsFlyoutAudioTab) && IsVisible)
+            MacOsMotion.PlaySectionEntrance(_viewModel.IsFlyoutAudioTab ? AudioContent : DevicesContent);
     }
 
     private void SelectTab(bool openAudioTab)

@@ -678,9 +678,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Нижняя панель быстрых действий получила новые иконки и компактные подписи.\n" +
-        "• Подсветка показывает, включены ли Кот-курсор и снег.\n" +
-        "• Иконки приподнимаются при наведении и мягко пружинят при нажатии. Переходы между разделами стали плавнее.";
+        "• Виджет на панели задач Windows получил компактные индикаторы заряда и обновлённое оформление для светлой и тёмной панели.\n" +
+        "• Всплывающее окно обновлено: список устройств с индикаторами батареи, вкладки «Устройства» и «Аудио» и более плавные переходы.\n" +
+        "• Из виджета по-прежнему можно открыть микшер, изменить громкость колёсиком и быстро переключить звук.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -692,7 +692,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Новая панель быстрых действий и анимации в стиле macOS.");
+                "Обновлены виджет на панели задач и его всплывающее окно с зарядом устройств и звуком.");
         }
     }
 

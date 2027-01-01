@@ -17,6 +17,40 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <Style x:Key="TaskbarSection" TargetType="Border">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#18FFFFFF"/>
+                </Trigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding DataContext.IsTaskbarDark, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"/>
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="#10000000"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="TaskbarDivider" TargetType="Border">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="13"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="Background" Value="{Binding (TextElement.Foreground), ElementName=RootPill}"/>
+            <Setter Property="Opacity" Value="0.2"/>
+        </Style>
+
+        <Style x:Key="TaskbarReading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
     </Window.Resources>
 
     <Window.ContextMenu>
@@ -36,30 +70,44 @@
         </ContextMenu>
     </Window.ContextMenu>
 
-    <Border x:Name="RootPill"
-            CornerRadius="15"
-            Padding="7,3.5"
-            BorderThickness="1"
-            Cursor="Hand"
+    <Border x:Name="RootPill" CornerRadius="13" Padding="4,2" MinHeight="26"
+            BorderThickness="1" Cursor="Hand"
+            TextElement.FontFamily="{StaticResource PrimaryFont}"
             ToolTip="Нажмите, чтобы открыть панель заряда беспроводных устройств">
         <Border.Style>
             <Style TargetType="Border">
-                <Setter Property="Background" Value="#D8141416"/>
-                <Setter Property="BorderBrush" Value="#2CFFFFFF"/>
+                <Setter Property="TextElement.Foreground" Value="#F1F4F8"/>
+                <Setter Property="BorderBrush" Value="#44FFFFFF"/>
+                <Setter Property="Background">
+                    <Setter.Value>
+                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                            <GradientStop Color="#F03B3D44" Offset="0"/>
+                            <GradientStop Color="#F01D1E23" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Setter.Value>
+                </Setter>
                 <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                        <Setter Property="Background" Value="#EBFBFBFD"/>
-                        <Setter Property="BorderBrush" Value="#22000000"/>
-                    </DataTrigger>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="#EE222226"/>
+                        <Setter Property="BorderBrush" Value="#76FFFFFF"/>
                     </Trigger>
+                    <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
+                        <Setter Property="TextElement.Foreground" Value="#19202A"/>
+                        <Setter Property="BorderBrush" Value="#340F1930"/>
+                        <Setter Property="Background">
+                            <Setter.Value>
+                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                    <GradientStop Color="#FCFFFFFF" Offset="0"/>
+                                    <GradientStop Color="#F5E9ECF3" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Setter.Value>
+                        </Setter>
+                    </DataTrigger>
                     <MultiDataTrigger>
                         <MultiDataTrigger.Conditions>
                             <Condition Binding="{Binding IsTaskbarDark}" Value="False"/>
-                            <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True"/>
+                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
                         </MultiDataTrigger.Conditions>
-                        <Setter Property="Background" Value="#FAFFFFFF"/>
+                        <Setter Property="BorderBrush" Value="#590F1930"/>
                     </MultiDataTrigger>
                 </Style.Triggers>
             </Style>
@@ -74,266 +122,90 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
-                        <Border CornerRadius="11" Padding="7,2.5" Margin="2,0">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Background" Value="#14FFFFFF"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding DataContext.IsTaskbarDark, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
-                                            <Setter Property="Background" Value="#10000000"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-
+                        <Border Style="{StaticResource TaskbarSection}" AutomationProperties.Name="{Binding Name}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <!-- Status / battery color dot (always visible in Compact mode, subtle pill in all modes) -->
-                                <Ellipse Width="7" Height="7"
-                                         Fill="{Binding BatteryBrush}"
-                                         VerticalAlignment="Center"
-                                         Margin="0,0,5,0"/>
-
-                                <!-- Device Fluent Icon -->
                                 <TextBlock Text="{Binding IconGlyph}"
-                                           FontFamily="{StaticResource FluentIconFont}"
-                                           FontSize="12.5"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,5,0"
-                                           Visibility="{Binding DataContext.ShowTaskbarIcons, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="#EEF2F8"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding DataContext.IsTaskbarDark, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
-                                                    <Setter Property="Foreground" Value="#1C222B"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-
-                                <!-- Device Short Name (only in IconNamePercent mode) -->
+                                           FontFamily="{StaticResource FluentIconFont}" FontSize="13"
+                                           VerticalAlignment="Center" Margin="0,0,5,0"
+                                           Visibility="{Binding DataContext.ShowTaskbarIcons, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock Text="{Binding ShortTaskbarName}"
-                                           FontFamily="{StaticResource PrimaryFont}"
-                                           FontSize="11.5"
-                                           FontWeight="Medium"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,5,0"
-                                           Visibility="{Binding DataContext.ShowTaskbarNames, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="#D6DDE8"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding DataContext.IsTaskbarDark, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
-                                                    <Setter Property="Foreground" Value="#2D3644"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-
-                                <!-- Battery Percentage -->
-                                <TextBlock Text="{Binding CompactBatteryText}"
-                                           FontFamily="{StaticResource PrimaryFont}"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{Binding BatteryBrush}"
-                                           VerticalAlignment="Center"/>
+                                           FontSize="11.5" FontWeight="Medium"
+                                           VerticalAlignment="Center" Margin="0,0,6,0"
+                                           Visibility="{Binding DataContext.ShowTaskbarNames, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
+                                <ProgressBar Style="{StaticResource BatteryMeterStyle}"
+                                             BorderBrush="{Binding BatteryBrush}"
+                                             Value="{Binding BatteryProgressValue, Mode=OneWay}" Foreground="{Binding BatteryBrush}"
+                                             Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding CompactBatteryText}" Style="{StaticResource TaskbarReading}"/>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- Overflow Badge (+N) -->
-            <Border CornerRadius="6"
-                    Padding="5,2"
-                    Margin="2,0,0,0"
+            <Border Style="{StaticResource TaskbarSection}"
                     Visibility="{Binding HasTaskbarOverflow, Converter={StaticResource BoolToVis}}">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="#24FFFFFF"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                <Setter Property="Background" Value="#1A000000"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <TextBlock Text="{Binding TaskbarOverflowText}"
-                           FontFamily="{StaticResource PrimaryFont}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="#DCE3EE"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                    <Setter Property="Foreground" Value="#2A3240"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <TextBlock Text="{Binding TaskbarOverflowText}" Style="{StaticResource TaskbarReading}"/>
             </Border>
 
-            <!-- Subtle divider when both devices and internet speed are shown -->
-            <Border Width="1" Height="16" Margin="5,0"
-                    Visibility="{Binding ShowTaskbarSpeedSeparator, Converter={StaticResource BoolToVis}}">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="#28FFFFFF"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                <Setter Property="Background" Value="#22000000"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-            </Border>
+            <Border Style="{StaticResource TaskbarDivider}"
+                    Visibility="{Binding ShowTaskbarSpeedSeparator, Converter={StaticResource BoolToVis}}"/>
 
-            <!-- Optional Real-Time Internet Speed Pill -->
-            <Border CornerRadius="6" Padding="7,2" Margin="2,0"
+            <Border Style="{StaticResource TaskbarSection}"
                     Visibility="{Binding ShowNetworkSpeedInTaskbar, Converter={StaticResource BoolToVis}}">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="#14FFFFFF"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                <Setter Property="Background" Value="#10000000"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="↓" FontSize="11.5" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,3,0"/>
-                    <TextBlock Text="{Binding DownloadSpeedText}"
-                               FontFamily="{StaticResource PrimaryFont}"
-                               Typography.NumeralAlignment="Tabular"
-                               FontSize="11.5" FontWeight="SemiBold"
-                               VerticalAlignment="Center" Margin="0,0,8,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#EEF2F8"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                        <Setter Property="Foreground" Value="#1C222B"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Text="↑" FontSize="11.5" FontWeight="Bold" Foreground="#34D399" VerticalAlignment="Center" Margin="0,0,3,0"/>
-                    <TextBlock Text="{Binding UploadSpeedText}"
-                               FontFamily="{StaticResource PrimaryFont}"
-                               Typography.NumeralAlignment="Tabular"
-                               FontSize="11.5" FontWeight="SemiBold"
-                               VerticalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#D6DDE8"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                        <Setter Property="Foreground" Value="#2D3644"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <TextBlock Text="↓" Style="{StaticResource TaskbarReading}" Opacity="0.72" Margin="0,0,3,0"/>
+                    <TextBlock Text="{Binding DownloadSpeedText}" Style="{StaticResource TaskbarReading}" Margin="0,0,7,0"/>
+                    <TextBlock Text="↑" Style="{StaticResource TaskbarReading}" Opacity="0.72" Margin="0,0,3,0"/>
+                    <TextBlock Text="{Binding UploadSpeedText}" Style="{StaticResource TaskbarReading}"/>
                 </StackPanel>
             </Border>
 
-            <!-- Subtle divider before Audio Center pill -->
-            <Border Width="1" Height="16" Margin="5,0"
-                    Visibility="{Binding ShowTaskbarAudioSeparator, Converter={StaticResource BoolToVis}}">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="#28FFFFFF"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                <Setter Property="Background" Value="#22000000"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-            </Border>
+            <Border Style="{StaticResource TaskbarDivider}"
+                    Visibility="{Binding ShowTaskbarAudioSeparator, Converter={StaticResource BoolToVis}}"/>
 
-            <!-- Interactive Audio Center Pill (Click: Audio Flyout, Wheel: Master Vol ±4%, Middle-Click: Mute) -->
-            <Border CornerRadius="6" Padding="7,2" Margin="2,0"
+            <Border Style="{StaticResource TaskbarSection}"
                     Visibility="{Binding ShowAudioWidgetInTaskbar, Converter={StaticResource BoolToVis}}"
                     ToolTip="Аудиоцентр • Клик: микшер и устройства • Колёсико: громкость ±4% • Средняя кнопка: звук вкл/выкл"
                     MouseLeftButtonUp="OnAudioPillLeftClick"
                     PreviewMouseWheel="OnAudioPillMouseWheel"
                     MouseDown="OnAudioPillMouseDown">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="#14FFFFFF"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                <Setter Property="Background" Value="#10000000"/>
-                            </DataTrigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#2AFFFFFF"/>
-                            </Trigger>
-                            <MultiDataTrigger>
-                                <MultiDataTrigger.Conditions>
-                                    <Condition Binding="{Binding IsTaskbarDark}" Value="False"/>
-                                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True"/>
-                                </MultiDataTrigger.Conditions>
-                                <Setter Property="Background" Value="#20000000"/>
-                            </MultiDataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{Binding AudioCenter.MasterVolumeIconGlyph}"
-                               FontFamily="{StaticResource FluentIconFont}"
-                               FontSize="12.5"
-                               VerticalAlignment="Center"
-                               Margin="0,0,5,0">
+                               FontFamily="{StaticResource FluentIconFont}" FontSize="13"
+                               VerticalAlignment="Center" Margin="0,0,5,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#60CDFF"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding AudioCenter.IsMasterMuted}" Value="True">
+                                        <Setter Property="Foreground" Value="#FF9094"/>
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding AudioCenter.IsMasterMuted}" Value="True"/>
+                                            <Condition Binding="{Binding IsTaskbarDark}" Value="False"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Foreground" Value="#B82035"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding AudioCenter.MasterVolumeText}" Style="{StaticResource TaskbarReading}"/>
+                    <TextBlock Text="&#xEC54;" FontFamily="{StaticResource FluentIconFont}" FontSize="11"
+                               VerticalAlignment="Center" Margin="5,0,0,0"
+                               Visibility="{Binding AudioCenter.IsMicMuted, Converter={StaticResource BoolToVis}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#FF9094"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                        <Setter Property="Foreground" Value="#0067C0"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding AudioCenter.IsMasterMuted}" Value="True">
-                                        <Setter Property="Foreground" Value="#F87171"/>
+                                        <Setter Property="Foreground" Value="#B82035"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="{Binding AudioCenter.MasterVolumeText}"
-                               FontFamily="{StaticResource PrimaryFont}"
-                               Typography.NumeralAlignment="Tabular"
-                               FontSize="11.5"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#EEF2F8"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsTaskbarDark}" Value="False">
-                                        <Setter Property="Foreground" Value="#1C222B"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding AudioCenter.IsMasterMuted}" Value="True">
-                                        <Setter Property="Foreground" Value="#F87171"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <!-- Muted Mic Indicator Badge (visible only while mic is muted) -->
-                    <TextBlock Text="&#xEC54;"
-                               FontFamily="{StaticResource FluentIconFont}"
-                               FontSize="11"
-                               Foreground="#F87171"
-                               VerticalAlignment="Center"
-                               Margin="5,0,0,0"
-                               Visibility="{Binding AudioCenter.IsMicMuted, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

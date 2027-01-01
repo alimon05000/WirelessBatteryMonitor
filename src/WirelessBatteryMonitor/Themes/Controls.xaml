@@ -5,6 +5,7 @@
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="DeviceArtwork.xaml"/>
         <ResourceDictionary Source="QuickActions.xaml"/>
+        <ResourceDictionary Source="BatteryMeter.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <!-- Apple SF Pro First -> Seamless Windows Variable Sans Fallback -->
