@@ -1,27 +1,27 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- ==================== APPLE GAMES / iOS 26 LIQUID GLASS — LIGHT ==================== -->
-    <Color x:Key="AppBgColor">#F2F2F7</Color>
-    <Color x:Key="SidebarBgColor">#FBFBFD</Color>
-    <Color x:Key="SidebarBorderColor">#14000000</Color>
+    <!-- ==================== APPLE BOOKS — LIGHT ==================== -->
+    <Color x:Key="AppBgColor">#FAFAFC</Color>
+    <Color x:Key="SidebarBgColor">#F0F0F4</Color>
+    <Color x:Key="SidebarBorderColor">#11000000</Color>
     <Color x:Key="SurfaceColor">#FFFFFF</Color>
     <Color x:Key="SurfaceHoverColor">#F9F9FB</Color>
     <Color x:Key="CardBgColor">#FFFFFF</Color>
-    <Color x:Key="CardBorderColor">#14000000</Color>
-    <Color x:Key="CardHoverBorderColor">#4DFF3B30</Color>
+    <Color x:Key="CardBorderColor">#10000000</Color>
+    <Color x:Key="CardHoverBorderColor">#38000000</Color>
     <Color x:Key="SubtleBgColor">#0C000000</Color>
     <Color x:Key="SubtleHoverColor">#15000000</Color>
-    <Color x:Key="DividerColor">#12000000</Color>
+    <Color x:Key="DividerColor">#1A000000</Color>
 
-    <Color x:Key="TextPrimaryColor">#1C1C1E</Color>
-    <Color x:Key="TextSecondaryColor">#636366</Color>
-    <Color x:Key="TextTertiaryColor">#8E8E93</Color>
+    <Color x:Key="TextPrimaryColor">#171719</Color>
+    <Color x:Key="TextSecondaryColor">#545459</Color>
+    <Color x:Key="TextTertiaryColor">#696970</Color>
 
     <!-- Apple Signature Coral-Red Accent + Apple System Semantic Palette -->
     <Color x:Key="AccentColor">#FF3B30</Color>
     <Color x:Key="AccentHoverColor">#E02D22</Color>
     <Color x:Key="AccentSoftColor">#18FF3B30</Color>
-    <Color x:Key="WinterAccentColor">#007AFF</Color>
+    <Color x:Key="WinterAccentColor">#006BC1</Color>
     <Color x:Key="WinterSoftColor">#16007AFF</Color>
 
     <Color x:Key="FlyoutBgColor">#F8FFFFFF</Color>
@@ -31,8 +31,8 @@
     <Color x:Key="ScrollThumbHoverColor">#9E3A3A3C</Color>
     <Color x:Key="ScrollTrackHoverColor">#0E000000</Color>
 
-    <Color x:Key="BatteryGreenColor">#28B84C</Color>
-    <Color x:Key="BatteryYellowColor">#F08C00</Color>
+    <Color x:Key="BatteryGreenColor">#128144</Color>
+    <Color x:Key="BatteryYellowColor">#A05A00</Color>
     <Color x:Key="BatteryRedColor">#FF3B30</Color>
     <Color x:Key="BatteryUnknownColor">#8E8E93</Color>
     <Color x:Key="BatteryTrackColor">#14000000</Color>

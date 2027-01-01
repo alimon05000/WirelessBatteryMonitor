@@ -7,21 +7,22 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
-                  Padding="24,18,12,28">
+                  Padding="24,10,12,28">
         <StackPanel MaxWidth="920" HorizontalAlignment="Stretch">
             <!-- Apple Display Header -->
             <Grid Margin="0,0,0,18">
-                <StackPanel>
-                    <TextBlock Text="ЗВУК И МИКШЕР"
-                               FontSize="10.5" FontWeight="Bold"
-                               Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="ЗВУК И МИКШЕР" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
                     <TextBlock Text="Аудиоцентр"
-                               FontFamily="{StaticResource DisplayFont}"
-                               FontSize="25" FontWeight="Bold"/>
-                    <TextBlock Text="Переключение наушников и колонок, микрофон и отдельная громкость каждого приложения"
+                               Style="{StaticResource PageTitle}"/>
+                    <TextBlock TextWrapping="Wrap" Text="Переключение наушников и колонок, микрофон и отдельная громкость каждого приложения"
                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
                 </StackPanel>
-                <Button Style="{StaticResource FluentButtonStyle}"
+                <Button Grid.Column="1" Style="{StaticResource AccentButtonStyle}"
                         HorizontalAlignment="Right" VerticalAlignment="Center"
                         Command="{Binding RefreshAudioCommand}">
                     <StackPanel Orientation="Horizontal">
@@ -32,7 +33,7 @@
             </Grid>
 
             <!-- Top 2-Column Row: Playback Output + Microphone Input -->
-            <Grid Margin="0,0,0,14">
+            <Grid Margin="0,0,0,14" Grid.IsSharedSizeScope="True">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="14"/>
@@ -43,23 +44,30 @@
                 <Border Grid.Column="0" Style="{StaticResource SettingsGroupCardStyle}" Padding="16,14" Margin="0">
                     <StackPanel>
                         <Grid Margin="0,0,0,12">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,10,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" SharedSizeGroup="AudioHeading"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <DockPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                                <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource AppleBlueSoftBrush}" Margin="0,0,10,0">
                                     <TextBlock Text="{Binding MasterOutputIconGlyph}"
                                                FontFamily="{StaticResource FluentIconFont}"
-                                               FontSize="16" Foreground="{DynamicResource AccentBrush}"
+                                               FontSize="16" Foreground="{DynamicResource AppleBlueBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Вывод звука" FontSize="14" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Наушники, колонки, монитор" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Text="Наушники, колонки, монитор" TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 </StackPanel>
-                            </StackPanel>
-                            <TextBlock Text="{Binding MasterVolumeText}"
-                                       FontFamily="{StaticResource DisplayFont}"
+                            </DockPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding MasterVolumeText}"
+                                       FontFamily="{StaticResource BookFont}"
                                        Typography.NumeralAlignment="Tabular"
-                                       FontSize="18" FontWeight="Bold"
-                                       Foreground="{DynamicResource AccentBrush}"
+                                       FontSize="19" FontWeight="Normal"
+                                       Foreground="{DynamicResource AppleBlueBrush}"
                                        HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
 
@@ -92,7 +100,7 @@
                         <Grid Margin="42,6,0,0" Height="4">
                             <Border CornerRadius="2" Background="{DynamicResource BatteryTrackBrush}"/>
                             <ProgressBar Minimum="0" Maximum="100" Value="{Binding MasterPeakPercent, Mode=OneWay}"
-                                         Foreground="{DynamicResource AccentBrush}" Background="Transparent" BorderThickness="0">
+                                         Foreground="{DynamicResource AppleBlueBrush}" Background="Transparent" BorderThickness="0">
                                 <ProgressBar.Template>
                                     <ControlTemplate TargetType="ProgressBar">
                                         <Grid x:Name="PART_Track">
@@ -109,7 +117,14 @@
                 <Border Grid.Column="2" Style="{StaticResource SettingsGroupCardStyle}" Padding="16,14" Margin="0">
                     <StackPanel>
                         <Grid Margin="0,0,0,12">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" SharedSizeGroup="AudioHeading"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <DockPanel VerticalAlignment="Center" Margin="0,0,6,0">
                                 <Border Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -139,13 +154,13 @@
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Микрофон" FontSize="14" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding MicMuteButtonLabel}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding MicMuteButtonLabel}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 </StackPanel>
-                            </StackPanel>
-                            <TextBlock Text="{Binding MicVolumeText}"
-                                       FontFamily="{StaticResource DisplayFont}"
+                            </DockPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding MicVolumeText}"
+                                       FontFamily="{StaticResource BookFont}"
                                        Typography.NumeralAlignment="Tabular"
-                                       FontSize="18" FontWeight="Bold"
+                                       FontSize="19" FontWeight="Normal"
                                        HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -205,7 +220,7 @@
 
             <!-- PER-APPLICATION VOLUME MIXER -->
             <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
-                <TextBlock Text="&#xE9E9;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock Text="&#xE9E9;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AppleBlueBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
                 <TextBlock Text="Громкость приложений"
                            FontSize="13" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextSecondaryBrush}"
@@ -288,7 +303,7 @@
                                             <Grid Height="3" Margin="2,3,2,0">
                                                 <Border CornerRadius="1.5" Background="{DynamicResource BatteryTrackBrush}"/>
                                                 <ProgressBar Minimum="0" Maximum="100" Value="{Binding PeakPercent, Mode=OneWay}"
-                                                             Foreground="{DynamicResource AccentBrush}" Background="Transparent" BorderThickness="0">
+                                                             Foreground="{DynamicResource AppleBlueBrush}" Background="Transparent" BorderThickness="0">
                                                     <ProgressBar.Template>
                                                         <ControlTemplate TargetType="ProgressBar">
                                                             <Grid x:Name="PART_Track">

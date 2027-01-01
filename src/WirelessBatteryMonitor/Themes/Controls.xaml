@@ -2,30 +2,44 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:themes="clr-namespace:WirelessBatteryMonitor.Themes">
 
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="DeviceArtwork.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- Apple SF Pro First -> Seamless Windows Variable Sans Fallback -->
     <FontFamily x:Key="PrimaryFont">SF Pro Text, Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">SF Pro Display, Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="FluentIconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
+    <!-- Book-style headings use a Cyrillic-capable Windows serif fallback. -->
+    <FontFamily x:Key="BookFont">New York, Georgia, Cambria</FontFamily>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource BookFont}"/>
+        <Setter Property="FontSize" Value="30"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+
     <!-- Converters -->
     <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
-    <!-- Apple Uppercase Tracked Eyebrow Heading (matches Apple Games "LET'S PLAY" / section eyebrows) -->
+    <!-- Sidebar group captions -->
     <Style x:Key="SectionEyebrowStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}"/>
-        <Setter Property="FontSize" Value="10.5"/>
-        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
-        <Setter Property="Margin" Value="12,14,12,6"/>
+        <Setter Property="Margin" Value="12,8,12,5"/>
     </Style>
 
-    <!-- Apple Liquid Glass Circular Icon Button (like Apple Games circular Search / Close / Checkmark) -->
+    <!-- Circular toolbar controls -->
     <Style x:Key="IconButtonStyle" TargetType="Button">
         <Setter Property="themes:MacOsMotion.PressSpring" Value="True"/>
         <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AppleGlassBorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Width" Value="34"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -101,15 +115,15 @@
     <!-- Apple macOS / iPadOS Floating Liquid Glass Sidebar Pill Item -->
     <Style x:Key="SidebarNavButtonStyle" TargetType="RadioButton">
         <Setter Property="themes:MacOsMotion.SidebarItemSpring" Value="True"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
-        <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Padding" Value="12,10"/>
-        <Setter Property="Margin" Value="0,1.5"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Padding" Value="11,8"/>
+        <Setter Property="Margin" Value="0,1"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
@@ -119,7 +133,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="13"
+                            CornerRadius="11"
                             Padding="{TemplateBinding Padding}"
                             TextElement.Foreground="{TemplateBinding Foreground}"
                             TextElement.FontWeight="{TemplateBinding FontWeight}"
@@ -133,8 +147,8 @@
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppleSegmentedActiveBrush}"/>
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
@@ -178,9 +192,9 @@
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppleSegmentedActiveBrush}"/>
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -189,16 +203,16 @@
         </Setter>
     </Style>
 
-    <!-- Apple Liquid Glass Secondary Pill Button (matches Apple Games "Read More" / "View" pills) -->
+    <!-- Secondary actions -->
     <Style x:Key="FluentButtonStyle" TargetType="Button">
         <Setter Property="themes:MacOsMotion.PressSpring" Value="True"/>
-        <Setter Property="Background" Value="{DynamicResource AppleGlassPillBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AppleGlassBorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}"/>
         <Setter Property="FontSize" Value="13"/>
-        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Padding" Value="15,8"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
@@ -216,7 +230,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AppleGlassPillHoverBrush}"/>
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleHoverBrush}"/>
                             <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
@@ -231,11 +245,17 @@
         </Setter>
     </Style>
 
-    <!-- Apple Games Iconic Coral-Red Full-Pill Primary CTA (matches "Continue" pill) -->
+    <Style x:Key="QuickActionStyle" TargetType="Button" BasedOn="{StaticResource FluentButtonStyle}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="13,9"/>
+        <Setter Property="FontSize" Value="12.5"/>
+    </Style>
+
+    <!-- High-contrast primary actions -->
     <Style x:Key="AccentButtonStyle" TargetType="Button">
         <Setter Property="themes:MacOsMotion.PressSpring" Value="True"/>
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AppBackgroundBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}"/>
         <Setter Property="FontSize" Value="13"/>
@@ -247,7 +267,7 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bg"
                             Background="{TemplateBinding Background}"
-                            CornerRadius="18"
+                            CornerRadius="16"
                             Padding="{TemplateBinding Padding}"
                             TextElement.Foreground="{TemplateBinding Foreground}"
                             TextElement.FontFamily="{TemplateBinding FontFamily}"
@@ -257,7 +277,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+                            <Setter TargetName="Bg" Property="Opacity" Value="0.88"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bg" Property="Opacity" Value="0.82"/>
@@ -677,13 +697,13 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Apple Squircle Interactive Device Card (CornerRadius 20 + specular glass edge + macOS HoverLift) -->
+    <!-- Device and note cards -->
     <Style x:Key="DeviceCardStyle" TargetType="Border">
         <Setter Property="themes:MacOsMotion.HoverLift" Value="True"/>
         <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AppleGlassBorderBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="CornerRadius" Value="16"/>
         <Setter Property="Padding" Value="18,16"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -728,12 +748,12 @@
         </Setter>
     </Style>
 
-    <!-- Apple Inset Grouped Sheet Card (CornerRadius 20 + top-lit glass rim) -->
+    <!-- Grouped settings -->
     <Style x:Key="SettingsGroupCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AppleGlassBorderBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="CornerRadius" Value="17"/>
         <Setter Property="Padding" Value="20,6"/>
         <Setter Property="Margin" Value="0,0,0,14"/>
     </Style>
@@ -761,7 +781,7 @@
                                             <Grid Background="Transparent" Height="24">
                                                 <Border Height="4.5"
                                                         CornerRadius="2.25,0,0,2.25"
-                                                        Background="{DynamicResource AccentBrush}"
+                                                        Background="{DynamicResource TextPrimaryBrush}"
                                                         VerticalAlignment="Center"/>
                                             </Grid>
                                         </ControlTemplate>

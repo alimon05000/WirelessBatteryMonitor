@@ -1,0 +1,198 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A shared pair of materials keeps the peripheral illustrations readable at tray size. -->
+    <LinearGradientBrush x:Key="Porcelain" StartPoint="0.2,0" EndPoint="0.7,1">
+        <GradientStop Color="#FFFFFF" Offset="0"/>
+        <GradientStop Color="#F5F9FF" Offset="0.45"/>
+        <GradientStop Color="#B8C6DA" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Ink" StartPoint="0,0" EndPoint="0.7,1">
+        <GradientStop Color="#4E637B" Offset="0"/>
+        <GradientStop Color="#162238" Offset="1"/>
+    </LinearGradientBrush>
+
+    <ControlTemplate x:Key="HeadphonesArtwork" TargetType="Control">
+        <Viewbox>
+            <Border Width="80" Height="80" CornerRadius="17">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0.12,0" EndPoint="0.85,1">
+                        <GradientStop Color="#C4DFFF" Offset="0"/>
+                        <GradientStop Color="#5986CB" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Path Data="M18,46 L18,39 C18,5 62,5 62,39 L62,46" Stroke="#20395A" StrokeThickness="7"/>
+                    <Path Data="M18,41 L18,36 C20,6 60,6 62,36 L62,41" Stroke="{StaticResource Porcelain}" StrokeThickness="6"/>
+                    <Path Data="M22,23 Q40,2 58,23" Stroke="#BAFFFFFF" StrokeThickness="1.5"/>
+                    <Border Canvas.Left="13" Canvas.Top="37" Width="19" Height="29" CornerRadius="9" Background="{StaticResource Ink}" RenderTransformOrigin=".5,.5">
+                        <Border.RenderTransform><RotateTransform Angle="-15"/></Border.RenderTransform>
+                    </Border>
+                    <Border Canvas.Left="48" Canvas.Top="37" Width="19" Height="29" CornerRadius="9" Background="{StaticResource Ink}" RenderTransformOrigin=".5,.5">
+                        <Border.RenderTransform><RotateTransform Angle="15"/></Border.RenderTransform>
+                    </Border>
+                    <Path Fill="{StaticResource Porcelain}" Data="M18,37 Q23,36 24,42 L28,57 Q29,64 22,65 Q14,66 12,55 L10,46 Q9,39 18,37 M62,37 Q57,36 56,42 L52,57 Q51,64 58,65 Q66,66 68,55 L70,46 Q71,39 62,37"/>
+                    <Path Stroke="#97FFFFFF" StrokeThickness="1.8" Data="M13,51 L12,45 Q12,40 18,39 M56,50 L58,43 Q59,37 65,40"/>
+                </Canvas>
+            </Border>
+        </Viewbox>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="MouseArtwork" TargetType="Control">
+        <Viewbox>
+            <Border Width="80" Height="80" CornerRadius="17">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0.12,0" EndPoint="0.85,1">
+                        <GradientStop Color="#FFD7AB" Offset="0"/>
+                        <GradientStop Color="#DC7644" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Border Canvas.Left="21" Canvas.Top="10" Width="38" Height="60" CornerRadius="19" Background="{StaticResource Ink}"/>
+                    <Border Canvas.Left="21" Canvas.Top="9" Width="38" Height="58" CornerRadius="19" Background="{StaticResource Porcelain}"/>
+                    <Path Data="M40,9 V30 M21,33 Q40,37 59,33" Stroke="#69819C" StrokeThickness="1.2"/>
+                    <Border Canvas.Left="36" Canvas.Top="17" Width="8" Height="15" Background="#263951" CornerRadius="4"/>
+                    <Border Canvas.Left="38" Canvas.Top="18" Width="4" Height="10" Background="#93A7BB" CornerRadius="2"/>
+                    <Path Stroke="#DCFFFFFF" StrokeThickness="1.6" Data="M24,31 Q23,15 36,12 M24,37 V45"/>
+                </Canvas>
+            </Border>
+        </Viewbox>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="KeyboardArtwork" TargetType="Control">
+        <Viewbox>
+            <Border Width="80" Height="80" CornerRadius="17">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0.12,0" EndPoint="0.85,1">
+                        <GradientStop Color="#C4EBDC" Offset="0"/>
+                        <GradientStop Color="#409C90" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Border Canvas.Left="7" Canvas.Top="22" Width="66" Height="39" CornerRadius="6" Background="#24484A"/>
+                    <Border Canvas.Left="7" Canvas.Top="20" Width="66" Height="38" CornerRadius="6" Background="{StaticResource Porcelain}"/>
+                    <Path Stroke="#314757" StrokeThickness="5" StrokeDashArray="1.05,0.35" Data="M12,27 H68 M12,34 H68 M12,41 H68 M12,48 H24 M55,48 H68"/>
+                    <Path Stroke="#314757" StrokeThickness="5" Data="M26,48 H53"/>
+                    <Path Stroke="#FB8F41" StrokeThickness="5" Data="M12,27 H17.5"/>
+                </Canvas>
+            </Border>
+        </Viewbox>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="GamepadArtwork" TargetType="Control">
+        <Viewbox>
+            <Border Width="80" Height="80" CornerRadius="17">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0.12,0" EndPoint="0.85,1">
+                        <GradientStop Color="#D6CEFF" Offset="0"/>
+                        <GradientStop Color="#8572CE" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Path Fill="{StaticResource Ink}" Data="M10,45 Q13,19 24,19 H56 Q68,19 71,47 L70,59 Q66,67 59,62 L48,51 H32 L21,62 Q6,69 10,45"/>
+                    <Path Fill="{StaticResource Porcelain}" Data="M9,44 Q13,16 25,18 L33,20 H47 L55,18 Q68,16 71,44 Q75,69 61,58 L49,46 H31 L19,58 Q5,69 9,44"/>
+                    <Path Fill="#374864" Data="M22,25 H26 V30 H31 V34 H26 V39 H22 V34 H17 V30 H22 Z M32,21 H48 L46,28 H34 Z"/>
+                    <Ellipse Canvas.Left="26" Canvas.Top="37" Width="11" Height="11" Fill="{StaticResource Ink}"/>
+                    <Ellipse Canvas.Left="43" Canvas.Top="37" Width="11" Height="11" Fill="{StaticResource Ink}"/>
+                    <Path Stroke="#475477" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M56,27 l.1,0 M51,32 l.1,0 M56,37 l.1,0"/>
+                    <Ellipse Canvas.Left="59" Canvas.Top="30" Width="4" Height="4" Fill="#F45843"/>
+                </Canvas>
+            </Border>
+        </Viewbox>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="EarbudsArtwork" TargetType="Control">
+        <Viewbox>
+            <Border Width="80" Height="80" CornerRadius="17">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0.12,0" EndPoint="0.85,1">
+                        <GradientStop Color="#FFD9E2" Offset="0"/>
+                        <GradientStop Color="#DD7C90" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Path Stroke="{StaticResource Porcelain}" StrokeThickness="10" StrokeEndLineCap="Round" Data="M21,30 L25,57 M59,30 L55,57"/>
+                    <Ellipse Canvas.Left="13" Canvas.Top="16" Width="24" Height="24" Fill="{StaticResource Porcelain}"/>
+                    <Ellipse Canvas.Left="43" Canvas.Top="16" Width="24" Height="24" Fill="{StaticResource Porcelain}"/>
+                    <Path Stroke="#304054" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M29,23 L30,28 M51,23 L50,28 M20,32 h2 M58,32 h2"/>
+                </Canvas>
+            </Border>
+        </Viewbox>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="SpeakerArtwork" TargetType="Control">
+        <Viewbox>
+            <Border Width="80" Height="80" CornerRadius="17">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0.12,0" EndPoint="0.85,1">
+                        <GradientStop Color="#FFE0A4" Offset="0"/>
+                        <GradientStop Color="#E7A430" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Border Canvas.Left="21" Canvas.Top="11" Width="38" Height="58" CornerRadius="9" Background="{StaticResource Ink}"/>
+                    <Ellipse Canvas.Left="34" Canvas.Top="18" Width="12" Height="12" Fill="{StaticResource Porcelain}"/>
+                    <Ellipse Canvas.Left="26" Canvas.Top="34" Width="28" Height="28" Fill="{StaticResource Porcelain}"/>
+                    <Ellipse Canvas.Left="34" Canvas.Top="42" Width="12" Height="12" Fill="#34465E"/>
+                </Canvas>
+            </Border>
+        </Viewbox>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="StylusArtwork" TargetType="Control">
+        <Viewbox>
+            <Border Width="80" Height="80" CornerRadius="17">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0.12,0" EndPoint="0.85,1">
+                        <GradientStop Color="#C6DFEE" Offset="0"/>
+                        <GradientStop Color="#91A2BD" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Path Data="M20,60 L59,21" Stroke="{StaticResource Porcelain}" StrokeThickness="10" StrokeEndLineCap="Round"/>
+                    <Path Data="M16,56 L24,64 L13,67 Z" Fill="#354258"/>
+                    <Path Data="M49,24 L56,31" Stroke="#354258" StrokeThickness="2"/>
+                </Canvas>
+            </Border>
+        </Viewbox>
+    </ControlTemplate>
+
+    <Style x:Key="DeviceArtwork" TargetType="Control">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Viewbox>
+                        <Border Width="80" Height="80" CornerRadius="17" Background="{StaticResource Ink}">
+                            <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="36" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Viewbox>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding DeviceType}" Value="Headphones">
+                <Setter Property="Template" Value="{StaticResource HeadphonesArtwork}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DeviceType}" Value="Mouse">
+                <Setter Property="Template" Value="{StaticResource MouseArtwork}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DeviceType}" Value="Keyboard">
+                <Setter Property="Template" Value="{StaticResource KeyboardArtwork}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DeviceType}" Value="Gamepad">
+                <Setter Property="Template" Value="{StaticResource GamepadArtwork}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DeviceType}" Value="Earbuds">
+                <Setter Property="Template" Value="{StaticResource EarbudsArtwork}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DeviceType}" Value="Speaker">
+                <Setter Property="Template" Value="{StaticResource SpeakerArtwork}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DeviceType}" Value="Stylus">
+                <Setter Property="Template" Value="{StaticResource StylusArtwork}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

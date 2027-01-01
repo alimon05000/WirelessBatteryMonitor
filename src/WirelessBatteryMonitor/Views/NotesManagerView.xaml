@@ -12,46 +12,73 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Header + Quick Actions -->
-        <Grid Grid.Row="0" Margin="24,18,22,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+        <!-- Keep creation and search together at the minimum window width. -->
+        <StackPanel Grid.Row="0" Margin="24,10,22,12">
+            <TextBlock Text="ИНСТРУМЕНТЫ" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
+            <TextBlock Text="Заметки и быстрый QR"
+                       Style="{StaticResource PageTitle}"/>
+            <TextBlock TextWrapping="Wrap" Text="{Binding SubtitleText}"
+                       FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="+ Быстрая заметка"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Padding="12,7" Margin="0,0,8,0"
+                            Command="{Binding CreateQuickNoteCommand}"/>
+                    <Button Content="+ Список дел"
+                            Style="{StaticResource FluentButtonStyle}"
+                            Padding="11,7" Margin="0,0,8,0"
+                            Command="{Binding CreateChecklistNoteCommand}"/>
+                    <Button Style="{StaticResource FluentButtonStyle}"
+                            Padding="11,7"
+                            ToolTip="Открыть генератор QR-кода для ссылки или текста"
+                            Command="{Binding OpenQrToolCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xED14;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="QR-код" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <Grid Grid.Column="1" Margin="14,0,0,0">
+                    <TextBox x:Name="SearchBox"
+                             Style="{StaticResource FluentTextBoxStyle}"
+                             Padding="32,7,10,7"
+                             FontSize="12.5"
+                             ToolTip="Поиск по заметкам и задачам"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="&#xE721;"
+                               FontFamily="{StaticResource FluentIconFont}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               Margin="11,0,0,0"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"/>
+                    <TextBlock Text="Поиск по заметкам..."
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               Margin="32,0,0,0"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Grid>
+        </StackPanel>
 
-            <StackPanel>
-                <TextBlock Text="ИНСТРУМЕНТЫ"
-                           FontSize="10.5" FontWeight="Bold"
-                           Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
-                <TextBlock Text="Заметки и быстрый QR"
-                           FontFamily="{StaticResource DisplayFont}"
-                           FontSize="25" FontWeight="Bold"/>
-                <TextBlock Text="{Binding SubtitleText}"
-                           FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
-            </StackPanel>
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="+ Быстрая заметка"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Padding="12,7" Margin="0,0,8,0"
-                        Command="{Binding CreateQuickNoteCommand}"/>
-                <Button Content="+ Список дел"
-                        Style="{StaticResource FluentButtonStyle}"
-                        Padding="11,7" Margin="0,0,8,0"
-                        Command="{Binding CreateChecklistNoteCommand}"/>
-                <Button Style="{StaticResource FluentButtonStyle}"
-                        Padding="11,7"
-                        ToolTip="Открыть генератор QR-кода для ссылки или текста"
-                        Command="{Binding OpenQrToolCommand}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xED14;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBlock Text="QR-код" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-        </Grid>
-
-        <!-- Filter Pills + Search + Clear Temporary -->
+        <!-- Filter Pills + Clear Temporary -->
         <Grid Grid.Row="1" Margin="24,0,22,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -64,48 +91,15 @@
                     BorderBrush="{DynamicResource AppleGlassBorderBrush}"
                     BorderThickness="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <RadioButton Content="Все" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterAll, Mode=TwoWay}" Margin="0,0,2,0"/>
-                    <RadioButton Content="Временные" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterTemp, Mode=TwoWay}" Margin="0,0,2,0"/>
-                    <RadioButton Content="Списки дел" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterChecklist, Mode=TwoWay}" Margin="0,0,2,0"/>
-                    <RadioButton Content="С таймером" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="12,5" FontSize="12.5" IsChecked="{Binding IsFilterTimer, Mode=TwoWay}"/>
+                    <RadioButton Content="Все" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="10,5" FontSize="12.5" IsChecked="{Binding IsFilterAll, Mode=TwoWay}" Margin="0,0,2,0"/>
+                    <RadioButton Content="Временные" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="10,5" FontSize="12.5" IsChecked="{Binding IsFilterTemp, Mode=TwoWay}" Margin="0,0,2,0"/>
+                    <RadioButton Content="Списки дел" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="10,5" FontSize="12.5" IsChecked="{Binding IsFilterChecklist, Mode=TwoWay}" Margin="0,0,2,0"/>
+                    <RadioButton Content="С таймером" GroupName="NotesFilter" Style="{StaticResource NavPillButtonStyle}" Padding="10,5" FontSize="12.5" IsChecked="{Binding IsFilterTimer, Mode=TwoWay}"/>
                 </StackPanel>
             </Border>
 
-            <Grid Grid.Column="1" Margin="14,0,10,0">
-                <TextBox x:Name="SearchBox"
-                         Style="{StaticResource FluentTextBoxStyle}"
-                         Padding="32,7,10,7"
-                         FontSize="12.5"
-                         ToolTip="Поиск по заметкам и задачам"
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-                <TextBlock Text="&#xE721;"
-                           FontFamily="{StaticResource FluentIconFont}"
-                           FontSize="12.5"
-                           Foreground="{DynamicResource TextTertiaryBrush}"
-                           Margin="11,0,0,0"
-                           VerticalAlignment="Center"
-                           IsHitTestVisible="False"/>
-                <TextBlock Text="Поиск по заметкам..."
-                           FontSize="12.5"
-                           Foreground="{DynamicResource TextTertiaryBrush}"
-                           Margin="32,0,0,0"
-                           VerticalAlignment="Center"
-                           IsHitTestVisible="False">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
-
             <Button Grid.Column="2"
-                    Content="Очистить временные"
+                    Content="Очистить временные" VerticalAlignment="Center"
                     Style="{StaticResource FluentButtonStyle}"
                     Padding="10,6" FontSize="12"
                     Command="{Binding ClearTemporaryNotesCommand}"/>
@@ -119,13 +113,13 @@
             <Grid>
                 <!-- Empty State -->
                 <StackPanel Visibility="{Binding HasNoNotes, Converter={StaticResource BoolToVis}}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,56">
-                    <Border Width="62" Height="62" CornerRadius="16" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,28">
+                    <Border Width="62" Height="62" CornerRadius="16" Background="{DynamicResource WarningSoftBrush}" HorizontalAlignment="Center">
                         <TextBlock Text="&#xE70B;" FontFamily="{StaticResource FluentIconFont}" FontSize="26"
-                                   Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                   Foreground="{DynamicResource BatteryYellowBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="Заметок пока нет"
-                               FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold"
+                               Style="{StaticResource PageTitle}" FontSize="22"
                                HorizontalAlignment="Center" Margin="0,14,0,6"/>
                     <TextBlock Text="Нажмите кнопку ниже или горячую клавишу (по умолчанию Ctrl + Alt + N), чтобы мгновенно открыть заметку поверх игры, браузера или любой программы."
                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"
@@ -153,7 +147,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:NoteCardItemViewModel}">
                             <Border Style="{StaticResource DeviceCardStyle}"
-                                    Width="264"
+                                    Width="254"
                                     Padding="0"
                                     Margin="6"
                                     ClipToBounds="True">
@@ -173,7 +167,7 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Title}"
-                                                       FontFamily="{StaticResource DisplayFont}"
+                                                       FontFamily="{StaticResource BookFont}"
                                                        FontSize="14" FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis"
                                                        VerticalAlignment="Center"/>
@@ -195,9 +189,9 @@
                                         <!-- Checklist Summary & Active Timer Pills -->
                                         <WrapPanel Margin="0,0,0,10">
                                             <Border CornerRadius="6" Padding="6,2" Margin="0,0,6,4"
-                                                    Background="{DynamicResource AccentSoftBrush}"
+                                                    Background="{DynamicResource WarningSoftBrush}"
                                                     Visibility="{Binding HasChecklistSummary, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="{Binding ChecklistSummary}" FontSize="11" Foreground="{DynamicResource AccentBrush}" FontWeight="Medium"/>
+                                                <TextBlock Text="{Binding ChecklistSummary}" FontSize="11" Foreground="{DynamicResource BatteryYellowBrush}" FontWeight="Medium"/>
                                             </Border>
                                             <Border CornerRadius="6" Padding="6,2" Margin="0,0,6,4"
                                                     Background="#26F59E0B"

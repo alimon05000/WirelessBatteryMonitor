@@ -52,14 +52,14 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="QR-код для телефона"
-                                           FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="13.5"
-                                           FontWeight="SemiBold"/>
+                                           FontFamily="{StaticResource BookFont}"
+                                           FontSize="15"
+                                           FontWeight="Bold"/>
                                 <TextBlock x:Name="SubtitleText"
                                            Text="Наведите камеру, чтобы открыть сайт"
                                            FontSize="11"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
-                                           TextTrimming="CharacterEllipsis"/>
+                                           TextWrapping="Wrap"/>
                             </StackPanel>
                         </Grid>
 

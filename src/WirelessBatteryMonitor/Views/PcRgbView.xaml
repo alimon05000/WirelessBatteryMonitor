@@ -111,49 +111,24 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
-                  Padding="24,18,14,28">
+                  Padding="24,10,14,28">
         <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
 
-            <!-- ==================== 1. HERO HEADER (APPLE AMBIENT GLOW + LIVE ARGB PREVIEW) ==================== -->
-            <Border Style="{StaticResource SettingsGroupCardStyle}"
-                    CornerRadius="24"
-                    Padding="22,20"
-                    Margin="0,0,0,14"
-                    Background="{DynamicResource AppleHeroRgbBrush}"
-                    BorderBrush="{DynamicResource AppleGlassBorderBrush}">
+            <!-- ==================== 1. LIGHTING CONTROLS AND LIVE PREVIEW ==================== -->
+            <Border Padding="0,0,0,4"
+                    Margin="0,0,0,14">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- Vivid 3D Apple RGB Squircle Icon Badge -->
-                        <Border Width="52" Height="52" CornerRadius="15" Margin="0,0,16,0" VerticalAlignment="Center"
-                                BorderBrush="#48FFFFFF" BorderThickness="1">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#FF5B37" Offset="0"/>
-                                    <GradientStop Color="#BF5AF2" Offset="0.52"/>
-                                    <GradientStop Color="#0A84FF" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.38" Color="#BF5AF2"/>
-                            </Border.Effect>
-                            <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="23"
-                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                            <TextBlock Text="УНИВЕРСАЛЬНОЕ ОСВЕЩЕНИЕ ПК"
-                                       FontSize="10.5" FontWeight="Bold"
-                                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                            <TextBlock Text="УНИВЕРСАЛЬНОЕ ОСВЕЩЕНИЕ ПК" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="RGB Подсветка ПК"
-                                           FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="22" FontWeight="Bold"
+                                           Style="{StaticResource PageTitle}"
                                            VerticalAlignment="Center" Margin="0,0,10,2"/>
 
                                 <!-- OpenRGB Engine Status Pill -->
@@ -206,7 +181,7 @@
                                        TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
 
-                        <CheckBox Grid.Column="2"
+                        <CheckBox Grid.Column="1"
                                   Style="{StaticResource FluentToggleSwitch}"
                                   VerticalAlignment="Center"
                                   ToolTip="Включить или временно выключить управление RGB-подсветкой ПК"
@@ -237,10 +212,14 @@
                             </ItemsControl>
 
                             <Grid Grid.Row="1" Margin="2,7,2,0">
-                                <TextBlock FontSize="11" Foreground="#B4C0D4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#B4C0D4" Margin="0,0,10,0">
                                     <Run Text="Предпросмотр в реальном времени · "/><Run Text="{Binding SelectedEffectInfo.DisplayName, Mode=OneWay}" FontWeight="SemiBold" Foreground="#F1F5F9"/>
                                 </TextBlock>
-                                <TextBlock Text="{Binding DevicesCountSummary}"
+                                <TextBlock Grid.Column="1" TextWrapping="Wrap" TextAlignment="Right" Text="{Binding DevicesCountSummary}"
                                            FontSize="11" Foreground="#8EA0B9"
                                            HorizontalAlignment="Right"/>
                             </Grid>

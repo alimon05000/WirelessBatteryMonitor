@@ -6,7 +6,7 @@
              TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
              FontFamily="{StaticResource PrimaryFont}">
 
-    <Grid Margin="24,18,10,16">
+    <Grid Margin="24,10,10,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -16,13 +16,10 @@
 
         <!-- Page Header -->
         <StackPanel Grid.Row="0" Margin="0,0,12,14">
-            <TextBlock Text="ПРОФИЛИ И КАЛИБРОВКА"
-                       FontSize="10.5" FontWeight="Bold"
-                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2"/>
+            <TextBlock Text="ПРОФИЛИ И КАЛИБРОВКА" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
             <TextBlock Text="Управление и профили"
-                       FontFamily="{StaticResource DisplayFont}"
-                       FontSize="25" FontWeight="Bold"/>
-            <TextBlock Text="DPI, частота опроса, подсветка, переназначение клавиш и калибровка стиков геймпадов"
+                       Style="{StaticResource PageTitle}"/>
+            <TextBlock TextWrapping="Wrap" Text="DPI, частота опроса, подсветка, переназначение клавиш и калибровка стиков геймпадов"
                        FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
         </StackPanel>
 
@@ -37,13 +34,12 @@
                 <!-- Active Profile Selection & Actions -->
                 <Grid Grid.Row="0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <DockPanel VerticalAlignment="Center" Margin="0,0,8,0">
                         <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,10,0">
                             <TextBlock Text="&#xE77B;"
                                        FontFamily="{StaticResource FluentIconFont}"
@@ -52,20 +48,20 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Профиль пользователя" FontSize="13.5" FontWeight="SemiBold"/>
-                            <TextBlock Text="Отдельные DPI, RGB и клавиши для каждого игрока" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock TextWrapping="Wrap" Text="Профиль пользователя" FontSize="13.5" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Text="Отдельные DPI, RGB и клавиши для каждого игрока" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         </StackPanel>
-                    </StackPanel>
+                    </DockPanel>
 
                     <ComboBox Grid.Column="1"
                               Style="{StaticResource FluentComboBoxStyle}"
-                              MinWidth="170"
+                              Width="170" VerticalAlignment="Center"
                               Margin="6,0,10,0"
                               ItemsSource="{Binding Profiles}"
                               DisplayMemberPath="Name"
                               SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"/>
 
-                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="Автоприменение"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -88,7 +84,7 @@
                         <TextBox x:Name="ProfileNameBox"
                                  Style="{StaticResource FluentTextBoxStyle}"
                                  Text="{Binding NewProfileName, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="Имя нового профиля (например: Игрок 1, Брат, Игры)..."
+                        <TextBlock TextTrimming="CharacterEllipsis" Text="Имя нового профиля (например: Игрок 1, Брат, Игры)..."
                                    FontSize="12.5"
                                    Foreground="{DynamicResource TextTertiaryBrush}"
                                    Margin="12,0,0,0"
@@ -107,7 +103,7 @@
                         </TextBlock>
                     </Grid>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="+ Создать"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Padding="12,6" Margin="0,0,6,0"
