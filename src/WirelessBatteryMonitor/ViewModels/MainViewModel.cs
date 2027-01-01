@@ -678,10 +678,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Новый интерфейс в стиле Apple Books во всех восьми разделах.\n" +
-        "• Устройства теперь показаны списком с иллюстрациями и крупными процентами заряда.\n" +
-        "• Быстрые действия всегда под рукой внизу списка устройств.\n" +
-        "• В узком окне удобнее искать заметки и читать подписи настроек.";
+        "• Нижняя панель быстрых действий получила новые иконки и компактные подписи.\n" +
+        "• Подсветка показывает, включены ли Кот-курсор и снег.\n" +
+        "• Иконки приподнимаются при наведении и мягко пружинят при нажатии. Переходы между разделами стали плавнее.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -693,7 +692,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Обновлённый интерфейс в стиле Apple Books, иллюстрации устройств и панель быстрых действий.");
+                "Новая панель быстрых действий и анимации в стиле macOS.");
         }
     }
 

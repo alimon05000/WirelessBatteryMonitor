@@ -20,6 +20,52 @@ public static class MacOsMotion
 {
     public static bool AnimationsEnabled { get; set; } = true;
 
+    public static readonly DependencyProperty DockIconStateProperty =
+        DependencyProperty.RegisterAttached(
+            "DockIconState",
+            typeof(DockIconState),
+            typeof(MacOsMotion),
+            new PropertyMetadata(DockIconState.Resting, OnDockIconStateChanged));
+
+    public static DockIconState GetDockIconState(DependencyObject obj) =>
+        (DockIconState)obj.GetValue(DockIconStateProperty);
+
+    public static void SetDockIconState(DependencyObject obj, DockIconState value) =>
+        obj.SetValue(DockIconStateProperty, value);
+
+    private static void OnDockIconStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement icon) return;
+        if ((DockIconState)e.NewValue == DockIconState.Pressed)
+            TactileFeedbackPlayer.PlayTap();
+
+        var (scale, translate) = EnsureTransforms(icon);
+        if (!AnimationsEnabled || !SystemParameters.ClientAreaAnimation)
+        {
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            translate.BeginAnimation(TranslateTransform.YProperty, null);
+            return;
+        }
+
+        // Move only the icon so the pointer target and label remain stationary.
+        var (size, offset, duration) = (DockIconState)e.NewValue switch
+        {
+            DockIconState.Highlighted => (1.14, -2.0, 210),
+            DockIconState.Pressed => (0.90, 0.5, 75),
+            _ => (1.0, 0.0, 190)
+        };
+
+        IEasingFunction ease = (DockIconState)e.OldValue == DockIconState.Pressed
+            ? new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.48 }
+            : new CubicEase { EasingMode = EasingMode.EaseOut };
+        AnimateScale(scale, size, duration, ease);
+        translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(offset, TimeSpan.FromMilliseconds(duration))
+        {
+            EasingFunction = ease
+        });
+    }
+
     public static readonly DependencyProperty PressSpringProperty =
         DependencyProperty.RegisterAttached(
             "PressSpring",
@@ -216,20 +262,25 @@ public static class MacOsMotion
     public static void PlaySectionEntrance(FrameworkElement? panel)
     {
         if (panel is null) return;
-        if (!AnimationsEnabled)
+        var (_, translate) = EnsureTransforms(panel);
+        if (!AnimationsEnabled || !SystemParameters.ClientAreaAnimation)
         {
-            panel.Opacity = 1;
+            panel.BeginAnimation(UIElement.OpacityProperty, null);
+            translate.BeginAnimation(TranslateTransform.YProperty, null);
             return;
         }
 
-        var (scale, translate) = EnsureTransforms(panel);
         var ease = new QuarticEase { EasingMode = EasingMode.EaseOut };
-        var duration = TimeSpan.FromMilliseconds(245);
-
-        panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
-        translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14.0, 0.0, duration) { EasingFunction = ease });
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.988, 1.0, duration) { EasingFunction = ease });
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.988, 1.0, duration) { EasingFunction = ease });
+        panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.65, 1.0, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = ease,
+            FillBehavior = FillBehavior.Stop
+        });
+        translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6.0, 0.0, TimeSpan.FromMilliseconds(240))
+        {
+            EasingFunction = ease,
+            FillBehavior = FillBehavior.Stop
+        });
     }
 
     private static (ScaleTransform Scale, TranslateTransform Translate) EnsureTransforms(FrameworkElement el)
@@ -267,4 +318,11 @@ public static class MacOsMotion
         tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(toX, dur) { EasingFunction = ease });
         tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(toY, dur) { EasingFunction = ease });
     }
+}
+
+public enum DockIconState
+{
+    Resting,
+    Highlighted,
+    Pressed
 }

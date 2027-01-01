@@ -4,6 +4,7 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="DeviceArtwork.xaml"/>
+        <ResourceDictionary Source="QuickActions.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <!-- Apple SF Pro First -> Seamless Windows Variable Sans Fallback -->
@@ -243,12 +244,6 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-    </Style>
-
-    <Style x:Key="QuickActionStyle" TargetType="Button" BasedOn="{StaticResource FluentButtonStyle}">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Padding" Value="13,9"/>
-        <Setter Property="FontSize" Value="12.5"/>
     </Style>
 
     <!-- High-contrast primary actions -->

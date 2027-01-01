@@ -551,59 +551,44 @@
                     </Grid>
                 </StackPanel>
 
-                <!-- Keep the quick actions accessible while the device collection scrolls. -->
                 <Grid Grid.Row="3" Margin="14,8,14,13" HorizontalAlignment="Center">
-                    <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="28"
-                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.10"/>
-                        </Border.Effect>
+                    <Border Style="{StaticResource QuickActionsSurfaceStyle}"/>
+                    <Border Margin="1" CornerRadius="21" IsHitTestVisible="False">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                <GradientStop Color="#10FFFFFF" Offset="0"/>
+                                <GradientStop Color="#00FFFFFF" Offset="0.68"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
                     </Border>
-                    <WrapPanel Margin="6">
-                        <Button Style="{StaticResource QuickActionStyle}"
+                    <StackPanel Orientation="Horizontal" Margin="6">
+                        <Button Style="{StaticResource QuickActionStyle}" Content="Заметка"
+                                Tag="{StaticResource QuickNoteIcon}"
                                 ToolTip="Создать быструю заметку поверх любых окон"
-                                Command="{Binding QuickCreateNoteCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE70B;" FontFamily="{StaticResource FluentIconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="Заметка" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource QuickActionStyle}"
+                                Command="{Binding QuickCreateNoteCommand}"/>
+                        <Button Style="{StaticResource QuickActionStyle}" Content="QR-код"
+                                Tag="{StaticResource QuickQrIcon}"
                                 ToolTip="Открыть быстрый QR-код для ссылки или текста"
-                                Command="{Binding QuickOpenQrCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xED14;" FontFamily="{StaticResource FluentIconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="QR-код" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource QuickActionStyle}"
+                                Command="{Binding QuickOpenQrCommand}"/>
+                        <Button Style="{StaticResource QuickActionStyle}" Content="RGB ПК"
+                                Tag="{StaticResource QuickRgbIcon}"
                                 ToolTip="Открыть управление RGB-подсветкой компьютера"
-                                Command="{Binding ShowPcRgbViewCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="RGB ПК" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource QuickActionStyle}"
-                                ToolTip="Включить или выключить живого Кота-курсора на рабочем столе"
-                                Command="{Binding ToggleCatCursorQuickCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🐱" FontSize="14" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                <TextBlock Text="Кот" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource QuickActionStyle}"
-                                ToolTip="Быстро включить или выключить снег на рабочем столе"
-                                Command="{Binding ToggleWinterQuickCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#x2744;" FontFamily="Segoe UI Symbol" FontSize="14"
-                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock VerticalAlignment="Center">
-                                    <Run Text="Снег: "/><Run Text="{Binding WinterStatusBadgeText, Mode=OneWay}" FontWeight="SemiBold"/>
-                                </TextBlock>
-                            </StackPanel>
-                        </Button>
-                    </WrapPanel>
+                                Command="{Binding ShowPcRgbViewCommand}"/>
+
+                        <Border Width="1" Height="29" Margin="6,0"
+                                Background="{DynamicResource DividerBrush}" VerticalAlignment="Center"/>
+
+                        <ToggleButton Style="{StaticResource QuickToggleStyle}" Content="Кот-курсор"
+                                      Tag="{StaticResource QuickCatIcon}"
+                                      ToolTip="Включить или выключить живого Кота-курсора на рабочем столе"
+                                      IsChecked="{Binding CatCursorEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleCatCursorQuickCommand}"/>
+                        <ToggleButton Style="{StaticResource QuickToggleStyle}" Content="Снег"
+                                      Tag="{StaticResource QuickSnowIcon}"
+                                      ToolTip="Быстро включить или выключить снег на рабочем столе"
+                                      IsChecked="{Binding WinterEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleWinterQuickCommand}"/>
+                    </StackPanel>
                 </Grid>
 
                 <!-- Bluetooth Disabled Alert Banner -->
