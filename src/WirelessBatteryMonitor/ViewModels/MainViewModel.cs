@@ -678,9 +678,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
 
     public string WhatsNewHighlights =>
-        "• Удержание цвета световой панели геймпада в играх (анти-сброс): DualShock 4 и DualSense (по Bluetooth и USB) больше не сбрасывают выбранный вами цвет при запуске игр и Steam! Работает через LED-only HID-флаги без влияния на вибрацию, тактильную отдачу и адаптивные триггеры (включено по умолчанию в разделе «Управление»).\n" +
-        "• Расширенная поддержка AJAZZ AK820 Pro по донглу 2.4 ГГц и USB-C: добавлены 65-байтные GET_DEVICE_INFO запросы (AA 10 30 / AA 10 38) для ревизий 0C45:FEFA / FDFD MI_04 / 8009 / 800A / 8039, сессионные команды COMMUNICATION_START/END, legacy-интерфейс 0xFF13, удержание сопутствующих vendor-хэндлов и честная диагностика для ревизий FDFD, у которых прошивка донгла возвращает 0%.\n" +
-        "• Включены все 6 чипсетов клавиатур и мышей Ajazz из v1.12.1, живой Кот-курсор 🐱, 9 тем Apple Liquid Glass, анимации macOS и расширенные настройки мыши.";
+        "• Новый интерфейс в стиле Apple Books во всех восьми разделах.\n" +
+        "• Устройства теперь показаны списком с иллюстрациями и крупными процентами заряда.\n" +
+        "• Быстрые действия всегда под рукой внизу списка устройств.\n" +
+        "• В узком окне удобнее искать заметки и читать подписи настроек.";
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -692,7 +693,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Новое в v1.12.2: цвет геймпада PS4/PS5 больше не сбрасывается в играх (анти-сброс) + расширенный опрос AJAZZ AK820 Pro (0C45:FDFD/FEFA/8009)!");
+                "Обновлённый интерфейс в стиле Apple Books, иллюстрации устройств и панель быстрых действий.");
         }
     }
 
