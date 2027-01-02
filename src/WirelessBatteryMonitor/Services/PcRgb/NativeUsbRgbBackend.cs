@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.Concurrent;
 using Microsoft.Win32.SafeHandles;
 using WirelessBatteryMonitor.Models;
@@ -147,7 +148,7 @@ public sealed class NativeUsbRgbBackend : IDisposable
                     string key = $"{spec.Vid:X4}:{spec.Pid:X4}";
                     if (seen.Add(key))
                     {
-                        string tag = spec.Protocol == NativeProtocol.IdentifyOnly ? "через OpenRGB" : "прямое USB + OpenRGB";
+                        string tag = spec.Protocol == NativeProtocol.IdentifyOnly ? UiText.Get("через OpenRGB") : UiText.Get("прямое USB + OpenRGB");
                         found.Add($"{spec.ModelName} [{key} · {tag}]");
                     }
                 }
@@ -201,12 +202,12 @@ public sealed class NativeUsbRgbBackend : IDisposable
                     Category = spec.Category,
                     Name = displayName,
                     Vendor = spec.Vendor,
-                    Description = $"Прямой USB HID · {spec.Vid:X4}:{spec.Pid:X4}",
+                    Description = UiText.Format("Прямой USB HID · {0:X4}:{1:X4}", spec.Vid, spec.Pid),
                     Location = chosen.DevicePath,
                     LedCount = spec.DefaultLedCount,
                     Zones =
                     [
-                        new PcRgbZoneInfo(0, "ARGB каналы / подсветка", 0, spec.DefaultLedCount, 1, spec.DefaultLedCount, 1)
+                        new PcRgbZoneInfo(0, UiText.Get("ARGB каналы / подсветка"), 0, spec.DefaultLedCount, 1, spec.DefaultLedCount, 1)
                     ],
                     HardwareModes = Array.Empty<PcRgbHardwareModeInfo>(),
                     ActiveHardwareModeIndex = 0,

@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 namespace WirelessBatteryMonitor.Models;
 
 public enum DeviceType
@@ -16,14 +17,14 @@ public static class DeviceTypeExtensions
 {
     public static string ToRussianLabel(this DeviceType type) => type switch
     {
-        DeviceType.Gamepad => "Геймпад",
-        DeviceType.Keyboard => "Клавиатура",
-        DeviceType.Mouse => "Мышь",
-        DeviceType.Headphones => "Наушники",
-        DeviceType.Earbuds => "Вкладыши",
-        DeviceType.Speaker => "Колонка",
-        DeviceType.Stylus => "Стилус",
-        _ => "Беспроводное устройство"
+        DeviceType.Gamepad => UiText.Get("Геймпад"),
+        DeviceType.Keyboard => UiText.Get("Клавиатура"),
+        DeviceType.Mouse => UiText.Get("Мышь"),
+        DeviceType.Headphones => UiText.Get("Наушники"),
+        DeviceType.Earbuds => UiText.Get("Вкладыши"),
+        DeviceType.Speaker => UiText.Get("Колонка"),
+        DeviceType.Stylus => UiText.Get("Стилус"),
+        _ => UiText.Get("Беспроводное устройство")
     };
 
     /// <summary>

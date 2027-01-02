@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Buffers.Binary;
 using System.IO;
 using System.Net.Sockets;
@@ -465,7 +466,7 @@ public sealed class OpenRgbSdkClient : IDisposable
 
                 zones.Add(new PcRgbZoneInfo(
                     Index: z,
-                    Name: string.IsNullOrWhiteSpace(zoneName) ? $"Зона {z + 1}" : zoneName,
+                    Name: string.IsNullOrWhiteSpace(zoneName) ? UiText.Format("Зона {0}", z + 1) : zoneName,
                     LedStartIndex: ledCursor,
                     LedCount: (int)ledsCount,
                     LedsMin: (int)ledsMin,

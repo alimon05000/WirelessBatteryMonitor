@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing;
@@ -425,7 +426,7 @@ public sealed class AudioCenterService
                     dev.GetId(out string id);
                     string name = CoreAudioNative.ReadStringProperty(dev, CoreAudioNative.PKEY_Device_FriendlyName)
                                   ?? CoreAudioNative.ReadStringProperty(dev, CoreAudioNative.PKEY_Device_DeviceDesc)
-                                  ?? (isCapture ? "Микрофон" : "Аудиовыход");
+                                  ?? (isCapture ? UiText.Get("Микрофон") : UiText.Get("Аудиовыход"));
 
                     uint? formFactor = CoreAudioNative.ReadUInt32Property(dev, CoreAudioNative.PKEY_AudioEndpoint_FormFactor);
 
@@ -600,7 +601,7 @@ public sealed class AudioCenterService
         if (isSystemSounds || pid == 0)
         {
             isSystemSounds = true;
-            fallbackName = "Системные звуки";
+            fallbackName = UiText.Get("Системные звуки");
             return "sys:sounds";
         }
 
@@ -619,7 +620,7 @@ public sealed class AudioCenterService
         string procKey = $"pid:{pid}";
         fallbackName = !string.IsNullOrWhiteSpace(rawDisplay) && !rawDisplay.StartsWith('@')
             ? rawDisplay.Trim()
-            : $"Приложение ({pid})";
+            : UiText.Format("Приложение ({0})", pid);
 
         try
         {
@@ -663,7 +664,7 @@ public sealed class AudioCenterService
         "firefox" => "Mozilla Firefox",
         "opera" => "Opera",
         "brave" => "Brave",
-        "yandex" => "Яндекс Браузер",
+        "yandex" => UiText.Get("Яндекс Браузер"),
         "discord" => "Discord",
         "telegram" => "Telegram",
         "spotify" => "Spotify",

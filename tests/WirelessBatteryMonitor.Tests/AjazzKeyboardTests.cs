@@ -9,6 +9,19 @@ namespace WirelessBatteryMonitor.Tests;
 
 public class AjazzKeyboardTests
 {
+    [Theory]
+    [InlineData(0xFDFD, 0xFF68, 0x61, 65, 65, 2, true)]
+    [InlineData(0xFDFD, 0xFF68, 0x61, 65, 65, 4, true)]
+    [InlineData(0xFDFD, 0xFF68, 0x61, 65, 4097, 2, false)]
+    [InlineData(0xFDFD, 0xFF68, 0x62, 65, 65, 4, false)]
+    [InlineData(0xFEFE, 0xFF68, 0x61, 65, 65, 4, false)]
+    public void Ak820Pro_RecognizesOnlyShortVendorReportsOnAlternateReceiverInterface(
+        ushort pid, ushort page, ushort usage, ushort input, ushort output, int iface, bool expected)
+    {
+        RadioDongleParsers.HidInterfaceDescriptor[] descriptors = [new(page, usage, input, output, 0, iface)];
+        Assert.Equal(expected, RadioDongleParsers.IsRadio24GhzPeripheral(0x0C45, pid, "AK820 Pro", null, descriptors));
+    }
+
     [Fact]
     public void ParseUsbInterfaceNumber_ExtractsCompositeInterfaceFromPathAndInstanceId()
     {

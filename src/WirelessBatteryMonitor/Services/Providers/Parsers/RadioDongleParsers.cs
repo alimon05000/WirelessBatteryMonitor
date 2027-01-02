@@ -318,12 +318,23 @@ public static class RadioDongleParsers
                                 (vid == SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEF9 or 0xFEFA);
 
         return interfaces.Any(c =>
-            (!requireIface3Or4 || (vid == AppleSharedDongleVid ? c.InterfaceNumber == 3 : c.InterfaceNumber is null or 3 or 4)) &&
-            (c.UsagePage == 0xFF60 || (vid == SonixVid && c.UsagePage == 0xFF59)) &&
-            c.Usage == 0x0061 &&
-            c.InputReportLength == c.OutputReportLength &&
-            (c.OutputReportLength == 33 || (allow65 && c.OutputReportLength == 65)));
+            IsAjazzAk820ProAlternateReceiverCollection(vid, pid, c) ||
+            ((!requireIface3Or4 || (vid == AppleSharedDongleVid ? c.InterfaceNumber == 3 : c.InterfaceNumber is null or 3 or 4)) &&
+             (c.UsagePage == 0xFF60 || (vid == SonixVid && c.UsagePage == 0xFF59)) &&
+             c.Usage == 0x0061 &&
+             c.InputReportLength == c.OutputReportLength &&
+             (c.OutputReportLength == 33 || (allow65 && c.OutputReportLength == 65))));
     }
+
+    /// <summary>
+    /// Accepts the AK820 Pro receiver's alternate vendor collection when it supports the
+    /// short GET_DEVICE_INFO exchange. Large RGB or screen report collections are excluded.
+    /// </summary>
+    public static bool IsAjazzAk820ProAlternateReceiverCollection(ushort vid, ushort pid, HidInterfaceDescriptor c) =>
+        vid == SonixVid && pid == 0xFDFD &&
+        c.InterfaceNumber is null or 2 or 3 or 4 &&
+        c.UsagePage == 0xFF68 && c.Usage == 0x0061 &&
+        c.InputReportLength == 65 && c.OutputReportLength == 65;
 
     public static bool HasSonixFefcCollection(IReadOnlyList<HidInterfaceDescriptor> interfaces) =>
         interfaces.Any(c =>

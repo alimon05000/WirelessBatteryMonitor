@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Runtime.InteropServices;
 using Windows.Devices.Lights;
 using WirelessBatteryMonitor.Models;
@@ -140,7 +141,7 @@ public sealed class DeviceControlService : IDisposable
                 bool hasGamepad = grp.Any(x => x.Usage is 0x04 or 0x05);
 
                 string rawName = grp.Select(x => x.ProductName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
-                                 ?? (hasKeyboard ? "USB Клавиатура" : hasMouse ? "USB Мышь" : "USB Геймпад");
+                                 ?? (hasKeyboard ? UiText.Get("USB Клавиатура") : hasMouse ? UiText.Get("USB Мышь") : UiText.Get("USB Геймпад"));
 
                 if (DeviceClassifier.IsSystemOrAdapterName(rawName, first.InstanceId))
                     continue;
@@ -205,7 +206,7 @@ public sealed class DeviceControlService : IDisposable
                 var cd = new ConfigurableDevice
                 {
                     Id = id,
-                    Name = slot == 0 ? "Xbox / XInput Геймпад" : $"Xbox / XInput Геймпад #{slot + 1}",
+                    Name = slot == 0 ? UiText.Get("Xbox / XInput Геймпад") : UiText.Format("Xbox / XInput Геймпад #{0}", slot + 1),
                     DeviceType = DeviceType.Gamepad,
                     ConnectionType = isWired ? ConnectionType.WiredUsb : ConnectionType.XboxWireless,
                     IsConnected = true,
@@ -479,7 +480,7 @@ public sealed class DeviceControlService : IDisposable
 
     public UserProfile CreateProfile(string name, UserProfile? cloneFrom = null)
     {
-        var clean = string.IsNullOrWhiteSpace(name) ? $"Профиль {_settingsService.Current.Profiles.Count + 1}" : name.Trim();
+        var clean = string.IsNullOrWhiteSpace(name) ? UiText.Format("Профиль {0}", _settingsService.Current.Profiles.Count + 1) : name.Trim();
         var profile = cloneFrom is not null
             ? cloneFrom.DuplicateWithName(clean)
             : new UserProfile { Name = clean };
@@ -558,8 +559,8 @@ public sealed class DeviceControlService : IDisposable
         }
 
         return notes.Count > 0
-            ? $"Профиль «{profile.Name}» применён ({notes.Count} устр.)"
-            : $"Профиль «{profile.Name}» активирован";
+            ? UiText.Format("Профиль «{0}» применён ({1} устр.)", profile.Name, notes.Count)
+            : UiText.Format("Профиль «{0}» активирован", profile.Name);
     }
 
     public async Task<(bool Success, string Message)> ApplySingleDeviceConfigAsync(
@@ -720,7 +721,7 @@ public sealed class DeviceControlService : IDisposable
             if (ok)
             {
                 anySuccess = true;
-                messages.Add("Калибровка стиков применена");
+                messages.Add(UiText.Get("Калибровка стиков применена"));
             }
         }
 
@@ -743,7 +744,7 @@ public sealed class DeviceControlService : IDisposable
             if (WindowsInputSettingsBackend.ApplyMouseSettings(config))
             {
                 anySuccess = true;
-                messages.Add("Параметры указателя Windows применены");
+                messages.Add(UiText.Get("Параметры указателя Windows применены"));
             }
         }
 
@@ -754,19 +755,19 @@ public sealed class DeviceControlService : IDisposable
             if (WindowsInputSettingsBackend.ApplyKeyboardSettings(config))
             {
                 anySuccess = true;
-                messages.Add("Параметры клавиатуры применены");
+                messages.Add(UiText.Get("Параметры клавиатуры применены"));
             }
         }
 
         if (config.KeyRemaps.Any(r => r.IsEnabled) || config.MouseButtonRemaps.Any(r => r.IsEnabled))
         {
             anySuccess = true;
-            messages.Add("Переназначения активны");
+            messages.Add(UiText.Get("Переназначения активны"));
         }
 
         return anySuccess
             ? (true, string.Join(" • ", messages))
-            : (true, "Настройки сохранены в профиль");
+            : (true, UiText.Get("Настройки сохранены в профиль"));
     }
 
     private static byte? ParseLogitechSlot(string id)

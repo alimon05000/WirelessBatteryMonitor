@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Diagnostics;
 using System.Windows.Threading;
 using WirelessBatteryMonitor.Models;
@@ -63,14 +64,14 @@ public sealed class WindowsCustomizationViewModel : ObservableObject
     public bool IsWindhawkMissing => !_installInfo.IsInstalled;
     public bool IsWindhawkRunning => _installInfo.IsInstalled && _installInfo.IsServiceRunning;
     public string WindhawkBadgeText => !_installInfo.IsInstalled
-        ? "Windhawk не установлен"
+        ? UiText.Get("Windhawk не установлен")
         : (_installInfo.IsServiceRunning
-            ? $"Windhawk {(_installInfo.Version.Length > 0 ? "v" + _installInfo.Version : "")} активен".Trim()
-            : $"Windhawk {(_installInfo.Version.Length > 0 ? "v" + _installInfo.Version : "")} остановлен".Trim());
+            ? UiText.Format("Windhawk {0} активен", (_installInfo.Version.Length > 0 ? "v" + _installInfo.Version : "")).Trim()
+            : UiText.Format("Windhawk {0} остановлен", (_installInfo.Version.Length > 0 ? "v" + _installInfo.Version : "")).Trim());
 
     public string WindhawkPathSummary => !_installInfo.IsInstalled
-        ? "Для применения XAML-стилей Windows 11 требуется официальный движок Windhawk (бесплатный, с открытым кодом). Установка занимает 1 клик."
-        : $"Папка: {_installInfo.InstallRoot}  •  Режим: {(_installInfo.IsPortable ? "Portable (без UAC)" : "Системный сервис")}  •  Активно модов: {_activeModsCount} из 5";
+        ? UiText.Get("Для применения XAML-стилей Windows 11 требуется официальный движок Windhawk (бесплатный, с открытым кодом). Установка занимает 1 клик.")
+        : UiText.Format("Папка: {0}  •  Режим: {1}  •  Активно модов: {2} из 5", _installInfo.InstallRoot, (_installInfo.IsPortable ? UiText.Get("Portable (без UAC)") : UiText.Get("Системный сервис")), _activeModsCount);
 
     public int ActiveModsCount
     {
@@ -202,7 +203,7 @@ public sealed class WindowsCustomizationViewModel : ObservableObject
                 OnPropertyChanged(nameof(DockLerpSpeedText));
         }
     }
-    public string DockLerpSpeedText => _dockLerpSpeed == 0 ? "Мгновенно" : $"{_dockLerpSpeed}";
+    public string DockLerpSpeedText => _dockLerpSpeed == 0 ? UiText.Get("Мгновенно") : $"{_dockLerpSpeed}";
     public bool DockDisableBounce { get => _dockDisableBounce; set => SetProperty(ref _dockDisableBounce, value); }
     public string DockGuideUrl => WindowsCustomizationCatalog.GetDescriptor(WindowsCustomizationCatalog.TaskbarDockAnimationId).GuideUrl;
 
@@ -245,11 +246,11 @@ public sealed class WindowsCustomizationViewModel : ObservableObject
             {
                 _isWindowsDarkMode = true;
                 OnPropertyChanged(nameof(ShowLightModeWarning));
-                SetFeedback("Тёмная тема Windows 11 включена — LiquidGlass 2 будет выглядеть идеально.", isError: false);
+                SetFeedback(UiText.Get("Тёмная тема Windows 11 включена — LiquidGlass 2 будет выглядеть идеально."), isError: false);
             }
             else
             {
-                SetFeedback("Не удалось переключить тему Windows автоматически. Включите тёмный режим в Параметрах Windows.", isError: true);
+                SetFeedback(UiText.Get("Не удалось переключить тему Windows автоматически. Включите тёмный режим в Параметрах Windows."), isError: true);
             }
         });
 
@@ -436,7 +437,7 @@ public sealed class WindowsCustomizationViewModel : ObservableObject
     {
         IsBusy = true;
         IsStatusError = false;
-        StatusMessage = "Подготовка модулей...";
+        StatusMessage = UiText.Get("Подготовка модулей...");
 
         try
         {
@@ -476,11 +477,11 @@ public sealed class WindowsCustomizationViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
-        StatusMessage = "Перезапуск Проводника Windows...";
+        StatusMessage = UiText.Get("Перезапуск Проводника Windows...");
         try
         {
             await Task.Run(WindhawkCustomizationService.RestartExplorerGracefully);
-            SetFeedback("Проводник Windows перезапущен — все визуальные стили обновлены.", isError: false);
+            SetFeedback(UiText.Get("Проводник Windows перезапущен — все визуальные стили обновлены."), isError: false);
         }
         finally
         {
@@ -582,7 +583,7 @@ public sealed class WindowsCustomizationViewModel : ObservableObject
     }
 
     private static string FormatModBadge(bool installed, bool enabled) =>
-        enabled ? "Активен" : (installed ? "Отключён" : "Не установлен");
+        enabled ? UiText.Get("Активен") : (installed ? UiText.Get("Отключён") : UiText.Get("Не установлен"));
 
     private static ThemeChoiceItem MatchThemeChoice(IReadOnlyList<ThemeChoiceItem> list, string? value, ThemeChoiceItem fallback)
     {

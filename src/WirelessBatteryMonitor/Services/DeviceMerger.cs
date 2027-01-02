@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using WirelessBatteryMonitor.Models;
 
 namespace WirelessBatteryMonitor.Services;
@@ -141,7 +142,7 @@ public static class DeviceMerger
         public bool IsMultiSlotReceiverChild { get; private set; }
         public bool IsConnected { get; private set; }
         public DeviceType DeviceType { get; private set; } = DeviceType.Other;
-        public string BestName { get; private set; } = "Беспроводное устройство";
+        public string BestName { get; private set; } = UiText.Get("Беспроводное устройство");
         private int _bestNamePriority = -1;
 
         public void Add(DeviceReading r)

@@ -1,7 +1,8 @@
 <Window x:Class="WirelessBatteryMonitor.Views.QrPopupWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:WirelessBatteryMonitor.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="QR-код"
+        Title="{loc:Text MainWindow.037}"
         Width="354"
         SizeToContent="Height"
         WindowStyle="None"
@@ -51,12 +52,12 @@
                                            VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="QR-код для телефона"
+                                <TextBlock Text="{loc:Text QrPopupWindow.001}"
                                            FontFamily="{StaticResource BookFont}"
                                            FontSize="15"
                                            FontWeight="Bold"/>
                                 <TextBlock x:Name="SubtitleText"
-                                           Text="Наведите камеру, чтобы открыть сайт"
+                                           Text="{loc:Text QrPopupWindow.002}"
                                            FontSize="11"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                            TextWrapping="Wrap"/>
@@ -67,7 +68,7 @@
                                 Style="{StaticResource IconButtonStyle}"
                                 Width="28" Height="28" FontSize="11"
                                 Content="&#xE8BB;"
-                                ToolTip="Закрыть (Esc)"
+                                ToolTip="{loc:Text QrPopupWindow.003}"
                                 VerticalAlignment="Center"
                                 Click="OnCloseClick"/>
                     </Grid>
@@ -84,7 +85,7 @@
                                    Stretch="Uniform"
                                    RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                             <TextBlock x:Name="EmptyHintText"
-                                       Text="Вставьте ссылку или текст ниже — QR-код появится мгновенно"
+                                       Text="{loc:Text QrPopupWindow.004}"
                                        FontSize="12"
                                        Foreground="#475569"
                                        TextAlignment="Center"
@@ -103,7 +104,7 @@
                              FontSize="12"
                              MaxLines="2"
                              TextWrapping="Wrap"
-                             ToolTip="Можно изменить или вставить любую другую ссылку"
+                             ToolTip="{loc:Text QrPopupWindow.005}"
                              TextChanged="OnPayloadTextChanged"/>
 
                     <TextBlock x:Name="StatusHintText"
@@ -126,7 +127,7 @@
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="10,6"
                                 FontSize="12"
-                                Content="Копировать QR"
+                                Content="{loc:Text QrPopupWindow.006}"
                                 Click="OnCopyQrImageClick"/>
 
                         <Button x:Name="OpenLinkBtn"
@@ -134,14 +135,14 @@
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="10,6"
                                 FontSize="12"
-                                Content="Открыть"
+                                Content="{loc:Text NotesManagerView.016}"
                                 Click="OnOpenLinkClick"/>
 
                         <Button Grid.Column="4"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Padding="12,6"
                                 FontSize="12"
-                                Content="Готово"
+                                Content="{loc:Text QrPopupWindow.007}"
                                 Click="OnCloseClick"/>
                     </Grid>
                 </StackPanel>

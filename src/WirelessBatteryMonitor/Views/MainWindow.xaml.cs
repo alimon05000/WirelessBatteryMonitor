@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
@@ -211,7 +212,7 @@ public partial class MainWindow : Window
         if (sender is System.Windows.Controls.TextBox tb)
         {
             HotkeyRecordingChanged?.Invoke(this, true);
-            tb.Text = "Нажмите клавиши...";
+            tb.Text = UiText.Get("Нажмите клавиши...");
         }
     }
 
@@ -253,7 +254,7 @@ public partial class MainWindow : Window
         var binding = HotkeyBinding.TryFromWpfKey(key, Keyboard.Modifiers);
         if (binding is null)
         {
-            tb.Text = "Нужен Ctrl / Alt / Shift / Win";
+            tb.Text = UiText.Get("Нужен Ctrl / Alt / Shift / Win");
             return;
         }
 

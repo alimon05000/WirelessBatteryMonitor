@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 namespace WirelessBatteryMonitor.Models;
 
 public enum ConnectionType
@@ -17,10 +18,10 @@ public static class ConnectionTypeExtensions
     {
         ConnectionType.BluetoothClassic => "Bluetooth",
         ConnectionType.BluetoothLE => "Bluetooth LE",
-        ConnectionType.UsbDongle => "Радиоканал 2.4 ГГц",
-        ConnectionType.Radio24Ghz => "Радиоканал 2.4 ГГц",
-        ConnectionType.WiredUsb => "USB-кабель",
+        ConnectionType.UsbDongle => UiText.Get("Радиоканал 2.4 ГГц"),
+        ConnectionType.Radio24Ghz => UiText.Get("Радиоканал 2.4 ГГц"),
+        ConnectionType.WiredUsb => UiText.Get("USB-кабель"),
         ConnectionType.XboxWireless => "Xbox Wireless",
-        _ => "Беспроводное"
+        _ => UiText.Get("Беспроводное")
     };
 }

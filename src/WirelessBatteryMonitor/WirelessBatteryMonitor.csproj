@@ -16,9 +16,9 @@
     <Product>Wireless Device Battery Monitor</Product>
     <Company>WirelessBatteryMonitor</Company>
     <Description>Мониторинг заряда беспроводных устройств в панели задач Windows</Description>
-    <Version>1.12.5</Version>
-    <FileVersion>1.12.5.0</FileVersion>
-    <AssemblyVersion>1.12.5.0</AssemblyVersion>
+    <Version>1.13.0</Version>
+    <FileVersion>1.13.0.0</FileVersion>
+    <AssemblyVersion>1.13.0.0</AssemblyVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <EmbeddedResource Include="Localization\Strings.json" />
   </ItemGroup>
 
 </Project>

@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
@@ -971,7 +972,7 @@ public sealed class WinterSnowRenderer : FrameworkElement
 
     private static FormattedText BuildSculptHintText() =>
         new(
-            "⛄ Режим снежков: катайте шары по сугробам и ставьте друг на друга (3 шара = снеговик)  •  ПКМ или Esc — выход",
+            UiText.Get("⛄ Режим снежков: катайте шары по сугробам и ставьте друг на друга (3 шара = снеговик)  •  ПКМ или Esc — выход"),
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
             UiTypeface,

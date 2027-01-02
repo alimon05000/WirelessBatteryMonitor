@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -50,8 +51,8 @@ public partial class QrPopupWindow : Window
         bool isUrl = QrCodeService.LooksLikeUrl(_normalizedPayload);
 
         SubtitleText.Text = isUrl
-            ? "Наведите камеру телефона, чтобы открыть сайт"
-            : "Наведите камеру телефона, чтобы считать текст";
+            ? UiText.Get("Наведите камеру телефона, чтобы открыть сайт")
+            : UiText.Get("Наведите камеру телефона, чтобы считать текст");
 
         OpenLinkBtn.Visibility = isUrl ? Visibility.Visible : Visibility.Collapsed;
         StatusHintText.Visibility = Visibility.Collapsed;
@@ -108,7 +109,7 @@ public partial class QrPopupWindow : Window
         try
         {
             System.Windows.Clipboard.SetImage(_currentQrBitmap);
-            StatusHintText.Text = "QR-код скопирован в буфер обмена";
+            StatusHintText.Text = UiText.Get("QR-код скопирован в буфер обмена");
             StatusHintText.Visibility = Visibility.Visible;
         }
         catch { }

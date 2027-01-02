@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 namespace WirelessBatteryMonitor.Models;
 
 /// <summary>
@@ -21,7 +22,7 @@ public sealed class WirelessDevice
 
     public string? SerialNumber { get; set; }
 
-    public string Name { get; set; } = "Неизвестное устройство";
+    public string Name { get; set; } = UiText.Get("Неизвестное устройство");
 
     public DeviceType DeviceType { get; set; } = DeviceType.Other;
 

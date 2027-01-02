@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Windows.Input;
 
 namespace WirelessBatteryMonitor.Models;
@@ -33,7 +34,7 @@ public sealed class HotkeyBinding
         get
         {
             if (IsEmpty)
-                return "Не назначено";
+                return UiText.Get("Не назначено");
 
             var parts = new List<string>(5);
             if (Ctrl) parts.Add("Ctrl");

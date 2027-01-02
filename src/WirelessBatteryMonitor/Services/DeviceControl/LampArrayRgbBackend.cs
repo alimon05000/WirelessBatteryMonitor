@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Lights;
 using WirelessBatteryMonitor.Models;
@@ -72,12 +73,12 @@ internal sealed class LampArrayRgbBackend : IDisposable
         {
             var lamp = await LampArray.FromIdAsync(lampArrayDeviceId).AsTask(ct);
             if (lamp is null || !lamp.IsConnected)
-                return (false, "RGB-устройство Dynamic Lighting недоступно.");
+                return (false, UiText.Get("RGB-устройство Dynamic Lighting недоступно."));
 
             if (config.RgbMode == RgbEffectMode.Off)
             {
                 lamp.IsEnabled = false;
-                return (true, "RGB-подсветка выключена");
+                return (true, UiText.Get("RGB-подсветка выключена"));
             }
 
             lamp.IsEnabled = true;
@@ -88,7 +89,7 @@ internal sealed class LampArrayRgbBackend : IDisposable
             if (config.RgbMode == RgbEffectMode.Static)
             {
                 lamp.SetColor(WinColor.FromArgb(255, r, g, b));
-                return (true, "Цвет подсветки применён (Windows Dynamic Lighting)");
+                return (true, UiText.Get("Цвет подсветки применён (Windows Dynamic Lighting)"));
             }
 
             // Start smooth lightweight animation loop for Breathing or ColorCycle
@@ -99,12 +100,12 @@ internal sealed class LampArrayRgbBackend : IDisposable
             }
 
             _ = RunEffectLoopAsync(lamp, config.RgbMode, r, g, b, config.RgbSpeed, cts.Token);
-            return (true, "Эффект подсветки запущен (Windows Dynamic Lighting)");
+            return (true, UiText.Get("Эффект подсветки запущен (Windows Dynamic Lighting)"));
         }
         catch (Exception ex)
         {
             LogService.Warn($"LampArray RGB apply error: {ex.Message}");
-            return (false, $"Ошибка управления подсветкой: {ex.Message}");
+            return (false, UiText.Format("Ошибка управления подсветкой: {0}", ex.Message));
         }
     }
 

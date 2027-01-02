@@ -1,7 +1,8 @@
 <Window x:Class="WirelessBatteryMonitor.Views.StickyNoteWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:WirelessBatteryMonitor.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Заметка"
+        Title="{loc:Text MainWindow.035}"
         Width="336"
         Height="320"
         MinWidth="260"
@@ -61,7 +62,7 @@
                                 Width="22" Height="22"
                                 Background="{Binding Background, ElementName=AccentStrip}"
                                 BorderThickness="0" Cursor="Hand"
-                                ToolTip="Сменить цвет заметки"
+                                ToolTip="{loc:Text StickyNoteWindow.001}"
                                 Click="OnCycleColorClick"
                                 Margin="0,0,6,0">
                             <Button.Template>
@@ -78,7 +79,7 @@
                         <!-- Compact Header Title (updates live; super clean when collapsed) -->
                         <TextBlock x:Name="HeaderTitleText"
                                    Grid.Column="1"
-                                   Text="Временная заметка"
+                                   Text="{loc:Text StickyNoteWindow.002}"
                                    FontFamily="{StaticResource BookFont}"
                                    FontSize="12.5"
                                    FontWeight="SemiBold"
@@ -113,24 +114,24 @@
                                     Style="{StaticResource IconButtonStyle}"
                                     Width="26" Height="26" FontSize="12"
                                     Content="&#xE718;"
-                                    ToolTip="Закрепить поверх всех окон"
+                                    ToolTip="{loc:Text StickyNoteWindow.003}"
                                     Click="OnTogglePinClick"/>
                             <Button x:Name="OpacityBtn"
                                     Style="{StaticResource IconButtonStyle}"
                                     Width="26" Height="26" FontSize="12"
                                     Content="&#xE793;"
-                                    ToolTip="Прозрачность (100% / 85% / 72%)"
+                                    ToolTip="{loc:Text StickyNoteWindow.004}"
                                     Click="OnCycleOpacityClick"/>
                             <Button x:Name="CollapseBtn"
                                     Style="{StaticResource IconButtonStyle}"
                                     Width="26" Height="26" FontSize="11"
                                     Content="&#xE70E;"
-                                    ToolTip="Свернуть / развернуть"
+                                    ToolTip="{loc:Text StickyNoteWindow.005}"
                                     Click="OnToggleCollapseClick"/>
                             <Button Style="{StaticResource IconButtonStyle}"
                                     Width="26" Height="26" FontSize="10.5"
                                     Content="&#xE8BB;"
-                                    ToolTip="Скрыть с экрана (заметка останется сохранённой)"
+                                    ToolTip="{loc:Text StickyNoteWindow.006}"
                                     Click="OnHideNoteClick"/>
                         </StackPanel>
                     </Grid>
@@ -148,11 +149,11 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource FluentIconFont}" FontSize="14"
                                        Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                            <TextBlock Text="Напоминание!" FontSize="12.5" FontWeight="Bold" Foreground="#F59E0B" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Text StickyNoteWindow.007}" FontSize="12.5" FontWeight="Bold" Foreground="#F59E0B" VerticalAlignment="Center"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Content="+5 мин" Style="{StaticResource FluentButtonStyle}" Padding="8,3" FontSize="11" Margin="0,0,6,0" Click="OnSnooze5MinClick"/>
-                            <Button Content="Готово" Style="{StaticResource AccentButtonStyle}" Padding="9,3" FontSize="11" Click="OnDismissReminderClick"/>
+                            <Button Content="{loc:Text StickyNoteWindow.008}" Style="{StaticResource FluentButtonStyle}" Padding="8,3" FontSize="11" Margin="0,0,6,0" Click="OnSnooze5MinClick"/>
+                            <Button Content="{loc:Text QrPopupWindow.007}" Style="{StaticResource AccentButtonStyle}" Padding="9,3" FontSize="11" Click="OnDismissReminderClick"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -168,27 +169,27 @@
                             <Button x:Name="TempBadgeBtn"
                                     Style="{StaticResource FluentButtonStyle}"
                                     Padding="7,3" FontSize="11"
-                                    Content="Временная"
-                                    ToolTip="Переключить: временная / постоянная заметка"
+                                    Content="{loc:Text StickyNoteWindow.009}"
+                                    ToolTip="{loc:Text StickyNoteWindow.010}"
                                     Margin="0,0,5,0"
                                     Click="OnToggleTemporaryClick"/>
                             <Button Style="{StaticResource FluentButtonStyle}"
                                     Padding="7,3" FontSize="11"
-                                    Content="+ Задача"
-                                    ToolTip="Добавить пункт в список дел"
+                                    Content="{loc:Text StickyNoteWindow.011}"
+                                    ToolTip="{loc:Text StickyNoteWindow.012}"
                                     Margin="0,0,5,0"
                                     Click="OnAddChecklistItemClick"/>
                             <Button x:Name="TimerToggleBtn"
                                     Style="{StaticResource FluentButtonStyle}"
                                     Padding="7,3" FontSize="11"
-                                    Content="⏱ Таймер"
-                                    ToolTip="Установить таймер-напоминание"
+                                    Content="{loc:Text StickyNoteWindow.013}"
+                                    ToolTip="{loc:Text StickyNoteWindow.014}"
                                     Margin="0,0,5,0"
                                     Click="OnToggleTimerBarClick"/>
                             <Button Style="{StaticResource IconButtonStyle}"
                                     Width="24" Height="24" FontSize="11.5"
                                     Content="&#xED14;"
-                                    ToolTip="Открыть текст заметки как QR-код"
+                                    ToolTip="{loc:Text StickyNoteWindow.015}"
                                     Click="OnNoteToQrClick"/>
                         </StackPanel>
                     </Grid>
@@ -204,11 +205,11 @@
                         Visibility="Collapsed">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                            <Button Content="5м" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="5" Click="OnPresetTimerClick"/>
-                            <Button Content="15м" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="15" Click="OnPresetTimerClick"/>
-                            <Button Content="30м" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="30" Click="OnPresetTimerClick"/>
-                            <Button Content="1ч" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="60" Click="OnPresetTimerClick"/>
-                            <Button Content="Сброс" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Click="OnClearTimerClick"/>
+                            <Button Content="{loc:Text StickyNoteWindow.016}" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="5" Click="OnPresetTimerClick"/>
+                            <Button Content="{loc:Text StickyNoteWindow.017}" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="15" Click="OnPresetTimerClick"/>
+                            <Button Content="{loc:Text StickyNoteWindow.018}" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="30" Click="OnPresetTimerClick"/>
+                            <Button Content="{loc:Text StickyNoteWindow.019}" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Margin="0,0,4,0" Tag="60" Click="OnPresetTimerClick"/>
+                            <Button Content="{loc:Text MainWindow.142}" Style="{StaticResource FluentButtonStyle}" Padding="7,2" FontSize="11" Click="OnClearTimerClick"/>
                         </StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -218,10 +219,10 @@
                             <TextBox x:Name="CustomMinutesBox"
                                      Style="{StaticResource FluentTextBoxStyle}"
                                      Padding="8,3" FontSize="11.5"
-                                     ToolTip="Введите минуты (например, 20 или 45)"
+                                     ToolTip="{loc:Text StickyNoteWindow.020}"
                                      KeyDown="OnCustomMinutesKeyDown"/>
                             <Button Grid.Column="1"
-                                    Content="Задать (мин)"
+                                    Content="{loc:Text StickyNoteWindow.021}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     Padding="9,3" FontSize="11" Margin="6,0,0,0"
                                     Click="OnSetCustomTimerClick"/>
@@ -248,7 +249,7 @@
                                      FontWeight="SemiBold"
                                      TextChanged="OnTextEdited"/>
                             <TextBlock x:Name="TitlePlaceholder"
-                                       Text="Заголовок (необязательно)"
+                                       Text="{loc:Text StickyNoteWindow.022}"
                                        FontFamily="{StaticResource BookFont}"
                                        FontSize="14.5"
                                        FontWeight="SemiBold"
@@ -269,7 +270,7 @@
                                      MinHeight="72"
                                      TextChanged="OnTextEdited"/>
                             <TextBlock x:Name="ContentPlaceholder"
-                                       Text="Запишите мысль, ссылку или заметку..."
+                                       Text="{loc:Text StickyNoteWindow.023}"
                                        FontSize="13"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
                                        IsHitTestVisible="False"/>
@@ -283,7 +284,7 @@
                 <!-- Footer: Auto-save status + Resize Grip -->
                 <Grid x:Name="FooterRow" Grid.Row="6" Margin="10,0,4,5">
                     <TextBlock x:Name="SaveStatusText"
-                               Text="Автосохранено"
+                               Text="{loc:Text StickyNoteWindow.024}"
                                FontSize="10.5"
                                Foreground="{DynamicResource TextTertiaryBrush}"
                                VerticalAlignment="Center"/>

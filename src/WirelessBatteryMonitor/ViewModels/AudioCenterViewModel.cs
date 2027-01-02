@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.ObjectModel;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -248,7 +249,7 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string MasterVolumeText => _isMasterMuted ? "Выкл" : $"{_masterVolume}%";
+    public string MasterVolumeText => _isMasterMuted ? UiText.Get("Выкл") : $"{_masterVolume}%";
 
     public bool IsMasterMuted
     {
@@ -293,7 +294,7 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string MicVolumeText => _isMicMuted ? "Откл." : $"{_micVolume}%";
+    public string MicVolumeText => _isMicMuted ? UiText.Get("Откл.") : $"{_micVolume}%";
 
     public bool IsMicMuted
     {
@@ -312,7 +313,7 @@ public sealed class AudioCenterViewModel : ObservableObject, IDisposable
     }
 
     public string MicMuteGlyph => _isMicMuted ? "\uEC54" : "\uE720";
-    public string MicMuteButtonLabel => _isMicMuted ? "Микрофон выкл." : "Микрофон вкл.";
+    public string MicMuteButtonLabel => _isMicMuted ? UiText.Get("Микрофон выкл.") : UiText.Get("Микрофон вкл.");
 
     public double MicPeakPercent
     {

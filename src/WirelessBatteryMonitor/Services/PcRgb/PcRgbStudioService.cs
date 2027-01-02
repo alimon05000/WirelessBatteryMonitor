@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Diagnostics;
 using WirelessBatteryMonitor.Models;
 
@@ -208,19 +209,19 @@ public sealed class PcRgbStudioService : IDisposable
             if (await _openRgbClient.ConnectAsync(settings.OpenRgbHost, settings.OpenRgbPort, timeoutMs: 700, ct: ct).ConfigureAwait(false))
             {
                 await RefreshDevicesAsync(autoConnectOpenRgb: true, ct).ConfigureAwait(false);
-                return (true, $"Подключено к OpenRGB SDK. Найдено устройств: {_devices.Count}.");
+                return (true, UiText.Format("Подключено к OpenRGB SDK. Найдено устройств: {0}.", _devices.Count));
             }
 
             progress?.Report(runAsAdmin
-                ? "Запускаем OpenRGB SDK с правами администратора (подтвердите UAC для доступа к плате, кулерам и ОЗУ)..."
-                : "Запускаем OpenRGB SDK в фоне...");
+                ? UiText.Get("Запускаем OpenRGB SDK с правами администратора (подтвердите UAC для доступа к плате, кулерам и ОЗУ)...")
+                : UiText.Get("Запускаем OpenRGB SDK в фоне..."));
 
             var launch = _engineManager.LaunchSdkServer(settings.OpenRgbPort, runAsAdmin);
             if (!launch.Started)
                 return (false, launch.Message);
 
             // Wait up to 22 seconds for OpenRGB hardware detection + SDK port startup
-            progress?.Report("Идёт сканирование материнской платы, кулеров ARGB, ОЗУ и видеокарты...");
+            progress?.Report(UiText.Get("Идёт сканирование материнской платы, кулеров ARGB, ОЗУ и видеокарты..."));
             bool connected = false;
             for (int attempt = 0; attempt < 28 && !ct.IsCancellationRequested; attempt++)
             {
@@ -235,14 +236,14 @@ public sealed class PcRgbStudioService : IDisposable
             if (!connected)
             {
                 await RefreshDevicesAsync(autoConnectOpenRgb: false, ct).ConfigureAwait(false);
-                return (false, "OpenRGB запущен, но SDK-сервер ещё завершает сканирование. Нажмите «Найти все контроллеры» через пару секунд.");
+                return (false, UiText.Get("OpenRGB запущен, но SDK-сервер ещё завершает сканирование. Нажмите «Найти все контроллеры» через пару секунд."));
             }
         }
 
         await RefreshDevicesAsync(autoConnectOpenRgb: true, ct).ConfigureAwait(false);
         return (true, _devices.Count > 0
-            ? $"OpenRGB подключён! Обнаружено RGB-контроллеров: {_devices.Count}."
-            : "OpenRGB SDK подключён, но управляемые RGB-контроллеры на этом ПК не найдены.");
+            ? UiText.Format("OpenRGB подключён! Обнаружено RGB-контроллеров: {0}.", _devices.Count)
+            : UiText.Get("OpenRGB SDK подключён, но управляемые RGB-контроллеры на этом ПК не найдены."));
     }
 
     public bool OpenOpenRgbWindow() => _engineManager.OpenOpenRgbWindow();

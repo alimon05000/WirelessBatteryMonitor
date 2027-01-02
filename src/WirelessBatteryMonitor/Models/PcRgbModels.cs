@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Globalization;
 using System.Text.Json.Serialization;
 
@@ -306,7 +307,7 @@ public sealed class PcRgbDeviceOverride
 public sealed class PcRgbPreset
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
-    public string Name { get; set; } = "Пресет";
+    public string Name { get; set; } = UiText.Get("Пресет");
     public string Badge { get; set; } = string.Empty;
     public bool IsBuiltIn { get; set; }
     public PcRgbEffectConfig Config { get; set; } = new();
@@ -316,7 +317,7 @@ public sealed class PcRgbPreset
         if (string.IsNullOrWhiteSpace(Id))
             Id = Guid.NewGuid().ToString("N")[..8];
         if (string.IsNullOrWhiteSpace(Name))
-            Name = "Пресет";
+            Name = UiText.Get("Пресет");
         Badge ??= string.Empty;
         Config ??= new PcRgbEffectConfig();
         Config.Normalize();
@@ -385,18 +386,18 @@ public static class PcRgbCatalog
 {
     public static readonly IReadOnlyList<PcRgbEffectDescriptor> Effects =
     [
-        new(PcRgbEffectType.Static, "Статический цвет", "Ровное свечение одним выбранным цветом (0% нагрузки)", "\uE790", true, false, false, false),
-        new(PcRgbEffectType.Breathing, "Плавное дыхание", "Мягкое затухание и разгорание одного или двух цветов", "\uE945", true, true, true, false),
-        new(PcRgbEffectType.RainbowWave, "Радужная волна", "Плавный перелив всего спектра по всем кулерам и лентам", "\uE706", false, false, true, true),
-        new(PcRgbEffectType.SpectrumCycle, "Смена спектра", "Синхронная медленная смена оттенков по всему корпусу", "\uE777", false, false, true, false),
-        new(PcRgbEffectType.GradientFlow, "Градиент (2 цвета)", "Живая волна между основным и дополнительным цветом", "\uE91B", true, true, true, true),
-        new(PcRgbEffectType.Comet, "Бегущая комета", "Яркий светящийся шлейф, бегущий по кольцу кулеров", "\uE945", true, true, true, true),
-        new(PcRgbEffectType.Twinkle, "Звёздные искры", "Мерцающие вспышки на мягком фоновом свечении", "\uE734", true, true, true, false),
-        new(PcRgbEffectType.AudioPulse, "Цветомузыка", "Реакция кулеров и лент на ритм музыки и звуки игр", "\uE767", true, true, true, false),
-        new(PcRgbEffectType.ThermalCpu, "Температура ПК", "Холодный синий → зелёный → янтарный → красный по нагреву", "\uE9CA", false, false, true, false),
-        new(PcRgbEffectType.ScreenAmbilight, "Амбилайт экрана", "Корпус и кулеры подстраиваются под цвета на мониторе", "\uE7F4", false, false, true, false),
-        new(PcRgbEffectType.WinterAurora, "Северное сияние", "Изумрудно-ледяные переливы в стиле полярной авроры", "\uEA80", false, false, true, true),
-        new(PcRgbEffectType.Off, "Выкл (Ночной режим)", "Полностью гасит всю RGB-подсветку ПК в 1 клик", "\uE708", false, false, false, false)
+        new(PcRgbEffectType.Static, UiText.Get("Статический цвет"), UiText.Get("Ровное свечение одним выбранным цветом (0% нагрузки)"), "\uE790", true, false, false, false),
+        new(PcRgbEffectType.Breathing, UiText.Get("Плавное дыхание"), UiText.Get("Мягкое затухание и разгорание одного или двух цветов"), "\uE945", true, true, true, false),
+        new(PcRgbEffectType.RainbowWave, UiText.Get("Радужная волна"), UiText.Get("Плавный перелив всего спектра по всем кулерам и лентам"), "\uE706", false, false, true, true),
+        new(PcRgbEffectType.SpectrumCycle, UiText.Get("Смена спектра"), UiText.Get("Синхронная медленная смена оттенков по всему корпусу"), "\uE777", false, false, true, false),
+        new(PcRgbEffectType.GradientFlow, UiText.Get("Градиент (2 цвета)"), UiText.Get("Живая волна между основным и дополнительным цветом"), "\uE91B", true, true, true, true),
+        new(PcRgbEffectType.Comet, UiText.Get("Бегущая комета"), UiText.Get("Яркий светящийся шлейф, бегущий по кольцу кулеров"), "\uE945", true, true, true, true),
+        new(PcRgbEffectType.Twinkle, UiText.Get("Звёздные искры"), UiText.Get("Мерцающие вспышки на мягком фоновом свечении"), "\uE734", true, true, true, false),
+        new(PcRgbEffectType.AudioPulse, UiText.Get("Цветомузыка"), UiText.Get("Реакция кулеров и лент на ритм музыки и звуки игр"), "\uE767", true, true, true, false),
+        new(PcRgbEffectType.ThermalCpu, UiText.Get("Температура ПК"), UiText.Get("Холодный синий → зелёный → янтарный → красный по нагреву"), "\uE9CA", false, false, true, false),
+        new(PcRgbEffectType.ScreenAmbilight, UiText.Get("Амбилайт экрана"), UiText.Get("Корпус и кулеры подстраиваются под цвета на мониторе"), "\uE7F4", false, false, true, false),
+        new(PcRgbEffectType.WinterAurora, UiText.Get("Северное сияние"), UiText.Get("Изумрудно-ледяные переливы в стиле полярной авроры"), "\uEA80", false, false, true, true),
+        new(PcRgbEffectType.Off, UiText.Get("Выкл (Ночной режим)"), UiText.Get("Полностью гасит всю RGB-подсветку ПК в 1 клик"), "\uE708", false, false, false, false)
     ];
 
     public static readonly IReadOnlyList<string> QuickSwatches =
@@ -422,63 +423,63 @@ public static class PcRgbCatalog
         new()
         {
             Id = "builtin-cyberpunk",
-            Name = "Киберпанк",
-            Badge = "Градиент",
+            Name = UiText.Get("Киберпанк"),
+            Badge = UiText.Get("Градиент"),
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.GradientFlow, PrimaryColorHex = "#00F0FF", SecondaryColorHex = "#FF1CF7", Brightness = 95, Speed = 58 }
         },
         new()
         {
             Id = "builtin-rainbow",
-            Name = "Радуга ARGB",
-            Badge = "Волна",
+            Name = UiText.Get("Радуга ARGB"),
+            Badge = UiText.Get("Волна"),
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.RainbowWave, PrimaryColorHex = "#00F0FF", SecondaryColorHex = "#A855F7", Brightness = 92, Speed = 55 }
         },
         new()
         {
             Id = "builtin-aurora",
-            Name = "Северное сияние",
-            Badge = "Аврора",
+            Name = UiText.Get("Северное сияние"),
+            Badge = UiText.Get("Аврора"),
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.WinterAurora, PrimaryColorHex = "#00E676", SecondaryColorHex = "#38BDF8", Brightness = 88, Speed = 42 }
         },
         new()
         {
             Id = "builtin-fire",
-            Name = "Огненный шторм",
-            Badge = "Комета",
+            Name = UiText.Get("Огненный шторм"),
+            Badge = UiText.Get("Комета"),
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.Comet, PrimaryColorHex = "#FF3B00", SecondaryColorHex = "#FFB800", Brightness = 95, Speed = 68 }
         },
         new()
         {
             Id = "builtin-ice",
-            Name = "Ледяной кристалл",
-            Badge = "Дыхание",
+            Name = UiText.Get("Ледяной кристалл"),
+            Badge = UiText.Get("Дыхание"),
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.Breathing, PrimaryColorHex = "#38BDF8", SecondaryColorHex = "#E0F2FE", Brightness = 85, Speed = 40 }
         },
         new()
         {
             Id = "builtin-music",
-            Name = "Цветомузыка",
-            Badge = "Аудио",
+            Name = UiText.Get("Цветомузыка"),
+            Badge = UiText.Get("Аудио"),
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.AudioPulse, PrimaryColorHex = "#A855F7", SecondaryColorHex = "#00F0FF", Brightness = 100, Speed = 75 }
         },
         new()
         {
             Id = "builtin-ambilight",
-            Name = "Амбилайт экрана",
-            Badge = "Монитор",
+            Name = UiText.Get("Амбилайт экрана"),
+            Badge = UiText.Get("Монитор"),
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.ScreenAmbilight, PrimaryColorHex = "#60CDFF", SecondaryColorHex = "#FFFFFF", Brightness = 92, Speed = 65 }
         },
         new()
         {
             Id = "builtin-off",
-            Name = "Ночной (Выкл)",
+            Name = UiText.Get("Ночной (Выкл)"),
             Badge = "0%",
             IsBuiltIn = true,
             Config = new() { Effect = PcRgbEffectType.Off, PrimaryColorHex = "#000000", SecondaryColorHex = "#000000", Brightness = 0, Speed = 1 }
@@ -490,16 +491,16 @@ public static class PcRgbCatalog
 
     public static string GetCategoryLabel(PcRgbDeviceCategory category) => category switch
     {
-        PcRgbDeviceCategory.Motherboard => "Материнская плата",
-        PcRgbDeviceCategory.FansAndArgb => "Кулеры / ARGB-хаб",
-        PcRgbDeviceCategory.Cooler => "Охлаждение / СЖО",
-        PcRgbDeviceCategory.Ram => "Оперативная память",
-        PcRgbDeviceCategory.Gpu => "Видеокарта",
-        PcRgbDeviceCategory.LedStrip => "LED-лента",
-        PcRgbDeviceCategory.Case => "Корпус ПК",
-        PcRgbDeviceCategory.Peripheral => "Периферия",
-        PcRgbDeviceCategory.Light => "Освещение",
-        _ => "RGB-контроллер"
+        PcRgbDeviceCategory.Motherboard => UiText.Get("Материнская плата"),
+        PcRgbDeviceCategory.FansAndArgb => UiText.Get("Кулеры / ARGB-хаб"),
+        PcRgbDeviceCategory.Cooler => UiText.Get("Охлаждение / СЖО"),
+        PcRgbDeviceCategory.Ram => UiText.Get("Оперативная память"),
+        PcRgbDeviceCategory.Gpu => UiText.Get("Видеокарта"),
+        PcRgbDeviceCategory.LedStrip => UiText.Get("LED-лента"),
+        PcRgbDeviceCategory.Case => UiText.Get("Корпус ПК"),
+        PcRgbDeviceCategory.Peripheral => UiText.Get("Периферия"),
+        PcRgbDeviceCategory.Light => UiText.Get("Освещение"),
+        _ => UiText.Get("RGB-контроллер")
     };
 
     public static string GetCategoryGlyph(PcRgbDeviceCategory category) => category switch
@@ -520,7 +521,7 @@ public static class PcRgbCatalog
     {
         PcRgbBackendKind.OpenRgbSdk => "OpenRGB SDK",
         PcRgbBackendKind.WindowsDynamicLighting => "Win11 Dynamic Lighting",
-        PcRgbBackendKind.NativeUsbHid => "USB ARGB (Прямой)",
+        PcRgbBackendKind.NativeUsbHid => UiText.Get("USB ARGB (Прямой)"),
         _ => "RGB"
     };
 }

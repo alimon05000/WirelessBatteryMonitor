@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Text.Json.Serialization;
 
 namespace WirelessBatteryMonitor.Models;
@@ -102,103 +103,103 @@ public static class WindowsCustomizationCatalog
 
     public static readonly IReadOnlyList<ThemeChoiceItem> TaskbarThemes =
     [
-        new("LiquidGlass2", "LiquidGlass 2 (рекомендуется)", "Стеклянный macOS-стиль для тёмной темы Windows 11"),
-        new("WindowGlass", "WindowGlass", "Классическое современное стекло"),
-        new("WindowGlass_variant_Split", "WindowGlass (Split)", "Разделённые стеклянные островки"),
-        new("WindowGlass_variant_FullLength", "WindowGlass (Full-Length)", "Сплошная стеклянная панель"),
-        new("OS26_Liquid_Glass_variant_ClearMacDock", "OS26 Liquid Glass (Clear MacDock)", "Прозрачный компактный док"),
-        new("OS26_Liquid_Glass_variant_DarkMacDock", "OS26 Liquid Glass (Dark MacDock)", "Тёмный стеклянный док"),
-        new("TranslucentTaskbar", "TranslucentTaskbar", "Чистая полупрозрачная панель задач"),
-        new("DockLike", "DockLike", "Плавающий док по центру"),
-        new("FluentGlass", "FluentGlass", "Мягкое Fluent-стекло"),
-        new("FrostyGlass", "FrostyGlass", "Морозное матовое стекло"),
-        new("Fluid", "Fluid", "Плавный объёмный док"),
-        new("TintedGlass", "TintedGlass", "Тонированное стекло"),
-        new("Squircle", "Squircle", "Скруглённые плитки"),
-        new("SimplyTransparent", "SimplyTransparent", "Полностью прозрачная панель"),
-        new("", "Без темы (стандарт Windows)", "Отключить визуальный стиль")
+        new("LiquidGlass2", UiText.Get("LiquidGlass 2 (рекомендуется)"), UiText.Get("Стеклянный macOS-стиль для тёмной темы Windows 11")),
+        new("WindowGlass", "WindowGlass", UiText.Get("Классическое современное стекло")),
+        new("WindowGlass_variant_Split", "WindowGlass (Split)", UiText.Get("Разделённые стеклянные островки")),
+        new("WindowGlass_variant_FullLength", "WindowGlass (Full-Length)", UiText.Get("Сплошная стеклянная панель")),
+        new("OS26_Liquid_Glass_variant_ClearMacDock", "OS26 Liquid Glass (Clear MacDock)", UiText.Get("Прозрачный компактный док")),
+        new("OS26_Liquid_Glass_variant_DarkMacDock", "OS26 Liquid Glass (Dark MacDock)", UiText.Get("Тёмный стеклянный док")),
+        new("TranslucentTaskbar", "TranslucentTaskbar", UiText.Get("Чистая полупрозрачная панель задач")),
+        new("DockLike", "DockLike", UiText.Get("Плавающий док по центру")),
+        new("FluentGlass", "FluentGlass", UiText.Get("Мягкое Fluent-стекло")),
+        new("FrostyGlass", "FrostyGlass", UiText.Get("Морозное матовое стекло")),
+        new("Fluid", "Fluid", UiText.Get("Плавный объёмный док")),
+        new("TintedGlass", "TintedGlass", UiText.Get("Тонированное стекло")),
+        new("Squircle", "Squircle", UiText.Get("Скруглённые плитки")),
+        new("SimplyTransparent", "SimplyTransparent", UiText.Get("Полностью прозрачная панель")),
+        new("", UiText.Get("Без темы (стандарт Windows)"), UiText.Get("Отключить визуальный стиль"))
     ];
 
     public static readonly IReadOnlyList<ThemeChoiceItem> StartMenuThemes =
     [
-        new("LiquidGlass2", "LiquidGlass 2 (рекомендуется)", "Стеклянный «Пуск» для Windows 11 24H2/25H2 (тёмная тема)"),
-        new("WindowGlass", "WindowGlass", "Единый стеклянный стиль WindowGlass"),
-        new("TranslucentStartMenu", "TranslucentStartMenu", "Полупрозрачное меню «Пуск»"),
-        new("OS26 Tahoe App Launcher_variant_DarkCenter", "OS26 Tahoe Launcher (Dark)", "Тёмный стеклянный лаунчер по центру"),
-        new("OS26 Tahoe App Launcher_variant_ClearCenter", "OS26 Tahoe Launcher (Clear)", "Прозрачный лаунчер по центру"),
-        new("FrostyGlass", "FrostyGlass", "Матовое стекло"),
-        new("Fluid", "Fluid", "Объёмный стеклянный стиль Fluid"),
-        new("TintedGlass", "TintedGlass", "Тонированное стекло"),
-        new("NoRecommendedSection", "NoRecommendedSection", "Убирает блок «Рекомендуем»"),
-        new("SideBySide2", "SideBySide 2", "Закреплённые и все приложения рядом"),
-        new("Fluent2Inspired", "Fluent 2 Inspired", "Чистый Fluent Design 2"),
-        new("Borderless", "Borderless", "Минимализм без рамок"),
-        new("", "Без темы (стандарт Windows)", "Отключить визуальный стиль")
+        new("LiquidGlass2", UiText.Get("LiquidGlass 2 (рекомендуется)"), UiText.Get("Стеклянный «Пуск» для Windows 11 24H2/25H2 (тёмная тема)")),
+        new("WindowGlass", "WindowGlass", UiText.Get("Единый стеклянный стиль WindowGlass")),
+        new("TranslucentStartMenu", "TranslucentStartMenu", UiText.Get("Полупрозрачное меню «Пуск»")),
+        new("OS26 Tahoe App Launcher_variant_DarkCenter", "OS26 Tahoe Launcher (Dark)", UiText.Get("Тёмный стеклянный лаунчер по центру")),
+        new("OS26 Tahoe App Launcher_variant_ClearCenter", "OS26 Tahoe Launcher (Clear)", UiText.Get("Прозрачный лаунчер по центру")),
+        new("FrostyGlass", "FrostyGlass", UiText.Get("Матовое стекло")),
+        new("Fluid", "Fluid", UiText.Get("Объёмный стеклянный стиль Fluid")),
+        new("TintedGlass", "TintedGlass", UiText.Get("Тонированное стекло")),
+        new("NoRecommendedSection", "NoRecommendedSection", UiText.Get("Убирает блок «Рекомендуем»")),
+        new("SideBySide2", "SideBySide 2", UiText.Get("Закреплённые и все приложения рядом")),
+        new("Fluent2Inspired", "Fluent 2 Inspired", UiText.Get("Чистый Fluent Design 2")),
+        new("Borderless", "Borderless", UiText.Get("Минимализм без рамок")),
+        new("", UiText.Get("Без темы (стандарт Windows)"), UiText.Get("Отключить визуальный стиль"))
     ];
 
     public static readonly IReadOnlyList<ThemeChoiceItem> NotificationCenterThemes =
     [
-        new("WindowGlass", "WindowGlass (рекомендуется)", "Современное полукомпактное стекло для уведомлений и быстрых настроек"),
-        new("WindowGlass_variant_alternative", "WindowGlass (Alternative)", "Альтернативный вариант WindowGlass"),
-        new("LiquidGlass", "LiquidGlass", "Прозрачное стекло LiquidGlass"),
-        new("OS26 Tahoe Glass", "OS26 Tahoe Glass", "Стекло в стиле OS26 Tahoe"),
-        new("TranslucentShell", "TranslucentShell", "Полупрозрачный центр уведомлений"),
-        new("FrostyGlass", "FrostyGlass", "Морозное матовое стекло"),
-        new("Fluid", "Fluid", "Плавный стеклянный стиль"),
-        new("TintedGlass", "TintedGlass", "Тонированное стекло"),
-        new("BetterControl11", "BetterControl 11", "Улучшенная панель быстрых действий"),
-        new("Unified", "Unified", "Объединённый центр управления"),
-        new("", "Без темы (стандарт Windows)", "Отключить визуальный стиль")
+        new("WindowGlass", UiText.Get("WindowGlass (рекомендуется)"), UiText.Get("Современное полукомпактное стекло для уведомлений и быстрых настроек")),
+        new("WindowGlass_variant_alternative", "WindowGlass (Alternative)", UiText.Get("Альтернативный вариант WindowGlass")),
+        new("LiquidGlass", "LiquidGlass", UiText.Get("Прозрачное стекло LiquidGlass")),
+        new("OS26 Tahoe Glass", "OS26 Tahoe Glass", UiText.Get("Стекло в стиле OS26 Tahoe")),
+        new("TranslucentShell", "TranslucentShell", UiText.Get("Полупрозрачный центр уведомлений")),
+        new("FrostyGlass", "FrostyGlass", UiText.Get("Морозное матовое стекло")),
+        new("Fluid", "Fluid", UiText.Get("Плавный стеклянный стиль")),
+        new("TintedGlass", "TintedGlass", UiText.Get("Тонированное стекло")),
+        new("BetterControl11", "BetterControl 11", UiText.Get("Улучшенная панель быстрых действий")),
+        new("Unified", "Unified", UiText.Get("Объединённый центр управления")),
+        new("", UiText.Get("Без темы (стандарт Windows)"), UiText.Get("Отключить визуальный стиль"))
     ];
 
     public static readonly IReadOnlyList<ThemeChoiceItem> NotificationGlassBackdrops =
     [
-        new("", "По умолчанию темы"),
-        new("Background=$Glass", "Glass — чистое стекло"),
-        new("Background=$Translucent", "Translucent — лёгкая прозрачность"),
-        new("Background=$Frosted", "Frosted — матовое стекло"),
-        new("Background=$Acrylic", "Acrylic — классический акрил")
+        new("", UiText.Get("По умолчанию темы")),
+        new("Background=$Glass", UiText.Get("Glass — чистое стекло")),
+        new("Background=$Translucent", UiText.Get("Translucent — лёгкая прозрачность")),
+        new("Background=$Frosted", UiText.Get("Frosted — матовое стекло")),
+        new("Background=$Acrylic", UiText.Get("Acrylic — классический акрил"))
     ];
 
     public static readonly IReadOnlyList<ThemeChoiceItem> FileExplorerThemes =
     [
-        new("LiquidGlass", "LiquidGlass (рекомендуется)", "Прозрачный стеклянный Проводник (рекомендуется с эффектом Blur)"),
-        new("WindowGlass", "WindowGlass", "Стеклянный Проводник в стиле WindowGlass"),
-        new("OS26 Liquid Glass", "OS26 Liquid Glass", "Стиль OS26 Liquid Glass"),
-        new("OS26 Liquid Glass_variant_Compact", "OS26 Liquid Glass (Compact)", "Компактный OS26 Liquid Glass"),
-        new("Translucent Explorer11", "Translucent Explorer 11", "Полупрозрачный Проводник"),
-        new("MicaBar", "MicaBar", "Чистая верхняя панель Mica"),
-        new("TintedGlass", "TintedGlass", "Тонированное стекло"),
-        new("Float", "Float", "Плавающие вкладки и панели"),
-        new("Minimal Explorer11", "Minimal Explorer 11", "Ультраминималистичный Проводник"),
-        new("Compact Explorer11", "Compact Explorer 11", "Компактная шапка Проводника"),
-        new("", "Без темы (стандарт Windows)", "Отключить визуальный стиль")
+        new("LiquidGlass", UiText.Get("LiquidGlass (рекомендуется)"), UiText.Get("Прозрачный стеклянный Проводник (рекомендуется с эффектом Blur)")),
+        new("WindowGlass", "WindowGlass", UiText.Get("Стеклянный Проводник в стиле WindowGlass")),
+        new("OS26 Liquid Glass", "OS26 Liquid Glass", UiText.Get("Стиль OS26 Liquid Glass")),
+        new("OS26 Liquid Glass_variant_Compact", "OS26 Liquid Glass (Compact)", UiText.Get("Компактный OS26 Liquid Glass")),
+        new("Translucent Explorer11", "Translucent Explorer 11", UiText.Get("Полупрозрачный Проводник")),
+        new("MicaBar", "MicaBar", UiText.Get("Чистая верхняя панель Mica")),
+        new("TintedGlass", "TintedGlass", UiText.Get("Тонированное стекло")),
+        new("Float", "Float", UiText.Get("Плавающие вкладки и панели")),
+        new("Minimal Explorer11", "Minimal Explorer 11", UiText.Get("Ультраминималистичный Проводник")),
+        new("Compact Explorer11", "Compact Explorer 11", UiText.Get("Компактная шапка Проводника")),
+        new("", UiText.Get("Без темы (стандарт Windows)"), UiText.Get("Отключить визуальный стиль"))
     ];
 
     public static readonly IReadOnlyList<ThemeChoiceItem> FileExplorerBackdropEffects =
     [
-        new("acrylicblur", "Blur — AccentBlurBehind (для LiquidGlass)"),
-        new("acrylic", "Acrylic (Акрил)"),
+        new("acrylicblur", UiText.Get("Blur — AccentBlurBehind (для LiquidGlass)")),
+        new("acrylic", UiText.Get("Acrylic (Акрил)")),
         new("mica", "Mica"),
         new("micaAlt", "Mica Alt"),
-        new("", "По умолчанию темы"),
-        new("default", "Стандарт Windows"),
-        new("none", "Без прозрачности")
+        new("", UiText.Get("По умолчанию темы")),
+        new("default", UiText.Get("Стандарт Windows")),
+        new("none", UiText.Get("Без прозрачности"))
     ];
 
     public static readonly IReadOnlyList<ThemeChoiceItem> DockAnimationCurves =
     [
-        new("0", "Косинус — плавная (рекомендуется)"),
-        new("1", "Линейная — равномерная"),
-        new("2", "Экспоненциальная — резкая и отзывчивая")
+        new("0", UiText.Get("Косинус — плавная (рекомендуется)")),
+        new("1", UiText.Get("Линейная — равномерная")),
+        new("2", UiText.Get("Экспоненциальная — резкая и отзывчивая"))
     ];
 
     public static readonly IReadOnlyList<ThemeChoiceItem> DockExcludeSystemModes =
     [
-        new("3", "Только приложения (рекомендуется)"),
-        new("2", "Без Пуска, Поиска и Виджетов"),
-        new("1", "Исключить только кнопку «Пуск»"),
-        new("0", "Анимировать все кнопки")
+        new("3", UiText.Get("Только приложения (рекомендуется)")),
+        new("2", UiText.Get("Без Пуска, Поиска и Виджетов")),
+        new("1", UiText.Get("Исключить только кнопку «Пуск»")),
+        new("0", UiText.Get("Анимировать все кнопки"))
     ];
 
     public static readonly IReadOnlyList<WindhawkModDescriptor> AllMods =
@@ -206,8 +207,8 @@ public static class WindowsCustomizationCatalog
         new WindhawkModDescriptor
         {
             ModId = TaskbarStylerId,
-            Title = "Панель задач (Taskbar Styler)",
-            Subtitle = "Стеклянная панель задач в стиле LiquidGlass 2 — плавающий док, прозрачные всплывающие окна и аккуратный трей",
+            Title = UiText.Get("Панель задач (Taskbar Styler)"),
+            Subtitle = UiText.Get("Стеклянная панель задач в стиле LiquidGlass 2 — плавающий док, прозрачные всплывающие окна и аккуратный трей"),
             IconGlyph = "\uE75B",
             FallbackVersion = "1.11.2",
             DefaultInclude = "explorer.exe",
@@ -218,8 +219,8 @@ public static class WindowsCustomizationCatalog
         new WindhawkModDescriptor
         {
             ModId = StartMenuStylerId,
-            Title = "Меню «Пуск» (Start Menu Styler)",
-            Subtitle = "Стиль LiquidGlass 2 — прозрачное стекло и мягкое размытие для нового меню «Пуск» Windows 11 (24H2/25H2)",
+            Title = UiText.Get("Меню «Пуск» (Start Menu Styler)"),
+            Subtitle = UiText.Get("Стиль LiquidGlass 2 — прозрачное стекло и мягкое размытие для нового меню «Пуск» Windows 11 (24H2/25H2)"),
             IconGlyph = "\uE71D",
             FallbackVersion = "1.8",
             DefaultInclude = "StartMenuExperienceHost.exe|SearchHost.exe|SearchApp.exe",
@@ -230,8 +231,8 @@ public static class WindowsCustomizationCatalog
         new WindhawkModDescriptor
         {
             ModId = NotificationCenterStylerId,
-            Title = "Центр уведомлений (Notification Center Styler)",
-            Subtitle = "Стиль WindowGlass — полукомпактное стекло для уведомлений, календаря и панели быстрых настроек",
+            Title = UiText.Get("Центр уведомлений (Notification Center Styler)"),
+            Subtitle = UiText.Get("Стиль WindowGlass — полукомпактное стекло для уведомлений, календаря и панели быстрых настроек"),
             IconGlyph = "\uE91C",
             FallbackVersion = "1.8",
             DefaultInclude = "ShellExperienceHost.exe|ShellHost.exe",
@@ -242,8 +243,8 @@ public static class WindowsCustomizationCatalog
         new WindhawkModDescriptor
         {
             ModId = TaskbarDockAnimationId,
-            Title = "Анимация дока панели задач (Taskbar Dock Animation)",
-            Subtitle = "Плавное увеличение и мягкое разведение иконок на панели задач при наведении курсора, как в macOS Dock",
+            Title = UiText.Get("Анимация дока панели задач (Taskbar Dock Animation)"),
+            Subtitle = UiText.Get("Плавное увеличение и мягкое разведение иконок на панели задач при наведении курсора, как в macOS Dock"),
             IconGlyph = "\uE945",
             FallbackVersion = "1.9.2",
             DefaultInclude = "explorer.exe",
@@ -253,8 +254,8 @@ public static class WindowsCustomizationCatalog
         new WindhawkModDescriptor
         {
             ModId = FileExplorerStylerId,
-            Title = "Проводник Windows 11 (File Explorer Styler)",
-            Subtitle = "Стиль LiquidGlass + фоновое размытие AccentBlurBehind для вкладок, адресной строки и окон Проводника",
+            Title = UiText.Get("Проводник Windows 11 (File Explorer Styler)"),
+            Subtitle = UiText.Get("Стиль LiquidGlass + фоновое размытие AccentBlurBehind для вкладок, адресной строки и окон Проводника"),
             IconGlyph = "\uEC50",
             FallbackVersion = "1.7.2",
             DefaultInclude = "explorer.exe",

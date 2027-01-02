@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.IO;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Native;
@@ -141,7 +142,7 @@ internal static class PlayStationControlBackend
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(device.HidPath) || !device.VendorId.HasValue || !device.ProductId.HasValue)
-            return (false, "Контроллер не подключён.");
+            return (false, UiText.Get("Контроллер не подключён."));
 
         var (r, g, b) = config.RgbMode == RgbEffectMode.Off
             ? ((byte)0, (byte)0, (byte)0)
@@ -151,9 +152,9 @@ internal static class PlayStationControlBackend
         bool ok = await SendReportAsync(device, r, g, b, smallRumble: 0, largeRumble: 0, ledOnly: true, ct);
         return ok
             ? (true, config.LockRgbInGames
-                ? "Цвет световой панели обновлён и закреплён для игр"
-                : "Цвет световой панели контроллера обновлён")
-            : (false, "Не удалось отправить команду на контроллер.");
+                ? UiText.Get("Цвет световой панели обновлён и закреплён для игр")
+                : UiText.Get("Цвет световой панели контроллера обновлён"))
+            : (false, UiText.Get("Не удалось отправить команду на контроллер."));
     }
 
     public static Task<bool> ReassertLightbarSilentAsync(

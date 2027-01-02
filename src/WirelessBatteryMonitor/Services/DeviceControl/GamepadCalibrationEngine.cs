@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using Microsoft.Win32;
@@ -278,7 +279,7 @@ public static class WindowsDirectInputCalibrator
         DirectInputAxisMap axisMap)
     {
         if (vendorId == 0 || productId == 0)
-            return (false, "Устройство не передало VID/PID — калибровка сохранена в локальный профиль.");
+            return (false, UiText.Get("Устройство не передало VID/PID — калибровка сохранена в локальный профиль."));
 
         try
         {
@@ -304,31 +305,31 @@ public static class WindowsDirectInputCalibrator
 
             XInputNative.JoyConfigChanged(0);
 
-            return (true, $"Системная калибровка Windows применена (VID_{vendorId:X4}&PID_{productId:X4})");
+            return (true, UiText.Format("Системная калибровка Windows применена (VID_{0:X4}&PID_{1:X4})", vendorId, productId));
         }
         catch (Exception ex)
         {
             LogService.Warn($"Windows DirectInput calibration write warning: {ex.Message}");
-            return (false, $"Не удалось записать системную калибровку: {ex.Message}");
+            return (false, UiText.Format("Не удалось записать системную калибровку: {0}", ex.Message));
         }
     }
 
     public static (bool Success, string Message) ResetSystemCalibration(ushort vendorId, ushort productId)
     {
         if (vendorId == 0 || productId == 0)
-            return (true, "Локальная калибровка сброшена.");
+            return (true, UiText.Get("Локальная калибровка сброшена."));
 
         try
         {
             string root = BuildDeviceCalibrationRootPath(vendorId, productId);
             Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
             XInputNative.JoyConfigChanged(0);
-            return (true, "Системная калибровка Windows сброшена к заводским параметрам");
+            return (true, UiText.Get("Системная калибровка Windows сброшена к заводским параметрам"));
         }
         catch (Exception ex)
         {
             LogService.Warn($"Windows DirectInput calibration reset warning: {ex.Message}");
-            return (false, $"Не удалось сбросить калибровку: {ex.Message}");
+            return (false, UiText.Format("Не удалось сбросить калибровку: {0}", ex.Message));
         }
     }
 
@@ -550,48 +551,48 @@ public static class PlayStationHardwareCalibrator
                 if (isDualSense)
                 {
                     if (!SendAndVerifyDs5(handle, PlayStationCalAction.Start, PlayStationCalTarget.StickCenter, featureLen, isFinished: false))
-                        return (false, "Контроллер DualSense отклонил запуск аппаратной калибровки (подключите напрямую по USB).");
+                        return (false, UiText.Get("Контроллер DualSense отклонил запуск аппаратной калибровки (подключите напрямую по USB)."));
 
                     for (int i = 0; i < 3; i++)
                     {
                         ct.ThrowIfCancellationRequested();
                         Thread.Sleep(120);
                         if (!SendAndVerifyDs5(handle, PlayStationCalAction.Sample, PlayStationCalTarget.StickCenter, featureLen, isFinished: false))
-                            return (false, "Ошибка считывания центра стиков DualSense.");
+                            return (false, UiText.Get("Ошибка считывания центра стиков DualSense."));
                     }
 
                     Thread.Sleep(100);
                     if (!SendAndVerifyDs5(handle, PlayStationCalAction.Finish, PlayStationCalTarget.StickCenter, featureLen, isFinished: true))
-                        return (false, "Не удалось завершить калибровку центра DualSense.");
+                        return (false, UiText.Get("Не удалось завершить калибровку центра DualSense."));
 
-                    return (true, "Аппаратный центр DualSense обновлён в ОЗУ контроллера! Проверьте стики на радаре.");
+                    return (true, UiText.Get("Аппаратный центр DualSense обновлён в ОЗУ контроллера! Проверьте стики на радаре."));
                 }
                 else
                 {
                     if (!SendAndVerifyDs4(handle, PlayStationCalAction.Start, PlayStationCalTarget.StickCenter, featureLen, isFinished: false))
-                        return (false, "Контроллер DualShock 4 отклонил запуск аппаратной калибровки (подключите напрямую по USB).");
+                        return (false, UiText.Get("Контроллер DualShock 4 отклонил запуск аппаратной калибровки (подключите напрямую по USB)."));
 
                     for (int i = 0; i < 2; i++)
                     {
                         ct.ThrowIfCancellationRequested();
                         if (!SendAndVerifyDs4(handle, PlayStationCalAction.Sample, PlayStationCalTarget.StickCenter, featureLen, isFinished: false))
-                            return (false, "Ошибка считывания центра стиков DualShock 4.");
+                            return (false, UiText.Get("Ошибка считывания центра стиков DualShock 4."));
                     }
 
                     if (!SendAndVerifyDs4(handle, PlayStationCalAction.Finish, PlayStationCalTarget.StickCenter, featureLen, isFinished: true))
-                        return (false, "Не удалось завершить калибровку центра DualShock 4.");
+                        return (false, UiText.Get("Не удалось завершить калибровку центра DualShock 4."));
 
-                    return (true, "Аппаратный центр DualShock 4 обновлён в ОЗУ контроллера! Проверьте стики на радаре.");
+                    return (true, UiText.Get("Аппаратный центр DualShock 4 обновлён в ОЗУ контроллера! Проверьте стики на радаре."));
                 }
             }
             catch (OperationCanceledException)
             {
-                return (false, "Калибровка отменена.");
+                return (false, UiText.Get("Калибровка отменена."));
             }
             catch (Exception ex)
             {
                 LogService.Warn($"PlayStation hardware center calibration warning: {ex.Message}");
-                return (false, $"Ошибка аппаратной калибровки: {ex.Message}");
+                return (false, UiText.Format("Ошибка аппаратной калибровки: {0}", ex.Message));
             }
         }
     }
@@ -614,18 +615,18 @@ public static class PlayStationHardwareCalibrator
                 if (!ok)
                 {
                     return (false, isFinish
-                        ? "Контроллер не подтвердил завершение калибровки радиуса."
-                        : "Контроллер отклонил запуск аппаратной калибровки радиуса (подключите по USB).");
+                        ? UiText.Get("Контроллер не подтвердил завершение калибровки радиуса.")
+                        : UiText.Get("Контроллер отклонил запуск аппаратной калибровки радиуса (подключите по USB)."));
                 }
 
                 return (true, isFinish
-                    ? "Аппаратный радиус стиков обновлён в ОЗУ контроллера!"
-                    : "Покрутите оба стика по полному кругу 3–4 раза, затем нажмите «Завершить радиус (ОЗУ)».");
+                    ? UiText.Get("Аппаратный радиус стиков обновлён в ОЗУ контроллера!")
+                    : UiText.Get("Покрутите оба стика по полному кругу 3–4 раза, затем нажмите «Завершить радиус (ОЗУ)»."));
             }
             catch (Exception ex)
             {
                 LogService.Warn($"PlayStation hardware range calibration warning: {ex.Message}");
-                return (false, $"Ошибка аппаратной калибровки радиуса: {ex.Message}");
+                return (false, UiText.Format("Ошибка аппаратной калибровки радиуса: {0}", ex.Message));
             }
         }
     }
@@ -644,7 +645,7 @@ public static class PlayStationHardwareCalibrator
                 {
                     var unlock = BuildDualSenseNvsUnlockReport(featureLen);
                     if (!HidNative.HidD_SetFeature(handle, unlock, (uint)unlock.Length))
-                        return (false, "Не удалось разблокировать NVS-память DualSense (требуется USB-подключение).");
+                        return (false, UiText.Get("Не удалось разблокировать NVS-память DualSense (требуется USB-подключение)."));
 
                     var statusBuf = new byte[featureLen];
                     statusBuf[0] = Ds5NvsGetReportId;
@@ -654,33 +655,33 @@ public static class PlayStationHardwareCalibrator
 
                     var lockRep = BuildDualSenseNvsLockReport(featureLen);
                     if (!HidNative.HidD_SetFeature(handle, lockRep, (uint)lockRep.Length))
-                        return (false, "Не удалось зафиксировать изменения в NVS DualSense.");
+                        return (false, UiText.Get("Не удалось зафиксировать изменения в NVS DualSense."));
 
                     Array.Clear(statusBuf);
                     statusBuf[0] = Ds5NvsGetReportId;
                     HidNative.HidD_GetFeature(handle, statusBuf, (uint)statusBuf.Length);
 
-                    return (true, "Калибровка навсегда записана во Flash-память DualSense! Сохранится и на ПК, и на PS5.");
+                    return (true, UiText.Get("Калибровка навсегда записана во Flash-память DualSense! Сохранится и на ПК, и на PS5."));
                 }
                 else
                 {
                     var unlock = BuildDualShock4NvsUnlockReport(featureLen);
                     if (!HidNative.HidD_SetFeature(handle, unlock, (uint)unlock.Length))
-                        return (false, "Не удалось разблокировать NVS-память DualShock 4 (требуется USB-подключение).");
+                        return (false, UiText.Get("Не удалось разблокировать NVS-память DualShock 4 (требуется USB-подключение)."));
 
                     Thread.Sleep(150);
 
                     var lockRep = BuildDualShock4NvsLockReport(featureLen);
                     if (!HidNative.HidD_SetFeature(handle, lockRep, (uint)lockRep.Length))
-                        return (false, "Не удалось зафиксировать изменения в NVS DualShock 4.");
+                        return (false, UiText.Get("Не удалось зафиксировать изменения в NVS DualShock 4."));
 
-                    return (true, "Калибровка навсегда записана во Flash-память DualShock 4! Сохранится и на ПК, и на PS4/PS5.");
+                    return (true, UiText.Get("Калибровка навсегда записана во Flash-память DualShock 4! Сохранится и на ПК, и на PS4/PS5."));
                 }
             }
             catch (Exception ex)
             {
                 LogService.Warn($"PlayStation NVS flash write warning: {ex.Message}");
-                return (false, $"Ошибка записи во Flash: {ex.Message}");
+                return (false, UiText.Format("Ошибка записи во Flash: {0}", ex.Message));
             }
         }
     }
@@ -744,7 +745,7 @@ public static class PlayStationHardwareCalibrator
 
         if (!device.VendorId.HasValue || !device.ProductId.HasValue)
         {
-            error = "Не определены VID/PID контроллера.";
+            error = UiText.Get("Не определены VID/PID контроллера.");
             return false;
         }
 
@@ -752,19 +753,19 @@ public static class PlayStationHardwareCalibrator
         bool isDs4 = PlayStationReportParser.IsDualShock4(device.VendorId.Value, device.ProductId.Value);
         if (!isDualSense && !isDs4)
         {
-            error = "Аппаратная калибровка Flash поддерживается только для DualShock 4 и DualSense.";
+            error = UiText.Get("Аппаратная калибровка Flash поддерживается только для DualShock 4 и DualSense.");
             return false;
         }
 
         if (IsWirelessPlayStation(device))
         {
-            error = "Прошивка Sony разрешает запись в память геймпада только по USB-кабелю. Для беспроводного режима используйте системную калибровку Windows выше — она работает по Bluetooth!";
+            error = UiText.Get("Прошивка Sony разрешает запись в память геймпада только по USB-кабелю. Для беспроводного режима используйте системную калибровку Windows выше — она работает по Bluetooth!");
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(device.HidPath))
         {
-            error = "HID-интерфейс контроллера не найден. Переподключите USB-кабель.";
+            error = UiText.Get("HID-интерфейс контроллера не найден. Переподключите USB-кабель.");
             return false;
         }
 
@@ -779,7 +780,7 @@ public static class PlayStationHardwareCalibrator
 
         if (handle.IsInvalid)
         {
-            error = "Нет доступа к HID-интерфейсу контроллера (закройте DS4Windows / браузерные утилиты калибровки и попробуйте снова).";
+            error = UiText.Get("Нет доступа к HID-интерфейсу контроллера (закройте DS4Windows / браузерные утилиты калибровки и попробуйте снова).");
             return false;
         }
 

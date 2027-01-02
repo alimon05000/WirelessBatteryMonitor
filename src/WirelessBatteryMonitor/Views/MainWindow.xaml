@@ -1,5 +1,6 @@
 <Window x:Class="WirelessBatteryMonitor.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:WirelessBatteryMonitor.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:WirelessBatteryMonitor.ViewModels"
         xmlns:views="clr-namespace:WirelessBatteryMonitor.Views"
@@ -69,7 +70,7 @@
                                    FontSize="16"
                                    FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <TextBlock Text="Периферия · RGB · Система"
+                        <TextBlock Text="{loc:Text MainWindow.001}"
                                    FontSize="10.5"
                                    Foreground="{DynamicResource TextTertiaryBrush}"
                                    Margin="0,1,0,0"/>
@@ -83,13 +84,13 @@
                               Padding="10,2,10,8"
                               WindowChrome.IsHitTestVisibleInChrome="True">
                     <StackPanel>
-                        <TextBlock Text="Основное" Style="{StaticResource SectionEyebrowStyle}" Margin="10,4,10,5"/>
+                        <TextBlock Text="{loc:Text MainWindow.002}" Style="{StaticResource SectionEyebrowStyle}" Margin="10,4,10,5"/>
 
                         <!-- 1. Devices -->
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsDevicesView, Mode=TwoWay}"
-                                     ToolTip="Мониторинг заряда всех подключённых устройств (Ctrl+1)">
+                                     ToolTip="{loc:Text MainWindow.003}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -97,7 +98,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE83F;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="Устройства" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.004}" VerticalAlignment="Center"/>
                                 <Border Grid.Column="2" CornerRadius="8" Padding="6,1"
                                         Background="{DynamicResource SuccessSoftBrush}"
                                         VerticalAlignment="Center"
@@ -114,14 +115,14 @@
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsAudioView, Mode=TwoWay}"
-                                     ToolTip="Наушники, колонки, микрофон и громкость приложений (Ctrl+2)">
+                                     ToolTip="{loc:Text MainWindow.005}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE767;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="Аудиоцентр" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text AudioCenterView.002}" VerticalAlignment="Center"/>
                             </Grid>
                         </RadioButton>
 
@@ -129,14 +130,14 @@
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsNotesView, Mode=TwoWay}"
-                                     ToolTip="Заметки поверх окон, списки дел, таймеры и быстрый QR-код (Ctrl+3)">
+                                     ToolTip="{loc:Text MainWindow.006}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE70B;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="Заметки и QR" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.007}" VerticalAlignment="Center"/>
                             </Grid>
                         </RadioButton>
 
@@ -144,25 +145,25 @@
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsControlView, Mode=TwoWay}"
-                                     ToolTip="DPI, RGB, профили, клавиши и калибровка стиков геймпада (Ctrl+4)">
+                                     ToolTip="{loc:Text MainWindow.008}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="Управление" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.009}" VerticalAlignment="Center"/>
                             </Grid>
                         </RadioButton>
 
                         <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="10,10,10,4"/>
-                        <TextBlock Text="Атмосфера и система" Style="{StaticResource SectionEyebrowStyle}"/>
+                        <TextBlock Text="{loc:Text MainWindow.010}" Style="{StaticResource SectionEyebrowStyle}"/>
 
                         <!-- 5. Dedicated Winter Desktop Studio -->
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsWinterView, Mode=TwoWay}"
-                                     ToolTip="Снег на окнах, снежки, гирлянды, снегоуборщик, курсор и живые обои (Ctrl+5)">
+                                     ToolTip="{loc:Text MainWindow.011}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -171,12 +172,12 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#x2744;" FontFamily="Segoe UI Symbol" FontSize="15.5" VerticalAlignment="Center"
                                            Foreground="{DynamicResource WinterAccentBrush}"/>
-                                <TextBlock Grid.Column="1" Text="Зимний режим" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.012}" VerticalAlignment="Center"/>
                                 <Border Grid.Column="2" CornerRadius="7" Padding="6,1"
                                         Background="{DynamicResource WinterSoftBrush}"
                                         VerticalAlignment="Center"
                                         Visibility="{Binding WinterEnabled, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="ВКЛ"
+                                    <TextBlock Text="{loc:Text MainWindow.013}"
                                                FontSize="9.5" FontWeight="Bold"
                                                Foreground="{DynamicResource WinterAccentBrush}"/>
                                 </Border>
@@ -187,7 +188,7 @@
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsPcRgbView, Mode=TwoWay}"
-                                     ToolTip="Полное управление RGB-подсветкой ПК: материнская плата, кулеры ARGB, СЖО, ОЗУ, видеокарта и ленты (Ctrl+6)">
+                                     ToolTip="{loc:Text MainWindow.014}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -196,7 +197,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE706;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"
                                            Foreground="{DynamicResource AccentBrush}"/>
-                                <TextBlock Grid.Column="1" Text="RGB Подсветка" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.015}" VerticalAlignment="Center"/>
                                 <Border Grid.Column="2" CornerRadius="7" Padding="6,1"
                                         Background="{DynamicResource AccentSoftBrush}"
                                         VerticalAlignment="Center"
@@ -213,7 +214,7 @@
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsCustomizationView, Mode=TwoWay}"
-                                     ToolTip="Кастомизация Windows 11: LiquidGlass 2, WindowGlass, анимация дока и Проводник (Ctrl+7)">
+                                     ToolTip="{loc:Text MainWindow.016}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -222,7 +223,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE790;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"
                                            Foreground="{DynamicResource AccentBrush}"/>
-                                <TextBlock Grid.Column="1" Text="Кастомизация" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.017}" VerticalAlignment="Center"/>
                                 <Border Grid.Column="2" CornerRadius="7" Padding="6,1"
                                         Background="{DynamicResource AccentSoftBrush}"
                                         VerticalAlignment="Center"
@@ -239,7 +240,7 @@
                         <RadioButton GroupName="MainNav"
                                      Style="{StaticResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsSettingsView, Mode=TwoWay}"
-                                     ToolTip="Параметры запуска, панели задач, горячих клавиш и уведомлений (Ctrl+8)">
+                                     ToolTip="{loc:Text MainWindow.018}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26"/>
@@ -247,11 +248,11 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE713;" FontFamily="{StaticResource FluentIconFont}" FontSize="15" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="Настройки" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.019}" VerticalAlignment="Center"/>
                                 <Ellipse Grid.Column="2" Width="7" Height="7"
                                          Fill="{DynamicResource AccentBrush}"
                                          VerticalAlignment="Center"
-                                         ToolTip="Доступно обновление"
+                                         ToolTip="{loc:Text MainWindow.020}"
                                          Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVis}}"/>
                             </Grid>
                         </RadioButton>
@@ -269,7 +270,7 @@
                                 HorizontalContentAlignment="Left"
                                 Padding="10,7"
                                 Margin="0,0,0,8"
-                                ToolTip="Быстро переключить светлую и тёмную тему"
+                                ToolTip="{loc:Text MainWindow.021}"
                                 Command="{Binding ToggleQuickThemeCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding QuickThemeGlyph}"
@@ -285,14 +286,14 @@
 
                         <Grid Margin="4,0">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center">
-                                <Run Text="Версия "/><Run Text="{Binding CurrentAppVersion, Mode=OneWay}"/>
+                                <Run Text="{loc:Text MainWindow.022}"/><Run Text="{Binding CurrentAppVersion, Mode=OneWay}"/>
                             </TextBlock>
                             <TextBlock Text="Ctrl+1–8"
                                        FontSize="10.5"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
-                                       ToolTip="Быстрый переход по разделам: Ctrl+1..Ctrl+8"/>
+                                       ToolTip="{loc:Text MainWindow.023}"/>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -347,25 +348,25 @@
                         <Button Style="{StaticResource IconButtonStyle}"
                                 Width="30" Height="30" FontSize="12"
                                 Content="&#xE72C;"
-                                ToolTip="Обновить устройства сейчас"
+                                ToolTip="{loc:Text MainWindow.024}"
                                 Command="{Binding RefreshCommand}"
                                 Margin="0,0,8,0"/>
                         <Button Style="{StaticResource IconButtonStyle}"
                                 Width="30" Height="30" FontSize="10"
                                 Content="&#xE921;"
-                                ToolTip="Свернуть"
+                                ToolTip="{loc:Text MainWindow.025}"
                                 Margin="0,0,5,0"
                                 Click="OnMinimizeClick"/>
                         <Button Style="{StaticResource IconButtonStyle}"
                                 Width="30" Height="30" FontSize="10"
                                 Content="&#xE922;"
-                                ToolTip="Развернуть / Восстановить"
+                                ToolTip="{loc:Text MainWindow.026}"
                                 Margin="0,0,5,0"
                                 Click="OnMaximizeClick"/>
                         <Button Style="{StaticResource CloseWindowButtonStyle}"
                                 Width="30" Height="30" FontSize="10"
                                 Content="&#xE8BB;"
-                                ToolTip="Закрыть (свернуть в трей)"
+                                ToolTip="{loc:Text MainWindow.027}"
                                 Click="OnCloseClick"/>
                     </StackPanel>
                 </Grid>
@@ -406,12 +407,12 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <Button Content="Обновить сейчас"
+                                <Button Content="{loc:Text MainWindow.028}"
                                         Style="{StaticResource AccentButtonStyle}"
                                         Padding="14,6" Margin="0,0,8,0"
                                         IsEnabled="{Binding CanStartUpdate}"
                                         Command="{Binding InstallUpdateCommand}"/>
-                                <Button Content="Позже"
+                                <Button Content="{loc:Text MainWindow.029}"
                                         Style="{StaticResource FluentButtonStyle}"
                                         Padding="10,6"
                                         Command="{Binding DismissUpdateBannerCommand}"/>
@@ -454,7 +455,7 @@
                         </StackPanel>
 
                         <Button Grid.Column="2"
-                                Content="Понятно"
+                                Content="{loc:Text MainWindow.030}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="12,6" Margin="12,0,0,0"
                                 VerticalAlignment="Center"
@@ -482,7 +483,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,22,0">
                             <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
-                                <TextBlock Text="Подключённые устройства" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Text="{loc:Text MainWindow.031}" Style="{StaticResource PageTitle}"/>
                             </Viewbox>
                             <TextBlock Text="{Binding HeaderSubtitle}" FontSize="14" Margin="0,5,0,0"
                                        Foreground="{DynamicResource TextSecondaryBrush}"/>
@@ -492,7 +493,7 @@
                                 Command="{Binding RefreshCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Обновить" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text AudioCenterView.004}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -506,7 +507,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="7" Height="7" Fill="{DynamicResource BatteryGreenBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
                                     <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center">
-                                        <Run Text="Активно: "/><Run Text="{Binding ConnectedCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <Run Text="{loc:Text MainWindow.032}"/><Run Text="{Binding ConnectedCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -539,13 +540,13 @@
                             </Border>
                         </WrapPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="1">
-                            <TextBlock Text="Только активные"
+                            <TextBlock Text="{loc:Text MainWindow.033}"
                                        FontSize="12.5"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        VerticalAlignment="Center"
                                        Margin="0,0,9,0"/>
                             <CheckBox Style="{StaticResource FluentToggleSwitch}"
-                                      ToolTip="Скрывать отключённые устройства на главном экране"
+                                      ToolTip="{loc:Text MainWindow.034}"
                                       IsChecked="{Binding HideDisconnectedDevices, Mode=TwoWay}"/>
                         </StackPanel>
                     </Grid>
@@ -562,30 +563,30 @@
                         </Border.Background>
                     </Border>
                     <StackPanel Orientation="Horizontal" Margin="6">
-                        <Button Style="{StaticResource QuickActionStyle}" Content="Заметка"
+                        <Button Style="{StaticResource QuickActionStyle}" Content="{loc:Text MainWindow.035}"
                                 Tag="{StaticResource QuickNoteIcon}"
-                                ToolTip="Создать быструю заметку поверх любых окон"
+                                ToolTip="{loc:Text MainWindow.036}"
                                 Command="{Binding QuickCreateNoteCommand}"/>
-                        <Button Style="{StaticResource QuickActionStyle}" Content="QR-код"
+                        <Button Style="{StaticResource QuickActionStyle}" Content="{loc:Text MainWindow.037}"
                                 Tag="{StaticResource QuickQrIcon}"
-                                ToolTip="Открыть быстрый QR-код для ссылки или текста"
+                                ToolTip="{loc:Text MainWindow.038}"
                                 Command="{Binding QuickOpenQrCommand}"/>
-                        <Button Style="{StaticResource QuickActionStyle}" Content="RGB ПК"
+                        <Button Style="{StaticResource QuickActionStyle}" Content="{loc:Text MainWindow.039}"
                                 Tag="{StaticResource QuickRgbIcon}"
-                                ToolTip="Открыть управление RGB-подсветкой компьютера"
+                                ToolTip="{loc:Text MainWindow.040}"
                                 Command="{Binding ShowPcRgbViewCommand}"/>
 
                         <Border Width="1" Height="29" Margin="6,0"
                                 Background="{DynamicResource DividerBrush}" VerticalAlignment="Center"/>
 
-                        <ToggleButton Style="{StaticResource QuickToggleStyle}" Content="Кот-курсор"
+                        <ToggleButton Style="{StaticResource QuickToggleStyle}" Content="{loc:Text MainWindow.041}"
                                       Tag="{StaticResource QuickCatIcon}"
-                                      ToolTip="Включить или выключить живого Кота-курсора на рабочем столе"
+                                      ToolTip="{loc:Text MainWindow.042}"
                                       IsChecked="{Binding CatCursorEnabled, Mode=OneWay}"
                                       Command="{Binding ToggleCatCursorQuickCommand}"/>
-                        <ToggleButton Style="{StaticResource QuickToggleStyle}" Content="Снег"
+                        <ToggleButton Style="{StaticResource QuickToggleStyle}" Content="{loc:Text MainWindow.043}"
                                       Tag="{StaticResource QuickSnowIcon}"
-                                      ToolTip="Быстро включить или выключить снег на рабочем столе"
+                                      ToolTip="{loc:Text MainWindow.044}"
                                       IsChecked="{Binding WinterEnabled, Mode=OneWay}"
                                       Command="{Binding ToggleWinterQuickCommand}"/>
                     </StackPanel>
@@ -603,7 +604,7 @@
                     <DockPanel>
                         <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource FluentIconFont}" FontSize="15"
                                    Foreground="{DynamicResource BatteryYellowBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock Text="Bluetooth-адаптер выключен или недоступен. USB и 2.4 ГГц устройства продолжают отслеживаться; Bluetooth восстановится автоматически."
+                        <TextBlock Text="{loc:Text MainWindow.045}"
                                    FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
@@ -633,14 +634,14 @@
                                 </Control>
                                 <Control Width="86" Height="86" Focusable="False" Template="{StaticResource HeadphonesArtwork}"/>
                             </Grid>
-                            <TextBlock Text="Устройства не обнаружены"
+                            <TextBlock Text="{loc:Text MainWindow.046}"
                                        Style="{StaticResource PageTitle}" FontSize="22"
                                        HorizontalAlignment="Center" Margin="0,16,0,6"/>
-                            <TextBlock Text="Подключите Bluetooth-устройство, геймпад или беспроводную периферию по радиоканалу 2.4 ГГц — заряд появится автоматически."
+                            <TextBlock Text="{loc:Text MainWindow.047}"
                                        FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
                                        HorizontalAlignment="Center" TextAlignment="Center"
                                        MaxWidth="420" TextWrapping="Wrap" Margin="0,0,0,16"/>
-                            <Button Content="Повторить поиск"
+                            <Button Content="{loc:Text MainWindow.048}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     HorizontalAlignment="Center"
                                     Command="{Binding RefreshCommand}"/>
@@ -726,12 +727,12 @@
                                                 <Button HorizontalAlignment="Right"
                                                         Style="{StaticResource FluentButtonStyle}"
                                                         Padding="13,6" FontSize="12.5"
-                                                        ToolTip="Открыть DPI, RGB, клавиши или калибровку геймпада"
+                                                        ToolTip="{loc:Text MainWindow.049}"
                                                         Command="{Binding DataContext.ConfigureDeviceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding Id}">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE9E9;" FontFamily="{StaticResource FluentIconFont}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                                        <TextBlock Text="Настроить" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{loc:Text MainWindow.050}" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Button>
                                             </StackPanel>
@@ -792,10 +793,10 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
-                                <TextBlock Text="АТМОСФЕРА РАБОЧЕГО СТОЛА" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
-                                <TextBlock Text="Зима на рабочем столе"
+                                <TextBlock Text="{loc:Text MainWindow.051}" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
+                                <TextBlock Text="{loc:Text MainWindow.052}"
                                            Style="{StaticResource PageTitle}"/>
-                                <TextBlock Text="Плавный снег 60+ FPS строго за открытыми окнами, сугробы на окнах и панели задач, снежки, гирлянды, снегоуборщики и живые обои. 0% нагрузки в играх и при выключении."
+                                <TextBlock Text="{loc:Text MainWindow.053}"
                                            FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                            TextWrapping="Wrap" Margin="0,3,0,0"/>
                             </StackPanel>
@@ -811,31 +812,31 @@
                             Padding="22,20"
                             Visibility="{Binding IsWinterDisabled, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <TextBlock Text="Что доступно после включения:"
+                            <TextBlock Text="{loc:Text MainWindow.054}"
                                        FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12"/>
                             <UniformGrid Columns="2" Margin="0,0,0,16">
                                 <Border Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="10" Padding="14,12" Margin="0,0,8,8">
                                     <StackPanel>
-                                        <TextBlock Text="⛄ Снег, лавины и снеговики" FontSize="13" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Сугробы на открытых окнах, осыпание вниз при сворачивании, катание снежков и сборка снеговиков из 3 шаров." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{loc:Text MainWindow.055}" FontSize="13" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{loc:Text MainWindow.056}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="10" Padding="14,12" Margin="0,0,0,8">
                                     <StackPanel>
-                                        <TextBlock Text="🧤 Варежка, лопата и курсор" FontSize="13" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Смахивание курсором без хуков мыши, широкая лопата, волна очистки и красный зимний курсор." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{loc:Text MainWindow.057}" FontSize="13" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{loc:Text MainWindow.058}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="10" Padding="14,12" Margin="0,0,8,0">
                                     <StackPanel>
-                                        <TextBlock Text="🚜 5 снегоуборщиков + своё фото" FontSize="13" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Трактор, ретро-трактор, снегоход, пингвин с лопатой или ваша картинка с автоудалением фона." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{loc:Text MainWindow.059}" FontSize="13" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{loc:Text MainWindow.060}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Background="{DynamicResource SubtleBackgroundBrush}" CornerRadius="10" Padding="14,12">
                                     <StackPanel>
-                                        <TextBlock Text="🏠 Живые зимние обои" FontSize="13" FontWeight="SemiBold"/>
-                                        <TextBlock Text="«Домик в зимнем лесу» и «Зимнее крыльцо» — работают даже с Wallpaper Engine, не меняя ваши обои." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{loc:Text MainWindow.061}" FontSize="13" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{loc:Text MainWindow.062}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Border>
                             </UniformGrid>
@@ -846,7 +847,7 @@
                                     Command="{Binding ToggleWinterQuickCommand}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#x2744;" FontFamily="Segoe UI Symbol" FontSize="15" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <TextBlock Text="Включить зимний режим" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Text MainWindow.063}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -857,21 +858,21 @@
                         <!-- Card A: Interactive Tools & Quick Actions -->
                         <StackPanel Orientation="Horizontal" Margin="4,2,0,8">
                             <TextBlock Text="&#xE90F;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource WinterAccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                            <TextBlock Text="Инструменты и быстрые действия" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Text MainWindow.064}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Border Style="{StaticResource SettingsGroupCardStyle}">
                             <StackPanel>
                                 <!-- 1-Click Quick Action Buttons -->
                                 <WrapPanel Orientation="Horizontal" Margin="0,14,0,8">
-                                    <Button Content="🚜 Вызвать снегоуборщик"
+                                    <Button Content="{loc:Text MainWindow.065}"
                                             Style="{StaticResource AccentButtonStyle}"
                                             Padding="13,7" Margin="0,0,8,6"
                                             Command="{Binding TriggerSnowplowCommand}"/>
-                                    <Button Content="⛄ Слепить снеговика"
+                                    <Button Content="{loc:Text MainWindow.066}"
                                             Style="{StaticResource FluentButtonStyle}"
                                             Padding="13,7" Margin="0,0,8,6"
                                             Command="{Binding SpawnSnowmanCommand}"/>
-                                    <Button Content="✨ Убрать весь снег сразу"
+                                    <Button Content="{loc:Text MainWindow.067}"
                                             Style="{StaticResource FluentButtonStyle}"
                                             Padding="13,7" Margin="0,0,0,6"
                                             Command="{Binding ClearSnowCommand}"/>
@@ -881,16 +882,16 @@
 
                                 <!-- Instant Segmented Tool Picker (Варежка / Снежки / Лопата) -->
                                 <StackPanel Margin="0,12">
-                                    <TextBlock Text="Инструмент курсора" FontSize="13.5" FontWeight="Medium"/>
-                                    <TextBlock Text="Варежка и Лопата прозрачны поверх окон; в режиме «Снежки» катайте шары и ставьте 3 друг на друга → снеговик (ПКМ / Esc — выход)"
+                                    <TextBlock Text="{loc:Text MainWindow.068}" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="{loc:Text MainWindow.069}"
                                                FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,10"/>
                                     <Border CornerRadius="10" Background="{DynamicResource SubtleBackgroundBrush}" Padding="4" HorizontalAlignment="Left">
                                         <StackPanel Orientation="Horizontal">
-                                            <RadioButton Content="🧤 Варежка" GroupName="WinterToolSeg" Style="{StaticResource NavPillButtonStyle}"
+                                            <RadioButton Content="{loc:Text MainWindow.070}" GroupName="WinterToolSeg" Style="{StaticResource NavPillButtonStyle}"
                                                          IsChecked="{Binding IsWinterToolMitten, Mode=TwoWay}" Margin="0,0,3,0"/>
-                                            <RadioButton Content="⛄ Снежки (лепка)" GroupName="WinterToolSeg" Style="{StaticResource NavPillButtonStyle}"
+                                            <RadioButton Content="{loc:Text MainWindow.071}" GroupName="WinterToolSeg" Style="{StaticResource NavPillButtonStyle}"
                                                          IsChecked="{Binding IsWinterToolSnowball, Mode=TwoWay}" Margin="0,0,3,0"/>
-                                            <RadioButton Content="🧹 Лопата" GroupName="WinterToolSeg" Style="{StaticResource NavPillButtonStyle}"
+                                            <RadioButton Content="{loc:Text MainWindow.072}" GroupName="WinterToolSeg" Style="{StaticResource NavPillButtonStyle}"
                                                          IsChecked="{Binding IsWinterToolShovel, Mode=TwoWay}"/>
                                         </StackPanel>
                                     </Border>
@@ -904,8 +905,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Мини-панель инструментов на рабочем столе" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Компактная плавающая полоска (Варежка · Снежки · Лопата · Убрать всё) для переключения в 1 клик" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.073}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.074}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterShowToolbar, Mode=TwoWay}"/>
                                 </Grid>
@@ -918,8 +919,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Красный зимний курсор мыши" FontSize="13.5" FontWeight="Medium"/>
-                                        <TextBlock Text="Праздничный красный курсор со снежинкой и белой обводкой (сам возвращается к обычному в играх и при выключении)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.075}" FontSize="13.5" FontWeight="Medium"/>
+                                        <TextBlock Text="{loc:Text MainWindow.076}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterRedCursor, Mode=TwoWay}"/>
                                 </Grid>
@@ -929,7 +930,7 @@
                         <!-- Card B: Snowfall & Garlands -->
                         <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                             <TextBlock Text="&#x2744;" FontFamily="Segoe UI Symbol" FontSize="13.5" Foreground="{DynamicResource WinterAccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                            <TextBlock Text="Снегопад, сугробы и гирлянды" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Text MainWindow.077}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Border Style="{StaticResource SettingsGroupCardStyle}">
                             <StackPanel>
@@ -939,8 +940,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="Интенсивность снегопада" FontSize="13.5" FontWeight="Medium"/>
-                                        <TextBlock Text="Количество снежинок и сила зимнего ветра" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.078}" FontSize="13.5" FontWeight="Medium"/>
+                                        <TextBlock Text="{loc:Text MainWindow.079}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" Width="220"
                                               Style="{StaticResource FluentComboBoxStyle}"
@@ -958,8 +959,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Сугробы на окнах и осыпание при скрытии" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Снег копится на верхних краях окон и красиво осыпается вниз на панель задач, когда вы сворачиваете окно" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.080}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.081}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterAccumulateOnWindows, Mode=TwoWay}"/>
                                 </Grid>
@@ -972,8 +973,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Смахивание сугробов курсором" FontSize="13.5" FontWeight="Medium"/>
-                                        <TextBlock Text="Проведите мышкой по сугробу — снег разлетится искрами и скатается в снежки (без хуков мыши)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.082}" FontSize="13.5" FontWeight="Medium"/>
+                                        <TextBlock Text="{loc:Text MainWindow.083}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterCursorSweep, Mode=TwoWay}"/>
                                 </Grid>
@@ -986,8 +987,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Гирлянды на окнах" FontSize="13.5" FontWeight="Medium"/>
-                                        <TextBlock Text="Праздничные огоньки вдоль верхнего края открытых окон" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.084}" FontSize="13.5" FontWeight="Medium"/>
+                                        <TextBlock Text="{loc:Text MainWindow.085}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterEnableGarlands, Mode=TwoWay}"/>
                                 </Grid>
@@ -997,7 +998,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Режим анимации гирлянд" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Text MainWindow.086}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                     <ComboBox Grid.Column="1" Width="220"
                                               Style="{StaticResource FluentComboBoxStyle}"
                                               ItemsSource="{Binding GarlandModeChoices}"
@@ -1011,7 +1012,7 @@
                         <!-- Card C: Autonomous Snowplow -->
                         <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                             <TextBlock Text="&#xE804;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource WinterAccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                            <TextBlock Text="Снегоуборщик внизу экрана" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Text MainWindow.087}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Border Style="{StaticResource SettingsGroupCardStyle}">
                             <StackPanel>
@@ -1021,8 +1022,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Автоматическая уборка сугроба над панелью задач" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Когда намело глубокий сугроб, выезжает уборщик и сгребает снег" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.088}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.089}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterEnableSnowplow, Mode=TwoWay}"/>
                                 </Grid>
@@ -1034,7 +1035,7 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Кто будет чистить снег" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Text MainWindow.090}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                         <ComboBox Grid.Column="1" Width="220"
                                                   Style="{StaticResource FluentComboBoxStyle}"
                                                   ItemsSource="{Binding SnowplowVehicleChoices}"
@@ -1053,10 +1054,10 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                                                    <TextBlock Text="Своя картинка на отвале (кот, друг, логотип)" FontSize="12.5" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{loc:Text MainWindow.091}" FontSize="12.5" FontWeight="SemiBold"/>
                                                     <TextBlock Text="{Binding WinterCustomPlowImageName}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Content="Выбрать фото..."
+                                                <Button Grid.Column="1" Content="{loc:Text MainWindow.092}"
                                                         Style="{StaticResource FluentButtonStyle}"
                                                         Padding="12,5"
                                                         Command="{Binding PickCustomPlowImageCommand}"/>
@@ -1066,7 +1067,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="Автоматически убирать фон у фото" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{loc:Text MainWindow.093}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                                 <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterRemoveCustomBackground, Mode=TwoWay}"/>
                                             </Grid>
                                         </StackPanel>
@@ -1078,7 +1079,7 @@
                         <!-- Card D: Live Winter Wallpapers & Performance -->
                         <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                             <TextBlock Text="&#xE91B;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource WinterAccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                            <TextBlock Text="Живые обои и производительность" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Text MainWindow.094}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Border Style="{StaticResource SettingsGroupCardStyle}">
                             <StackPanel>
@@ -1088,8 +1089,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="Живые зимние обои" FontSize="13.5" FontWeight="Medium"/>
-                                        <TextBlock Text="Домик с дымом из трубы или зимнее крыльцо. Ваши обои Windows и Wallpaper Engine не затрагиваются" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.095}" FontSize="13.5" FontWeight="Medium"/>
+                                        <TextBlock Text="{loc:Text MainWindow.096}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" Width="228"
                                               Style="{StaticResource FluentComboBoxStyle}"
@@ -1105,8 +1106,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="Режим слоя живых обоев" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                        <TextBlock Text="«Авто» автоматически работает даже при запущенном Wallpaper Engine (поверх него, строго под всеми окнами)" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.097}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        <TextBlock Text="{loc:Text MainWindow.098}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" Width="265"
                                               Style="{StaticResource FluentComboBoxStyle}"
@@ -1124,8 +1125,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Автопауза в полноэкранных играх и видео" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Мгновенно останавливает анимацию и возвращает стандартный курсор в играх — 0% влияния на FPS" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.099}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.100}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding WinterPauseInFullscreen, Mode=TwoWay}"/>
                                 </Grid>
@@ -1150,10 +1151,10 @@
                         BorderBrush="{DynamicResource DividerBrush}"
                         BorderThickness="0,0,0,1">
                     <StackPanel>
-                        <TextBlock Text="ПАРАМЕТРЫ СИСТЕМЫ" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
-                        <TextBlock Text="Настройки"
+                        <TextBlock Text="{loc:Text MainWindow.101}" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
+                        <TextBlock Text="{loc:Text MainWindow.019}"
                                    Style="{StaticResource PageTitle}"/>
-                        <TextBlock TextWrapping="Wrap" Text="Все изменения сохраняются автоматически и переносятся при обновлении приложения."
+                        <TextBlock TextWrapping="Wrap" Text="{loc:Text MainWindow.102}"
                                    FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="0,3,0,12"/>
 
@@ -1163,19 +1164,19 @@
                                 BorderThickness="1"
                                 HorizontalAlignment="Left">
                             <WrapPanel Orientation="Horizontal">
-                                <RadioButton Content="Все" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
+                                <RadioButton Content="{loc:Text MainWindow.103}" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
                                              IsChecked="{Binding IsSettingsCatAll, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                                <RadioButton Content="Общие и тема" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
+                                <RadioButton Content="{loc:Text MainWindow.104}" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
                                              IsChecked="{Binding IsSettingsCatGeneral, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                                <RadioButton Content="Панель задач" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
+                                <RadioButton Content="{loc:Text MainWindow.105}" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
                                              IsChecked="{Binding IsSettingsCatTaskbar, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                                <RadioButton Content="Клавиши и QR" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
+                                <RadioButton Content="{loc:Text MainWindow.106}" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
                                              IsChecked="{Binding IsSettingsCatTools, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                                <RadioButton Content="Уведомления" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
+                                <RadioButton Content="{loc:Text MainWindow.107}" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
                                              IsChecked="{Binding IsSettingsCatNotifications, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                                <RadioButton Content="Устройства" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
+                                <RadioButton Content="{loc:Text MainWindow.004}" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5" Margin="0,0,2,0"
                                              IsChecked="{Binding IsSettingsCatDevices, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
-                                <RadioButton Content="Обновления" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5"
+                                <RadioButton Content="{loc:Text MainWindow.108}" GroupName="SettingsCat" Style="{StaticResource NavPillButtonStyle}" FontSize="12.5" Padding="10,5.5"
                                              IsChecked="{Binding IsSettingsCatAbout, Mode=TwoWay}" Checked="OnSettingsCategoryChanged"/>
                             </WrapPanel>
                         </Border>
@@ -1194,10 +1195,27 @@
                         <StackPanel Visibility="{Binding ShowSettingsGeneral, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal" Margin="4,0,0,8">
                                 <TextBlock Text="&#xE713;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Система, запуск и внешний вид" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text MainWindow.109}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <Border Style="{StaticResource SettingsGroupCardStyle}">
                                 <StackPanel>
+                                    <Grid Margin="0,10,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{loc:Text MainWindow.110}" FontSize="13.5" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{loc:Text MainWindow.111}" TextWrapping="Wrap"
+                                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Width="140" Style="{StaticResource FluentComboBoxStyle}"
+                                                  AutomationProperties.Name="{loc:Text MainWindow.110}"
+                                                  ItemsSource="{Binding LanguageChoices}" DisplayMemberPath="Label"
+                                                  SelectedValuePath="Value" SelectedValue="{Binding Language, Mode=TwoWay}"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,6,0,0"/>
+
                                     <!-- Visual 3x3 Curated Liquid Glass Theme Gallery -->
                                     <StackPanel Margin="0,12,0,10">
                                         <Grid Margin="0,0,0,10">
@@ -1206,8 +1224,8 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                                                <TextBlock TextWrapping="Wrap" Text="Тема оформления (9 стилей Liquid Glass)" FontSize="13.5" FontWeight="SemiBold"/>
-                                                <TextBlock TextWrapping="Wrap" Text="Нажмите на любую карточку — тема мгновенно применится ко всему приложению" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <TextBlock TextWrapping="Wrap" Text="{loc:Text MainWindow.112}" FontSize="13.5" FontWeight="SemiBold"/>
+                                                <TextBlock TextWrapping="Wrap" Text="{loc:Text MainWindow.113}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                             </StackPanel>
                                             <ComboBox Grid.Column="1" Width="190" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                       Style="{StaticResource FluentComboBoxStyle}"
@@ -1301,8 +1319,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Анимации взаимодействия как на macOS" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Пружинное нажатие кнопок, плавное парение карточек, растяжение тумблеров и переходы разделов" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.114}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.115}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding MacOsAnimationsEnabled, Mode=TwoWay}"/>
                                     </Grid>
@@ -1315,8 +1333,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Тактильный микро-отклик (Force Touch)" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Мягкий деликатный щелчок при нажатии кнопок и переключателей внутри приложения" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.116}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.117}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding TactileSoundFeedback, Mode=TwoWay}"/>
                                     </Grid>
@@ -1329,8 +1347,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Запускать вместе с Windows" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Автоматический запуск в фоновом режиме после входа в систему" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.118}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.119}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
                                     </Grid>
@@ -1343,8 +1361,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Сворачивать в системный трей при закрытии" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Приложение продолжит отслеживать заряд в фоне" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.120}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.121}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}"/>
                                     </Grid>
@@ -1357,8 +1375,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Запускать свёрнутым в трей" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Не показывать главное окно при обычном запуске" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.122}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.123}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding StartMinimized, Mode=TwoWay}"/>
                                     </Grid>
@@ -1371,8 +1389,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Автоматический поиск новых устройств" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Мгновенно обнаруживать подключённые Bluetooth и USB-устройства" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.124}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.125}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding AutoDiscoverDevices, Mode=TwoWay}"/>
                                     </Grid>
@@ -1385,8 +1403,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Скрывать отключённые устройства" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Показывать на главном экране только активные подключённые устройства" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.126}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.127}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding HideDisconnectedDevices, Mode=TwoWay}"/>
                                     </Grid>
@@ -1399,8 +1417,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Интервал обновления заряда" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Как часто опрашивать уровень батареи подключённых устройств" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.128}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.129}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ComboBox Grid.Column="1" Width="190"
                                                   Style="{StaticResource FluentComboBoxStyle}"
@@ -1428,10 +1446,10 @@
                                                    Foreground="{DynamicResource WinterAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                                        <TextBlock Text="Зима на рабочем столе (снег, гирлянды, обои, курсор)" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        <TextBlock Text="Все зимние настройки теперь вынесены в отдельный удобный раздел слева" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.130}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{loc:Text MainWindow.131}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <Button Grid.Column="2" Content="Открыть →"
+                                    <Button Grid.Column="2" Content="{loc:Text MainWindow.132}"
                                             Style="{StaticResource FluentButtonStyle}"
                                             Padding="12,6"
                                             Command="{Binding ShowWinterViewCommand}"/>
@@ -1443,7 +1461,7 @@
                         <StackPanel Visibility="{Binding ShowSettingsTaskbar, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                                 <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Панель задач Windows (Taskbar)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text MainWindow.133}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <Border Style="{StaticResource SettingsGroupCardStyle}">
                                 <StackPanel>
@@ -1453,8 +1471,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Отображать панель заряда в Taskbar" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Компактная полоса с процентами заряда рядом с областью уведомлений" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.134}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.135}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding ShowTaskbarWidget, Mode=TwoWay}"/>
                                     </Grid>
@@ -1467,8 +1485,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Формат отображения в Taskbar" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Выберите степень детализации индикаторов" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.136}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.137}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ComboBox Grid.Column="1" Width="220"
                                                   Style="{StaticResource FluentComboBoxStyle}"
@@ -1486,8 +1504,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Максимум устройств в панели задач" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Остальные устройства отображаются счётчиком «+N» и во всплывающей панели" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.138}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.139}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Slider Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True"
@@ -1506,14 +1524,14 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Смещение панели в Taskbar" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Тонкая подстройка положения по горизонтали, если рядом есть другие виджеты" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.140}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.141}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Slider Minimum="-400" Maximum="120" TickFrequency="10" IsSnapToTickEnabled="True"
                                                     Width="130" VerticalAlignment="Center"
                                                     Value="{Binding TaskbarHorizontalOffset, Mode=TwoWay}"/>
-                                            <Button Content="Сброс" Style="{StaticResource FluentButtonStyle}"
+                                            <Button Content="{loc:Text MainWindow.142}" Style="{StaticResource FluentButtonStyle}"
                                                     Padding="10,4" Margin="10,0,0,0"
                                                     Command="{Binding ResetTaskbarOffsetCommand}"/>
                                         </StackPanel>
@@ -1527,8 +1545,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Скрывать в полноэкранном режиме" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Автоматически убирать полосу заряда во время игр и просмотра видео" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.143}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.144}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding TaskbarAutoHideOnFullscreen, Mode=TwoWay}"/>
                                     </Grid>
@@ -1541,8 +1559,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Показывать кнопку аудиоцентра в Taskbar" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Громкость, переключение наушников/колонок, микрофон и микшер (колёсико — ±4%, средняя кнопка — mute)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.145}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.146}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding ShowAudioWidgetInTaskbar, Mode=TwoWay}"/>
                                     </Grid>
@@ -1555,8 +1573,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Показывать скорость интернета в Taskbar" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Компактный индикатор загрузки (↓) и отдачи (↑) в реальном времени" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.147}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.148}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding ShowNetworkSpeedInTaskbar, Mode=TwoWay}"/>
                                     </Grid>
@@ -1570,8 +1588,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Единицы скорости интернета" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Отображение в байтах (МБ/с) или битах (Мбит/с)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.149}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.150}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ComboBox Grid.Column="1" Width="190"
                                                   Style="{StaticResource FluentComboBoxStyle}"
@@ -1588,7 +1606,7 @@
                         <StackPanel Visibility="{Binding ShowSettingsTools, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                                 <TextBlock Text="&#xE765;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Инструменты и горячие клавиши (QR-код и Заметки)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                <TextBlock Text="{loc:Text MainWindow.151}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </StackPanel>
                             <Border Style="{StaticResource SettingsGroupCardStyle}">
                                 <StackPanel>
@@ -1598,8 +1616,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Кнопка «Сделать в QR-код» при правом клике по выделенной ссылке" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Выделите ссылку или текст в браузере, Telegram или любой программе и нажмите ПКМ — рядом появится кнопка QR-кода" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.152}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.153}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding EnableRightClickQrMenu, Mode=TwoWay}"/>
                                     </Grid>
@@ -1612,8 +1630,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Сделать выделенную ссылку в QR-код" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Нажмите на поле справа и выберите сочетание клавиш (Esc — отмена)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.154}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.155}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding QrCodeHotkeyError}" FontSize="11.5" Foreground="{DynamicResource BatteryYellowBrush}" Margin="0,2,0,0"
                                                        Visibility="{Binding HasQrHotkeyError, Converter={StaticResource BoolToVis}}"/>
                                         </StackPanel>
@@ -1626,7 +1644,7 @@
                                                      LostKeyboardFocus="OnHotkeyBoxLostFocus"
                                                      PreviewKeyDown="OnHotkeyBoxPreviewKeyDown"/>
                                             <Button Style="{StaticResource IconButtonStyle}" Width="30" Height="30" FontSize="11"
-                                                    Content="&#xE8BB;" Tag="qr" Margin="6,0,0,0" ToolTip="Отключить клавишу"
+                                                    Content="&#xE8BB;" Tag="qr" Margin="6,0,0,0" ToolTip="{loc:Text MainWindow.156}"
                                                     Click="OnClearHotkeyClick"/>
                                         </StackPanel>
                                     </Grid>
@@ -1639,8 +1657,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Новая временная заметка поверх окон" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Мгновенно открывает заметку поверх игры, браузера или любой программы" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.157}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.158}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding QuickNoteHotkeyError}" FontSize="11.5" Foreground="{DynamicResource BatteryYellowBrush}" Margin="0,2,0,0"
                                                        Visibility="{Binding HasNoteHotkeyError, Converter={StaticResource BoolToVis}}"/>
                                         </StackPanel>
@@ -1653,7 +1671,7 @@
                                                      LostKeyboardFocus="OnHotkeyBoxLostFocus"
                                                      PreviewKeyDown="OnHotkeyBoxPreviewKeyDown"/>
                                             <Button Style="{StaticResource IconButtonStyle}" Width="30" Height="30" FontSize="11"
-                                                    Content="&#xE8BB;" Tag="note" Margin="6,0,0,0" ToolTip="Отключить клавишу"
+                                                    Content="&#xE8BB;" Tag="note" Margin="6,0,0,0" ToolTip="{loc:Text MainWindow.156}"
                                                     Click="OnClearHotkeyClick"/>
                                         </StackPanel>
                                     </Grid>
@@ -1666,8 +1684,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Показать / скрыть все заметки поверх окон" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Быстро убрать или вернуть все закреплённые заметки одним нажатием" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.159}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.160}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding ToggleAllNotesHotkeyError}" FontSize="11.5" Foreground="{DynamicResource BatteryYellowBrush}" Margin="0,2,0,0"
                                                        Visibility="{Binding HasToggleNotesHotkeyError, Converter={StaticResource BoolToVis}}"/>
                                         </StackPanel>
@@ -1680,7 +1698,7 @@
                                                      LostKeyboardFocus="OnHotkeyBoxLostFocus"
                                                      PreviewKeyDown="OnHotkeyBoxPreviewKeyDown"/>
                                             <Button Style="{StaticResource IconButtonStyle}" Width="30" Height="30" FontSize="11"
-                                                    Content="&#xE8BB;" Tag="toggleNotes" Margin="6,0,0,0" ToolTip="Отключить клавишу"
+                                                    Content="&#xE8BB;" Tag="toggleNotes" Margin="6,0,0,0" ToolTip="{loc:Text MainWindow.156}"
                                                     Click="OnClearHotkeyClick"/>
                                         </StackPanel>
                                     </Grid>
@@ -1692,9 +1710,9 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Поддерживаются любые комбинации с Ctrl, Alt, Shift, Win, а также одиночные F1–F12 / Insert / Pause"
+                                        <TextBlock Text="{loc:Text MainWindow.161}"
                                                    FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
-                                        <Button Grid.Column="1" Content="Сбросить по умолчанию"
+                                        <Button Grid.Column="1" Content="{loc:Text MainWindow.162}"
                                                 Style="{StaticResource FluentButtonStyle}" Padding="10,5" FontSize="12"
                                                 Command="{Binding ResetDefaultHotkeysCommand}"/>
                                     </Grid>
@@ -1706,7 +1724,7 @@
                         <StackPanel Visibility="{Binding ShowSettingsNotifications, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                                 <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Уведомления Windows" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text MainWindow.163}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <Border Style="{StaticResource SettingsGroupCardStyle}">
                                 <StackPanel>
@@ -1716,8 +1734,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Включить уведомления о заряде и событиях" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Одно уведомление на порог без спама до следующей подзарядки" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.164}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.165}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding NotificationsEnabled, Mode=TwoWay}"/>
                                     </Grid>
@@ -1730,8 +1748,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Порог уведомления о низком заряде" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Уведомление придёт при снижении заряда до указанного значения" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.166}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.167}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ComboBox Grid.Column="1" Width="160"
                                                   Style="{StaticResource FluentComboBoxStyle}"
@@ -1749,8 +1767,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Критическое предупреждение при 10%" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Дополнительное уведомление, когда устройство почти разряжено" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.168}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.169}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding NotifyOnCriticalBattery, Mode=TwoWay}"/>
                                     </Grid>
@@ -1763,8 +1781,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Уведомлять при подключении устройства" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Показывать уведомление с зарядом при подключении" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.170}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.171}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding NotifyOnDeviceConnected, Mode=TwoWay}"/>
                                     </Grid>
@@ -1777,8 +1795,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Уведомлять при отключении устройства" FontSize="13.5" FontWeight="Medium"/>
-                                            <TextBlock Text="Сообщать, когда устройство потеряло связь или выключилось" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.172}" FontSize="13.5" FontWeight="Medium"/>
+                                            <TextBlock Text="{loc:Text MainWindow.173}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding NotifyOnDeviceDisconnected, Mode=TwoWay}"/>
                                     </Grid>
@@ -1790,7 +1808,7 @@
                         <StackPanel Visibility="{Binding ShowSettingsDevices, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                                 <TextBlock Text="&#xE83F;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Отображение отдельных устройств" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text MainWindow.174}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <Border Style="{StaticResource SettingsGroupCardStyle}">
                                 <StackPanel Margin="0,8">
@@ -1800,9 +1818,9 @@
                                             <ColumnDefinition Width="115"/>
                                             <ColumnDefinition Width="95"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Устройство" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}"/>
-                                        <TextBlock Grid.Column="1" Text="В приложении" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
-                                        <TextBlock Grid.Column="2" Text="В Taskbar" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Text MainWindow.175}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{loc:Text MainWindow.176}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{loc:Text MainWindow.177}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
                                     </Grid>
 
                                     <ItemsControl ItemsSource="{Binding DevicePreferences}">
@@ -1845,7 +1863,7 @@
                         <StackPanel Visibility="{Binding ShowSettingsAbout, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                                 <TextBlock Text="&#xE946;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Обновления и о приложении" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text MainWindow.178}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <Border Style="{StaticResource SettingsGroupCardStyle}" Padding="18,12">
                                 <StackPanel>
@@ -1855,8 +1873,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Автоматически проверять обновления (GitHub Releases)" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
-                                            <TextBlock Text="Предлагать установку новых версий прямо внутри приложения" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.179}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text MainWindow.180}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}"/>
                                     </Grid>
@@ -1874,20 +1892,20 @@
                                                 <Run Text="{Binding CurrentAppVersion, Mode=OneWay}"/>
                                             </TextBlock>
                                             <TextBlock TextWrapping="Wrap" Text="{Binding UpdateStatusText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
-                                            <TextBlock TextWrapping="Wrap" Text="Настройки: %APPDATA%\WirelessBatteryMonitor\settings.json"
+                                            <TextBlock TextWrapping="Wrap" Text="{loc:Text MainWindow.181}"
                                                        FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="Обновить сейчас"
+                                            <Button Content="{loc:Text MainWindow.028}"
                                                     Style="{StaticResource AccentButtonStyle}" Margin="0,0,8,0"
                                                     Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVis}}"
                                                     Command="{Binding InstallUpdateCommand}"/>
-                                            <Button Content="Проверить обновления"
+                                            <Button Content="{loc:Text MainWindow.182}"
                                                     Style="{StaticResource FluentButtonStyle}" Margin="0,0,8,0"
                                                     Command="{Binding CheckForUpdatesCommand}"/>
-                                            <Button Content="Выйти"
+                                            <Button Content="{loc:Text MainWindow.183}"
                                                     Style="{StaticResource FluentButtonStyle}"
-                                                    ToolTip="Полностью завершить работу приложения"
+                                                    ToolTip="{loc:Text MainWindow.184}"
                                                     Click="OnFullExitClick"/>
                                         </WrapPanel>
                                     </Grid>

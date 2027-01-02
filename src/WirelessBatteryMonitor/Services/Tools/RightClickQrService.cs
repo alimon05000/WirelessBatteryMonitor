@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -500,7 +501,7 @@ public sealed class RightClickQrService : IDisposable
                     return;
 
                 using var key = Registry.CurrentUser.CreateSubKey(shellKeyPath);
-                key.SetValue(null, "Сделать в QR-код");
+                key.SetValue(null, UiText.Get("Сделать в QR-код"));
                 key.SetValue("Icon", $"\"{exePath}\",0");
 
                 using var cmdKey = key.CreateSubKey("command");

@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using WirelessBatteryMonitor.Models;
 
 namespace WirelessBatteryMonitor.Services.DeviceControl;
@@ -18,16 +19,16 @@ public static class VirtualKeyCatalog
 
     public static readonly IReadOnlyList<ActionOption> RemapActions =
     [
-        new(RemapActionKind.Key, "Нажать клавишу"),
-        new(RemapActionKind.VolumeUp, "Громкость +"),
-        new(RemapActionKind.VolumeDown, "Громкость −"),
-        new(RemapActionKind.VolumeMute, "Отключить звук"),
-        new(RemapActionKind.PlayPause, "Воспроизведение / Пауза"),
-        new(RemapActionKind.NextTrack, "Следующий трек"),
-        new(RemapActionKind.PrevTrack, "Предыдущий трек"),
-        new(RemapActionKind.Copy, "Копировать (Ctrl+C)"),
-        new(RemapActionKind.Paste, "Вставить (Ctrl+V)"),
-        new(RemapActionKind.Disable, "Отключить клавишу")
+        new(RemapActionKind.Key, UiText.Get("Нажать клавишу")),
+        new(RemapActionKind.VolumeUp, UiText.Get("Громкость +")),
+        new(RemapActionKind.VolumeDown, UiText.Get("Громкость −")),
+        new(RemapActionKind.VolumeMute, UiText.Get("Отключить звук")),
+        new(RemapActionKind.PlayPause, UiText.Get("Воспроизведение / Пауза")),
+        new(RemapActionKind.NextTrack, UiText.Get("Следующий трек")),
+        new(RemapActionKind.PrevTrack, UiText.Get("Предыдущий трек")),
+        new(RemapActionKind.Copy, UiText.Get("Копировать (Ctrl+C)")),
+        new(RemapActionKind.Paste, UiText.Get("Вставить (Ctrl+V)")),
+        new(RemapActionKind.Disable, UiText.Get("Отключить клавишу"))
     ];
 
     private static readonly Dictionary<int, string> KeyNameMap = CommonKeys
@@ -46,13 +47,13 @@ public static class VirtualKeyCatalog
     public static string GetActionDescription(RemapActionKind kind, int targetVk) => kind switch
     {
         RemapActionKind.Key => GetKeyName(targetVk),
-        RemapActionKind.Disable => "Отключена",
-        RemapActionKind.VolumeUp => "Громкость +",
-        RemapActionKind.VolumeDown => "Громкость −",
-        RemapActionKind.VolumeMute => "Без звука",
-        RemapActionKind.PlayPause => "Пауза / Воспр.",
-        RemapActionKind.NextTrack => "След. трек",
-        RemapActionKind.PrevTrack => "Пред. трек",
+        RemapActionKind.Disable => UiText.Get("Отключена"),
+        RemapActionKind.VolumeUp => UiText.Get("Громкость +"),
+        RemapActionKind.VolumeDown => UiText.Get("Громкость −"),
+        RemapActionKind.VolumeMute => UiText.Get("Без звука"),
+        RemapActionKind.PlayPause => UiText.Get("Пауза / Воспр."),
+        RemapActionKind.NextTrack => UiText.Get("След. трек"),
+        RemapActionKind.PrevTrack => UiText.Get("Пред. трек"),
         RemapActionKind.Copy => "Ctrl + C",
         RemapActionKind.Paste => "Ctrl + V",
         _ => GetKeyName(targetVk)
@@ -60,9 +61,9 @@ public static class VirtualKeyCatalog
 
     public static string GetMouseButtonLabel(MouseRemapSource src) => src switch
     {
-        MouseRemapSource.XButton1 => "Боковая кнопка 1 (Назад)",
-        MouseRemapSource.XButton2 => "Боковая кнопка 2 (Вперёд)",
-        MouseRemapSource.MiddleButton => "Нажатие колеса (Средняя)",
+        MouseRemapSource.XButton1 => UiText.Get("Боковая кнопка 1 (Назад)"),
+        MouseRemapSource.XButton2 => UiText.Get("Боковая кнопка 2 (Вперёд)"),
+        MouseRemapSource.MiddleButton => UiText.Get("Нажатие колеса (Средняя)"),
         _ => src.ToString()
     };
 
@@ -73,7 +74,7 @@ public static class VirtualKeyCatalog
             new(0x14, "Caps Lock"),
             new(0x1B, "Esc"),
             new(0x09, "Tab"),
-            new(0x20, "Space (Пробел)"),
+            new(0x20, UiText.Get("Space (Пробел)")),
             new(0x0D, "Enter"),
             new(0x08, "Backspace"),
             new(0x2D, "Insert"),
@@ -94,11 +95,11 @@ public static class VirtualKeyCatalog
             new(0xA5, "Right Alt"),
             new(0x5B, "Left Win"),
             new(0x5C, "Right Win"),
-            new(0xC0, "` / ~ (Ё)"),
-            new(0x26, "Стрелка вверх"),
-            new(0x28, "Стрелка вниз"),
-            new(0x25, "Стрелка влево"),
-            new(0x27, "Стрелка вправо"),
+            new(0xC0, UiText.Get("` / ~ (Ё)")),
+            new(0x26, UiText.Get("Стрелка вверх")),
+            new(0x28, UiText.Get("Стрелка вниз")),
+            new(0x25, UiText.Get("Стрелка влево")),
+            new(0x27, UiText.Get("Стрелка вправо")),
         };
 
         for (int f = 1; f <= 12; f++)

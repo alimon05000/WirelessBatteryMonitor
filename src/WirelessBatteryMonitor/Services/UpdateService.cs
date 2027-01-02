@@ -1,10 +1,12 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Security.Authentication;
 using System.Text.Json;
+
+using WirelessBatteryMonitor.Localization;
 
 namespace WirelessBatteryMonitor.Services;
 
@@ -118,7 +120,7 @@ public sealed class UpdateService : IDisposable
     public async Task<(UpdateReleaseInfo? Release, string StatusMessage, bool HasUpdate)> CheckForUpdatesAsync(CancellationToken ct = default)
     {
         if (!IsConfigured)
-            return (null, "Репозиторий GitHub для обновлений не задан.", false);
+            return (null, UiText.Get("Репозиторий GitHub для обновлений не задан."), false);
 
         try
         {
@@ -143,15 +145,15 @@ public sealed class UpdateService : IDisposable
             }
 
             if (resp is null)
-                throw lastEx ?? new HttpRequestException("Не удалось подключиться к GitHub.");
+                throw lastEx ?? new HttpRequestException(UiText.Get("Не удалось подключиться к GitHub."));
 
             using (resp)
             {
                 if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
-                    return (null, "На GitHub пока нет опубликованных релизов.", false);
+                    return (null, UiText.Get("На GitHub пока нет опубликованных релизов."), false);
 
                 if (!resp.IsSuccessStatusCode)
-                    return (null, $"Не удалось проверить обновления (HTTP {(int)resp.StatusCode}).", false);
+                    return (null, UiText.Format("Не удалось проверить обновления (HTTP {0}).", (int)resp.StatusCode), false);
 
                 await using var stream = await resp.Content.ReadAsStreamAsync(ct);
                 using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
@@ -159,10 +161,10 @@ public sealed class UpdateService : IDisposable
 
                 string tag = root.TryGetProperty("tag_name", out var tProp) ? tProp.GetString() ?? "" : "";
                 if (!UpdateVersionParser.TryParseTag(tag, out var remoteVersion))
-                    return (null, "Не удалось распознать версию последнего релиза.", false);
+                    return (null, UiText.Get("Не удалось распознать версию последнего релиза."), false);
 
                 if (!UpdateVersionParser.IsNewer(remoteVersion, CurrentVersion))
-                    return (null, $"Установлена актуальная версия ({CurrentVersionDisplay}).", false);
+                    return (null, UiText.Format("Установлена актуальная версия ({0}).", CurrentVersionDisplay), false);
 
                 string title = root.TryGetProperty("name", out var nProp) ? nProp.GetString() ?? tag : tag;
                 string notes = root.TryGetProperty("body", out var bProp) ? bProp.GetString() ?? "" : "";
@@ -197,13 +199,13 @@ public sealed class UpdateService : IDisposable
                     remoteVersion,
                     tag,
                     title,
-                    notes.Trim(),
+                    UiText.SelectReleaseNotes(notes.Trim()),
                     htmlUrl,
                     setupUrl,
                     setupName,
                     setupSize);
 
-                return (release, $"Доступна новая версия v{remoteVersion.ToString(3)}", true);
+                return (release, UiText.Format("Доступна новая версия v{0}", remoteVersion.ToString(3)), true);
             }
         }
         catch (OperationCanceledException)
@@ -213,7 +215,7 @@ public sealed class UpdateService : IDisposable
         catch (Exception ex)
         {
             LogService.Warn($"Update check failed: {ex.Message}");
-            return (null, "Нет соединения с GitHub для проверки обновлений.", false);
+            return (null, UiText.Get("Нет соединения с GitHub для проверки обновлений."), false);
         }
     }
 
@@ -228,7 +230,7 @@ public sealed class UpdateService : IDisposable
         if (string.IsNullOrWhiteSpace(release.InstallerDownloadUrl))
         {
             OpenUrlInBrowser(release.ReleasePageUrl);
-            return (false, "Открыта страница релиза в браузере.");
+            return (false, UiText.Get("Открыта страница релиза в браузере."));
         }
 
         string safeFileName = string.IsNullOrWhiteSpace(release.InstallerFileName)
@@ -275,13 +277,13 @@ public sealed class UpdateService : IDisposable
             // Basic PE executable validation ("MZ" header & sane size)
             var fi = new FileInfo(tempPath);
             if (!fi.Exists || fi.Length < 1024 * 1024)
-                return (false, "Загруженный файл установщика повреждён.");
+                return (false, UiText.Get("Загруженный файл установщика повреждён."));
 
             byte[] header = new byte[2];
             using (var checkFs = File.OpenRead(tempPath))
             {
                 if (checkFs.Read(header, 0, 2) != 2 || header[0] != (byte)'M' || header[1] != (byte)'Z')
-                    return (false, "Загруженный файл не является корректным установщиком Windows.");
+                    return (false, UiText.Get("Загруженный файл не является корректным установщиком Windows."));
             }
 
             // Launch Inno Setup installer in silent upgrade mode; it closes the app, updates files preserving settings, and restarts it!
@@ -292,18 +294,18 @@ public sealed class UpdateService : IDisposable
                 UseShellExecute = true
             });
 
-            return (true, "Установщик обновления запущен...");
+            return (true, UiText.Get("Установщик обновления запущен..."));
         }
         catch (OperationCanceledException)
         {
             TryDeleteFile(tempPath);
-            return (false, "Загрузка обновления отменена.");
+            return (false, UiText.Get("Загрузка обновления отменена."));
         }
         catch (Exception ex)
         {
             TryDeleteFile(tempPath);
             LogService.Error($"Update download failed: {ex.Message}");
-            return (false, $"Ошибка загрузки обновления: {ex.Message}");
+            return (false, UiText.Format("Ошибка загрузки обновления: {0}", ex.Message));
         }
     }
 

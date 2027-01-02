@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
@@ -51,8 +52,8 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
     private int _recMinRx, _recMaxRx, _recMinRy, _recMaxRy;
 
     // Live UI state
-    private string _readerStatusText = "Выберите геймпад для запуска калибровки";
-    private string _connectionBadgeText = "Готов";
+    private string _readerStatusText = UiText.Get("Выберите геймпад для запуска калибровки");
+    private string _connectionBadgeText = UiText.Get("Готов");
     private string _calibrationBannerText = string.Empty;
     private bool _hasCalibrationBanner;
     private bool _hasLiveSignal;
@@ -65,10 +66,10 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
     private double _leftCalDotTop = RadarCenterPx - CalDotSize / 2.0;
     private PointCollection _leftCircularityPoints = new();
     private string _leftCoordsText = "X: +0.00   Y: +0.00";
-    private string _leftRawText = "Сырой: —";
+    private string _leftRawText = UiText.Get("Сырой: —");
     private string _leftDriftBadgeText = "0.0%";
     private SolidColorBrush _leftDriftBrush = CreateFrozenBrush(0x10, 0xB9, 0x81);
-    private string _leftCircularityText = "Округлость: —";
+    private string _leftCircularityText = UiText.Get("Округлость: —");
 
     // Right stick visuals
     private double _rightRawDotLeft = RadarCenterPx - RawDotSize / 2.0;
@@ -77,10 +78,10 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
     private double _rightCalDotTop = RadarCenterPx - CalDotSize / 2.0;
     private PointCollection _rightCircularityPoints = new();
     private string _rightCoordsText = "X: +0.00   Y: +0.00";
-    private string _rightRawText = "Сырой: —";
+    private string _rightRawText = UiText.Get("Сырой: —");
     private string _rightDriftBadgeText = "0.0%";
     private SolidColorBrush _rightDriftBrush = CreateFrozenBrush(0x10, 0xB9, 0x81);
-    private string _rightCircularityText = "Округлость: —";
+    private string _rightCircularityText = UiText.Get("Округлость: —");
 
     // Triggers
     private double _leftTriggerPercent;
@@ -152,12 +153,12 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
             if (_calibration.LeftStick.IsCalibrated || _calibration.RightStick.IsCalibrated)
             {
                 return _hasSystemCalibrationSaved
-                    ? "Системная калибровка Windows + профиль активны"
-                    : "Калибровка профиля активна";
+                    ? UiText.Get("Системная калибровка Windows + профиль активны")
+                    : UiText.Get("Калибровка профиля активна");
             }
             return _hasSystemCalibrationSaved
-                ? "Найдена сохранённая системная калибровка Windows"
-                : "Заводские настройки (не калибровался)";
+                ? UiText.Get("Найдена сохранённая системная калибровка Windows")
+                : UiText.Get("Заводские настройки (не калибровался)");
         }
     }
 
@@ -171,7 +172,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string CenterButtonText => _isCalibratingCenter ? "Считывание центра..." : "1. Откалибровать центр";
+    public string CenterButtonText => _isCalibratingCenter ? UiText.Get("Считывание центра...") : UiText.Get("1. Откалибровать центр");
 
     public bool IsCalibratingRange
     {
@@ -183,7 +184,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string RangeButtonText => _isCalibratingRange ? "Завершить и применить" : "2. Калибровка радиуса 360°";
+    public string RangeButtonText => _isCalibratingRange ? UiText.Get("Завершить и применить") : UiText.Get("2. Калибровка радиуса 360°");
 
     // Sony PlayStation Hardware Section Visibility & State
     public bool ShowSonyHardwareSection => _device?.Capabilities.SupportsPlayStationHardwareCalibration ?? false;
@@ -200,7 +201,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string SonyRangeButtonText => _isSonyHardwareRangeActive ? "Завершить радиус (ОЗУ)" : "Радиус (ОЗУ)";
+    public string SonyRangeButtonText => _isSonyHardwareRangeActive ? UiText.Get("Завершить радиус (ОЗУ)") : UiText.Get("Радиус (ОЗУ)");
 
     // Deadzone Geometry for Radar Rings
     public double InnerDeadzonePercent
@@ -292,7 +293,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         OpenJoyCplCommand = new RelayCommand(() =>
         {
             if (!WindowsDirectInputCalibrator.OpenWindowsGameControllersPanel())
-                _statusCallback("Не удалось открыть системное окно joy.cpl");
+                _statusCallback(UiText.Get("Не удалось открыть системное окно joy.cpl"));
         });
 
         SonyHardwareCenterCommand = new RelayCommand(async () => await ExecuteSonyHardwareCenterAsync());
@@ -342,16 +343,16 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
                                          WindowsDirectInputCalibrator.HasSavedCalibration(device.VendorId.Value, device.ProductId.Value);
 
             ConnectionBadgeText = device is null
-                ? "Не выбран"
+                ? UiText.Get("Не выбран")
                 : device.ConnectionType == ConnectionType.WiredUsb
-                    ? "USB • Проводной"
-                    : $"{device.ConnectionType.ToRussianLabel()} • Беспроводной";
+                    ? UiText.Get("USB • Проводной")
+                    : UiText.Format("{0} • Беспроводной", device.ConnectionType.ToRussianLabel());
 
             ReaderStatusText = device is null
-                ? "Выберите геймпад слева"
+                ? UiText.Get("Выберите геймпад слева")
                 : device.IsConnected
-                    ? "Подключение к потоку стиков..."
-                    : "Геймпад не в сети — включите контроллер для калибровки";
+                    ? UiText.Get("Подключение к потоку стиков...")
+                    : UiText.Get("Геймпад не в сети — включите контроллер для калибровки");
 
             CalibrationBannerText = string.Empty;
             HasLiveSignal = false;
@@ -426,8 +427,8 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         if (!HasLiveSignal)
         {
             HasLiveSignal = true;
-            ReaderStatusText = $"Сигнал активен • {snap.SourceLabel}";
-            ConnectionBadgeText = snap.IsWireless ? "Беспроводной (Live)" : "Проводной USB (Live)";
+            ReaderStatusText = UiText.Format("Сигнал активен • {0}", snap.SourceLabel);
+            ConnectionBadgeText = snap.IsWireless ? UiText.Get("Беспроводной (Live)") : UiText.Get("Проводной USB (Live)");
         }
 
         // Sync axis min/max if device hasn't been calibrated yet
@@ -448,7 +449,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         if (_isCalibratingCenter)
         {
             _centerSamples.Add((snap.RawLeftX, snap.RawLeftY, snap.RawRightX, snap.RawRightY));
-            CalibrationBannerText = $"Отпустите оба стика... сбор данных ({_centerSamples.Count}/{CenterSampleTargetCount})";
+            CalibrationBannerText = UiText.Format("Отпустите оба стика... сбор данных ({0}/{1})", _centerSamples.Count, CenterSampleTargetCount);
             if (_centerSamples.Count >= CenterSampleTargetCount)
             {
                 FinishCenterCalibration(snap);
@@ -501,8 +502,8 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
 
         LeftCoordsText = FormatCoords(calLx, calLy);
         RightCoordsText = FormatCoords(calRx, calRy);
-        LeftRawText = $"Сырой: {snap.RawLeftX}, {snap.RawLeftY} • Центр: {_calibration.LeftStick.CenterX}, {_calibration.LeftStick.CenterY}";
-        RightRawText = $"Сырой: {snap.RawRightX}, {snap.RawRightY} • Центр: {_calibration.RightStick.CenterX}, {_calibration.RightStick.CenterY}";
+        LeftRawText = UiText.Format("Сырой: {0}, {1} • Центр: {2}, {3}", snap.RawLeftX, snap.RawLeftY, _calibration.LeftStick.CenterX, _calibration.LeftStick.CenterY);
+        RightRawText = UiText.Format("Сырой: {0}, {1} • Центр: {2}, {3}", snap.RawRightX, snap.RawRightY, _calibration.RightStick.CenterX, _calibration.RightStick.CenterY);
 
         double leftDrift = StickCalibrationMath.ComputeRadialMagnitudePercent(calLx, calLy);
         double rightDrift = StickCalibrationMath.ComputeRadialMagnitudePercent(calRx, calRy);
@@ -522,23 +523,23 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         if (_leftCircularity.SampledSectors >= 3)
         {
             LeftCircularityPoints = ToPointCollection(_leftCircularity.BuildRadarPolygon(RadarCenterPx, RadarUnitRadiusPx));
-            LeftCircularityText = $"Округлость: ошибка {_leftCircularity.AverageErrorPercent.ToString("0.0", CultureInfo.InvariantCulture)}% ({_leftCircularity.CoveragePercent:0}%)";
+            LeftCircularityText = UiText.Format("Округлость: ошибка {0}% ({1:0}%)", _leftCircularity.AverageErrorPercent.ToString("0.0", CultureInfo.InvariantCulture), _leftCircularity.CoveragePercent);
         }
         else
         {
             LeftCircularityPoints = new PointCollection();
-            LeftCircularityText = "Покрутите стик по кругу для теста";
+            LeftCircularityText = UiText.Get("Покрутите стик по кругу для теста");
         }
 
         if (_rightCircularity.SampledSectors >= 3)
         {
             RightCircularityPoints = ToPointCollection(_rightCircularity.BuildRadarPolygon(RadarCenterPx, RadarUnitRadiusPx));
-            RightCircularityText = $"Округлость: ошибка {_rightCircularity.AverageErrorPercent.ToString("0.0", CultureInfo.InvariantCulture)}% ({_rightCircularity.CoveragePercent:0}%)";
+            RightCircularityText = UiText.Format("Округлость: ошибка {0}% ({1:0}%)", _rightCircularity.AverageErrorPercent.ToString("0.0", CultureInfo.InvariantCulture), _rightCircularity.CoveragePercent);
         }
         else
         {
             RightCircularityPoints = new PointCollection();
-            RightCircularityText = "Покрутите стик по кругу для теста";
+            RightCircularityText = UiText.Get("Покрутите стик по кругу для теста");
         }
     }
 
@@ -552,7 +553,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
     {
         if (!_latestSnapshot.HasValue)
         {
-            CalibrationBannerText = "Нет сигнала от геймпада — нажмите кнопку на контроллере или слегка качните стик.";
+            CalibrationBannerText = UiText.Get("Нет сигнала от геймпада — нажмите кнопку на контроллере или слегка качните стик.");
             _statusCallback(CalibrationBannerText);
             return;
         }
@@ -560,7 +561,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         IsCalibratingRange = false;
         _centerSamples.Clear();
         IsCalibratingCenter = true;
-        CalibrationBannerText = "Не трогайте стики — выполняется точный замер нейтральной точки...";
+        CalibrationBannerText = UiText.Get("Не трогайте стики — выполняется точный замер нейтральной точки...");
     }
 
     private void FinishCenterCalibration(GamepadAxesSnapshot snap)
@@ -600,16 +601,16 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         _calibration.RightStick.IsCalibrated = true;
 
         _calibration.LastCalibratedUtc = DateTimeOffset.UtcNow;
-        _calibration.LastCalibrationMode = snap.IsWireless ? "Беспроводная системная калибровка" : "USB системная калибровка";
+        _calibration.LastCalibrationMode = snap.IsWireless ? UiText.Get("Беспроводная системная калибровка") : UiText.Get("USB системная калибровка");
 
-        ApplyAndPersistUniversalCalibration("Центр стиков откалиброван!");
+        ApplyAndPersistUniversalCalibration(UiText.Get("Центр стиков откалиброван!"));
     }
 
     private void ExecuteToggleRangeCalibration()
     {
         if (!_latestSnapshot.HasValue)
         {
-            CalibrationBannerText = "Нет сигнала от геймпада — нажмите кнопку на контроллере или слегка качните стик.";
+            CalibrationBannerText = UiText.Get("Нет сигнала от геймпада — нажмите кнопку на контроллере или слегка качните стик.");
             _statusCallback(CalibrationBannerText);
             return;
         }
@@ -625,7 +626,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
             _leftCircularity.Reset();
             _rightCircularity.Reset();
             IsCalibratingRange = true;
-            CalibrationBannerText = "Медленно покрутите оба стика по полному кругу 3–4 раза, затем нажмите «Завершить и применить».";
+            CalibrationBannerText = UiText.Get("Медленно покрутите оба стика по полному кругу 3–4 раза, затем нажмите «Завершить и применить».");
         }
         else
         {
@@ -655,9 +656,9 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
             _calibration.AxisRangeMin = s.AxisMin;
             _calibration.AxisRangeMax = s.AxisMax;
             _calibration.LastCalibratedUtc = DateTimeOffset.UtcNow;
-            _calibration.LastCalibrationMode = s.IsWireless ? "Беспроводная системная (центр + радиус)" : "USB системная (центр + радиус)";
+            _calibration.LastCalibrationMode = s.IsWireless ? UiText.Get("Беспроводная системная (центр + радиус)") : UiText.Get("USB системная (центр + радиус)");
 
-            ApplyAndPersistUniversalCalibration("Диапазон хода 360° откалиброван!");
+            ApplyAndPersistUniversalCalibration(UiText.Get("Диапазон хода 360° откалиброван!"));
         }
     }
 
@@ -679,7 +680,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         }
         else
         {
-            CalibrationBannerText = $"{prefix} Сохранено в активный профиль (используется текущая мёртвая зона).";
+            CalibrationBannerText = UiText.Format("{0} Сохранено в активный профиль (используется текущая мёртвая зона).", prefix);
             _statusCallback(CalibrationBannerText);
         }
 
@@ -728,7 +729,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         else
         {
             HasSystemCalibrationSaved = false;
-            CalibrationBannerText = "Калибровка профиля сброшена к заводским параметрам";
+            CalibrationBannerText = UiText.Get("Калибровка профиля сброшена к заводским параметрам");
             _statusCallback(CalibrationBannerText);
         }
 
@@ -745,7 +746,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
 
         _isRunningHardwareOp = true;
         OnPropertyChanged(nameof(CanRunSonyHardwareFlash));
-        CalibrationBannerText = "Отпустите стики — выполняется аппаратная калибровка центра контроллера Sony...";
+        CalibrationBannerText = UiText.Get("Отпустите стики — выполняется аппаратная калибровка центра контроллера Sony...");
 
         try
         {
@@ -801,9 +802,9 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         if (_device is null || _isRunningHardwareOp) return;
 
         var confirm = System.Windows.MessageBox.Show(
-            "Записать текущую аппаратную калибровку навсегда во внутреннюю Flash-память (NVS) контроллера?\n\n" +
-            "Перед сохранением убедитесь на радаре выше, что оба стика точно стоят в центре и плавно доходят до краёв. Не отключайте USB-кабель во время записи.",
-            "Запись во Flash-память контроллера Sony",
+            UiText.Get("Записать текущую аппаратную калибровку навсегда во внутреннюю Flash-память (NVS) контроллера?\n\n") +
+            UiText.Get("Перед сохранением убедитесь на радаре выше, что оба стика точно стоят в центре и плавно доходят до краёв. Не отключайте USB-кабель во время записи."),
+            UiText.Get("Запись во Flash-память контроллера Sony"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
 
@@ -812,7 +813,7 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
 
         _isRunningHardwareOp = true;
         OnPropertyChanged(nameof(CanRunSonyHardwareFlash));
-        CalibrationBannerText = "Запись во Flash-память (NVS) — не отключайте USB-кабель...";
+        CalibrationBannerText = UiText.Get("Запись во Flash-память (NVS) — не отключайте USB-кабель...");
 
         try
         {
@@ -836,10 +837,10 @@ public sealed class GamepadCalibrationViewModel : ObservableObject, IDisposable
         LeftCircularityPoints = new PointCollection();
         RightCircularityPoints = new PointCollection();
         LeftCoordsText = RightCoordsText = "X: +0.00   Y: +0.00";
-        LeftRawText = RightRawText = "Сырой: ожидание сигнала...";
+        LeftRawText = RightRawText = UiText.Get("Сырой: ожидание сигнала...");
         LeftDriftBadgeText = RightDriftBadgeText = "0.0%";
         LeftDriftBrush = RightDriftBrush = CreateFrozenBrush(0x10, 0xB9, 0x81);
-        LeftCircularityText = RightCircularityText = "Покрутите стик по кругу для теста";
+        LeftCircularityText = RightCircularityText = UiText.Get("Покрутите стик по кругу для теста");
         LeftTriggerPercent = RightTriggerPercent = 0.0;
     }
 

@@ -1,5 +1,6 @@
 <UserControl x:Class="WirelessBatteryMonitor.Views.AudioCenterView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:loc="clr-namespace:WirelessBatteryMonitor.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:WirelessBatteryMonitor.ViewModels"
              TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
@@ -16,10 +17,10 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,12,0">
-                    <TextBlock Text="ЗВУК И МИКШЕР" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
-                    <TextBlock Text="Аудиоцентр"
+                    <TextBlock Text="{loc:Text AudioCenterView.001}" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
+                    <TextBlock Text="{loc:Text AudioCenterView.002}"
                                Style="{StaticResource PageTitle}"/>
-                    <TextBlock TextWrapping="Wrap" Text="Переключение наушников и колонок, микрофон и отдельная громкость каждого приложения"
+                    <TextBlock TextWrapping="Wrap" Text="{loc:Text AudioCenterView.003}"
                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
                 </StackPanel>
                 <Button Grid.Column="1" Style="{StaticResource AccentButtonStyle}"
@@ -27,7 +28,7 @@
                         Command="{Binding RefreshAudioCommand}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                        <TextBlock Text="Обновить" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Text AudioCenterView.004}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>
@@ -59,8 +60,8 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Вывод звука" FontSize="14" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Наушники, колонки, монитор" TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Text="{loc:Text AudioCenterView.005}" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{loc:Text AudioCenterView.006}" TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 </StackPanel>
                             </DockPanel>
                             <TextBlock Grid.Column="1" Text="{Binding MasterVolumeText}"
@@ -87,7 +88,7 @@
                             </Grid.ColumnDefinitions>
                             <Button Style="{StaticResource IconButtonStyle}"
                                     Content="{Binding MasterVolumeIconGlyph}"
-                                    ToolTip="Включить / выключить звук"
+                                    ToolTip="{loc:Text AudioCenterView.007}"
                                     Margin="0,0,8,0"
                                     Command="{Binding ToggleMasterMuteCommand}"/>
                             <Slider Grid.Column="1"
@@ -153,7 +154,7 @@
                                     </TextBlock>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Микрофон" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{loc:Text AudioCenterView.008}" FontSize="14" FontWeight="SemiBold"/>
                                     <TextBlock TextWrapping="Wrap" Text="{Binding MicMuteButtonLabel}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 </StackPanel>
                             </DockPanel>
@@ -191,7 +192,7 @@
                             </Grid.ColumnDefinitions>
                             <Button Style="{StaticResource IconButtonStyle}"
                                     Content="{Binding MicMuteGlyph}"
-                                    ToolTip="Включить / заглушить микрофон"
+                                    ToolTip="{loc:Text AudioCenterView.009}"
                                     Margin="0,0,8,0"
                                     Command="{Binding ToggleMicMuteCommand}"/>
                             <Slider Grid.Column="1"
@@ -221,7 +222,7 @@
             <!-- PER-APPLICATION VOLUME MIXER -->
             <StackPanel Orientation="Horizontal" Margin="4,4,0,8">
                 <TextBlock Text="&#xE9E9;" FontFamily="{StaticResource FluentIconFont}" FontSize="13" Foreground="{DynamicResource AppleBlueBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                <TextBlock Text="Громкость приложений"
+                <TextBlock Text="{loc:Text AudioCenterView.010}"
                            FontSize="13" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextSecondaryBrush}"
                            VerticalAlignment="Center"/>
@@ -235,8 +236,8 @@
                             <TextBlock Text="&#xE767;" FontFamily="{StaticResource FluentIconFont}" FontSize="20"
                                        Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Нет активных аудиоприложений" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Запустите браузер, игру, Discord или плеер — они сразу появятся здесь" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{loc:Text AudioCenterView.011}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{loc:Text AudioCenterView.012}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding AppSessions}"
@@ -292,7 +293,7 @@
                                                 Style="{StaticResource IconButtonStyle}"
                                                 Width="32" Height="32" FontSize="13"
                                                 Content="{Binding MuteGlyph}"
-                                                ToolTip="Выключить / включить звук этого приложения"
+                                                ToolTip="{loc:Text AudioCenterView.013}"
                                                 Margin="0,0,10,0"
                                                 Command="{Binding ToggleMuteCommand}"/>
 

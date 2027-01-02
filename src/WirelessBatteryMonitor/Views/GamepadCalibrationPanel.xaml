@@ -1,5 +1,6 @@
 <UserControl x:Class="WirelessBatteryMonitor.Views.GamepadCalibrationPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:loc="clr-namespace:WirelessBatteryMonitor.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
              FontFamily="{StaticResource PrimaryFont}">
@@ -25,7 +26,7 @@
                 </Border>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Калибровка стиков геймпада" FontSize="14.5" FontWeight="SemiBold"/>
+                    <TextBlock Text="{loc:Text GamepadCalibrationPanel.001}" FontSize="14.5" FontWeight="SemiBold"/>
                     <TextBlock Text="{Binding ReaderStatusText}"
                                FontSize="11.5"
                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -88,7 +89,7 @@
                         BorderThickness="1">
                     <StackPanel>
                         <Grid Margin="0,0,0,6">
-                            <TextBlock Text="Левый стик (L)" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Text GamepadCalibrationPanel.002}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <Border HorizontalAlignment="Right" CornerRadius="6" Padding="7,2" Background="{DynamicResource CardBackgroundBrush}">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="6" Height="6" Fill="{Binding LeftDriftBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
@@ -138,7 +139,7 @@
                                      Canvas.Top="{Binding LeftRawDotTop}"
                                      Fill="{DynamicResource TextTertiaryBrush}"
                                      Opacity="0.75"
-                                     ToolTip="Сырое положение без калибровки"/>
+                                     ToolTip="{loc:Text GamepadCalibrationPanel.003}"/>
 
                             <!-- Calibrated Stick Position Dot (bright accent cyan) -->
                             <Ellipse Width="12" Height="12"
@@ -147,7 +148,7 @@
                                      Fill="{DynamicResource AccentBrush}"
                                      Stroke="{DynamicResource CardBackgroundBrush}"
                                      StrokeThickness="2"
-                                     ToolTip="Откалиброванное положение"/>
+                                     ToolTip="{loc:Text GamepadCalibrationPanel.004}"/>
                         </Canvas>
 
                         <TextBlock Text="{Binding LeftCoordsText}"
@@ -176,7 +177,7 @@
                         BorderThickness="1">
                     <StackPanel>
                         <Grid Margin="0,0,0,6">
-                            <TextBlock Text="Правый стик (R)" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Text GamepadCalibrationPanel.005}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <Border HorizontalAlignment="Right" CornerRadius="6" Padding="7,2" Background="{DynamicResource CardBackgroundBrush}">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="6" Height="6" Fill="{Binding RightDriftBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
@@ -220,7 +221,7 @@
                                      Canvas.Top="{Binding RightRawDotTop}"
                                      Fill="{DynamicResource TextTertiaryBrush}"
                                      Opacity="0.75"
-                                     ToolTip="Сырое положение без калибровки"/>
+                                     ToolTip="{loc:Text GamepadCalibrationPanel.003}"/>
 
                             <Ellipse Width="12" Height="12"
                                      Canvas.Left="{Binding RightCalDotLeft}"
@@ -228,7 +229,7 @@
                                      Fill="{DynamicResource AccentBrush}"
                                      Stroke="{DynamicResource CardBackgroundBrush}"
                                      StrokeThickness="2"
-                                     ToolTip="Откалиброванное положение"/>
+                                     ToolTip="{loc:Text GamepadCalibrationPanel.004}"/>
                         </Canvas>
 
                         <TextBlock Text="{Binding RightCoordsText}"
@@ -292,7 +293,7 @@
                 <StackPanel>
                     <Grid Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="Универсальная калибровка (Беспроводной и USB)" FontSize="13" FontWeight="SemiBold"/>
+                            <TextBlock Text="{loc:Text GamepadCalibrationPanel.006}" FontSize="13" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding CalibrationStateSummary}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         </StackPanel>
                     </Grid>
@@ -301,31 +302,31 @@
                         <Button Content="{Binding CenterButtonText}"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Padding="12,6" Margin="0,0,8,6"
-                                ToolTip="Отпустите стики и нажмите — нейтрализует дрифт центра для PS, Xbox и любых геймпадов по Bluetooth, 2.4 ГГц и USB"
+                                ToolTip="{loc:Text GamepadCalibrationPanel.007}"
                                 Command="{Binding CalibrateCenterCommand}"/>
 
                         <Button Content="{Binding RangeButtonText}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="12,6" Margin="0,0,8,6"
-                                ToolTip="Покрутите оба стика по кругу на 360° для точной калибровки крайних положений"
+                                ToolTip="{loc:Text GamepadCalibrationPanel.008}"
                                 Command="{Binding ToggleRangeCalibrationCommand}"/>
 
-                        <Button Content="Очистить след"
+                        <Button Content="{loc:Text GamepadCalibrationPanel.009}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="10,6" Margin="0,0,8,6"
-                                ToolTip="Сбросить зелёный контур теста округлости"
+                                ToolTip="{loc:Text GamepadCalibrationPanel.010}"
                                 Command="{Binding ResetCircularityCommand}"/>
 
-                        <Button Content="Сбросить калибровку"
+                        <Button Content="{loc:Text GamepadCalibrationPanel.011}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="10,6" Margin="0,0,8,6"
-                                ToolTip="Удалить системную калибровку Windows и вернуть заводские значения"
+                                ToolTip="{loc:Text GamepadCalibrationPanel.012}"
                                 Command="{Binding ResetCalibrationCommand}"/>
 
                         <Button Content="Windows joy.cpl"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="10,6" Margin="0,0,0,6"
-                                ToolTip="Открыть стандартные игровые контроллеры Windows"
+                                ToolTip="{loc:Text GamepadCalibrationPanel.013}"
                                 Command="{Binding OpenJoyCplCommand}"/>
                     </WrapPanel>
 
@@ -338,8 +339,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Внутренняя мёртвая зона (анти-дрифт)" FontSize="12.5" FontWeight="Medium"/>
-                            <TextBlock Text="Отображается голубым кругом в центре радара • сохраняется в профиль" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock Text="{loc:Text GamepadCalibrationPanel.014}" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="{loc:Text GamepadCalibrationPanel.015}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Slider Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
@@ -355,8 +356,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Внешний порог (усиление краёв)" FontSize="12.5" FontWeight="Medium"/>
-                            <TextBlock Text="Помогает изношенным стикам уверенно достигать 100% на краях" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock Text="{loc:Text GamepadCalibrationPanel.016}" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="{loc:Text GamepadCalibrationPanel.017}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Slider Minimum="0" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
@@ -376,11 +377,11 @@
                     BorderThickness="1"
                     Visibility="{Binding ShowSonyHardwareSection, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
-                    <TextBlock Text="Аппаратная память геймпада Sony (DualShock 4 / DualSense)" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                    <TextBlock Text="{loc:Text GamepadCalibrationPanel.018}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,3"/>
 
                     <!-- Wireless Honest Disclosure -->
                     <TextBlock Visibility="{Binding IsSonyWireless, Converter={StaticResource BoolToVis}}"
-                               Text="Контроллер подключён по Bluetooth: беспроводная калибровка Windows выше уже работает. Запись непосредственно во внутреннюю Flash-память Sony (для PS4/PS5) доступна прошивкой только по USB — подключите кабель на минуту, если нужно прошить контроллер."
+                               Text="{loc:Text GamepadCalibrationPanel.019}"
                                FontSize="11.5"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
@@ -388,14 +389,14 @@
 
                     <!-- USB Explanation -->
                     <TextBlock Visibility="{Binding CanRunSonyHardwareFlash, Converter={StaticResource BoolToVis}}"
-                               Text="Подключение по USB активно: сначала настройте центр и радиус в ОЗУ (безопасно до перезагрузки), проверьте стики на радаре и при желании запишите во Flash навсегда."
+                               Text="{loc:Text GamepadCalibrationPanel.020}"
                                FontSize="11.5"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
                                Margin="0,2,0,8"/>
 
                     <WrapPanel Orientation="Horizontal">
-                        <Button Content="Центр в ОЗУ (Sony)"
+                        <Button Content="{loc:Text GamepadCalibrationPanel.021}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="11,6" Margin="0,0,8,4"
                                 IsEnabled="{Binding CanRunSonyHardwareFlash}"
@@ -407,7 +408,7 @@
                                 IsEnabled="{Binding CanRunSonyHardwareFlash}"
                                 Command="{Binding SonyHardwareRangeToggleCommand}"/>
 
-                        <Button Content="Записать во Flash (навсегда)"
+                        <Button Content="{loc:Text GamepadCalibrationPanel.022}"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Padding="12,6" Margin="0,0,0,4"
                                 IsEnabled="{Binding CanRunSonyHardwareFlash}"

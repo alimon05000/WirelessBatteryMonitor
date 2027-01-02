@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.ObjectModel;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -91,8 +92,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _hasTaskbarOverflow;
 
     // Network speed live display
-    private string _downloadSpeedText = "0 КБ/с";
-    private string _uploadSpeedText = "0 КБ/с";
+    private string _downloadSpeedText = UiText.Get("0 КБ/с");
+    private string _uploadSpeedText = UiText.Get("0 КБ/с");
 
     // In-app GitHub Releases updater state
     private UpdateReleaseInfo? _availableUpdate;
@@ -109,59 +110,59 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<ChoiceItem<AppTheme>> ThemeChoices { get; } =
     [
-        new("Системная", AppTheme.System),
-        new("Apple OLED (Тёмная)", AppTheme.Dark),
-        new("Apple Светлая", AppTheme.Light),
-        new("Полночный океан", AppTheme.MidnightOcean),
-        new("Космический аметист", AppTheme.NebulaViolet),
-        new("Изумрудный лес", AppTheme.EmeraldForest),
-        new("Тёплый закат", AppTheme.SunsetAmber),
-        new("Сакура (светлая)", AppTheme.SakuraGlass),
-        new("Северный лёд (светлая)", AppTheme.NordicFrost)
+        new(UiText.Get("Системная"), AppTheme.System),
+        new(UiText.Get("Apple OLED (Тёмная)"), AppTheme.Dark),
+        new(UiText.Get("Apple Светлая"), AppTheme.Light),
+        new(UiText.Get("Полночный океан"), AppTheme.MidnightOcean),
+        new(UiText.Get("Космический аметист"), AppTheme.NebulaViolet),
+        new(UiText.Get("Изумрудный лес"), AppTheme.EmeraldForest),
+        new(UiText.Get("Тёплый закат"), AppTheme.SunsetAmber),
+        new(UiText.Get("Сакура (светлая)"), AppTheme.SakuraGlass),
+        new(UiText.Get("Северный лёд (светлая)"), AppTheme.NordicFrost)
     ];
 
     public IReadOnlyList<ThemeCardOption> ThemeGallery { get; } =
     [
-        new(AppTheme.System, "Системная", "Авто под Windows", "#1E222B", "#313745", "#0A84FF"),
-        new(AppTheme.Dark, "Apple OLED", "Чёрный · Коралл", "#000000", "#1C1C1E", "#FF453A"),
-        new(AppTheme.Light, "Apple Светлая", "Чистая белая", "#F2F2F7", "#FFFFFF", "#FF3B30"),
-        new(AppTheme.MidnightOcean, "Полночный океан", "Сапфир · Синий", "#060C18", "#101C33", "#0A84FF"),
-        new(AppTheme.NebulaViolet, "Аметист", "Индиго · Неон", "#0A0714", "#18122B", "#BF5AF2"),
-        new(AppTheme.EmeraldForest, "Изумрудный лес", "Хвоя · Изумруд", "#05100C", "#0E241C", "#30D158"),
-        new(AppTheme.SunsetAmber, "Тёплый закат", "Графит · Янтарь", "#120C08", "#241A13", "#FF9F0A"),
-        new(AppTheme.SakuraGlass, "Сакура", "Нежно-розовая", "#FBF1F5", "#FFFFFF", "#FF2D55"),
-        new(AppTheme.NordicFrost, "Северный лёд", "Арктическая светлая", "#EDF3F9", "#FFFFFF", "#0284C7")
+        new(AppTheme.System, UiText.Get("Системная"), UiText.Get("Авто под Windows"), "#1E222B", "#313745", "#0A84FF"),
+        new(AppTheme.Dark, "Apple OLED", UiText.Get("Чёрный · Коралл"), "#000000", "#1C1C1E", "#FF453A"),
+        new(AppTheme.Light, UiText.Get("Apple Светлая"), UiText.Get("Чистая белая"), "#F2F2F7", "#FFFFFF", "#FF3B30"),
+        new(AppTheme.MidnightOcean, UiText.Get("Полночный океан"), UiText.Get("Сапфир · Синий"), "#060C18", "#101C33", "#0A84FF"),
+        new(AppTheme.NebulaViolet, UiText.Get("Аметист"), UiText.Get("Индиго · Неон"), "#0A0714", "#18122B", "#BF5AF2"),
+        new(AppTheme.EmeraldForest, UiText.Get("Изумрудный лес"), UiText.Get("Хвоя · Изумруд"), "#05100C", "#0E241C", "#30D158"),
+        new(AppTheme.SunsetAmber, UiText.Get("Тёплый закат"), UiText.Get("Графит · Янтарь"), "#120C08", "#241A13", "#FF9F0A"),
+        new(AppTheme.SakuraGlass, UiText.Get("Сакура"), UiText.Get("Нежно-розовая"), "#FBF1F5", "#FFFFFF", "#FF2D55"),
+        new(AppTheme.NordicFrost, UiText.Get("Северный лёд"), UiText.Get("Арктическая светлая"), "#EDF3F9", "#FFFFFF", "#0284C7")
     ];
 
     public IReadOnlyList<ChoiceItem<CatCursorVariant>> CatCursorVariantChoices { get; } =
     [
-        new("🐈‍⬛ Чёрный кот (золотые глаза)", CatCursorVariant.Black),
-        new("🐈 Рыжий полосатый кот", CatCursorVariant.Orange),
-        new("🤍 Белый кот (голубые глаза)", CatCursorVariant.White)
+        new(UiText.Get("🐈‍⬛ Чёрный кот (золотые глаза)"), CatCursorVariant.Black),
+        new(UiText.Get("🐈 Рыжий полосатый кот"), CatCursorVariant.Orange),
+        new(UiText.Get("🤍 Белый кот (голубые глаза)"), CatCursorVariant.White)
     ];
 
     public IReadOnlyList<ChoiceItem<CatCursorMode>> CatCursorModeChoices { get; } =
     [
-        new("Кот вместо стрелки (микро-точка)", CatCursorMode.ReplaceArrowWithDot),
-        new("Компаньон рядом с курсором", CatCursorMode.CompanionNearCursor)
+        new(UiText.Get("Кот вместо стрелки (микро-точка)"), CatCursorMode.ReplaceArrowWithDot),
+        new(UiText.Get("Компаньон рядом с курсором"), CatCursorMode.CompanionNearCursor)
     ];
 
     public IReadOnlyList<ChoiceItem<TaskbarDisplayMode>> TaskbarDisplayModeChoices { get; } =
     [
-        new("Иконка, имя и %", TaskbarDisplayMode.IconNamePercent),
-        new("Иконка и %", TaskbarDisplayMode.IconPercent),
-        new("Компактный (индикатор и %)", TaskbarDisplayMode.Compact)
+        new(UiText.Get("Иконка, имя и %"), TaskbarDisplayMode.IconNamePercent),
+        new(UiText.Get("Иконка и %"), TaskbarDisplayMode.IconPercent),
+        new(UiText.Get("Компактный (индикатор и %)"), TaskbarDisplayMode.Compact)
     ];
 
     public IReadOnlyList<ChoiceItem<int>> PollingIntervalChoices { get; } =
     [
-        new("5 секунд", 5),
-        new("10 секунд", 10),
-        new("15 секунд", 15),
-        new("30 секунд", 30),
-        new("1 минута", 60),
-        new("2 минуты", 120),
-        new("5 минут", 300)
+        new(UiText.Get("5 секунд"), 5),
+        new(UiText.Get("10 секунд"), 10),
+        new(UiText.Get("15 секунд"), 15),
+        new(UiText.Get("30 секунд"), 30),
+        new(UiText.Get("1 минута"), 60),
+        new(UiText.Get("2 минуты"), 120),
+        new(UiText.Get("5 минут"), 300)
     ];
 
     public IReadOnlyList<ChoiceItem<int>> LowBatteryThresholdChoices { get; } =
@@ -176,52 +177,52 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<ChoiceItem<NetworkSpeedUnit>> NetworkSpeedUnitChoices { get; } =
     [
-        new("КБ/с · МБ/с", NetworkSpeedUnit.BytesPerSecond),
-        new("Кбит/с · Мбит/с", NetworkSpeedUnit.BitsPerSecond)
+        new(UiText.Get("КБ/с · МБ/с"), NetworkSpeedUnit.BytesPerSecond),
+        new(UiText.Get("Кбит/с · Мбит/с"), NetworkSpeedUnit.BitsPerSecond)
     ];
 
     public IReadOnlyList<ChoiceItem<SnowIntensity>> SnowIntensityChoices { get; } =
     [
-        new("Лёгкий снежок", SnowIntensity.Light),
-        new("Средний снегопад", SnowIntensity.Medium),
-        new("Настоящая метель", SnowIntensity.Blizzard)
+        new(UiText.Get("Лёгкий снежок"), SnowIntensity.Light),
+        new(UiText.Get("Средний снегопад"), SnowIntensity.Medium),
+        new(UiText.Get("Настоящая метель"), SnowIntensity.Blizzard)
     ];
 
     public IReadOnlyList<ChoiceItem<GarlandMode>> GarlandModeChoices { get; } =
     [
-        new("Мерцание огоньков", GarlandMode.Twinkle),
-        new("Бегущая волна", GarlandMode.Wave),
-        new("Тёплый золотой свет", GarlandMode.WarmGlow)
+        new(UiText.Get("Мерцание огоньков"), GarlandMode.Twinkle),
+        new(UiText.Get("Бегущая волна"), GarlandMode.Wave),
+        new(UiText.Get("Тёплый золотой свет"), GarlandMode.WarmGlow)
     ];
 
     public IReadOnlyList<ChoiceItem<SnowplowVehicle>> SnowplowVehicleChoices { get; } =
     [
-        new("Трактор", SnowplowVehicle.Tractor),
-        new("Ретро-трактор", SnowplowVehicle.RetroTractor),
-        new("Снегоход", SnowplowVehicle.Snowmobile),
-        new("Пингвин с лопатой", SnowplowVehicle.Penguin),
-        new("Своя картинка (фото)", SnowplowVehicle.CustomImage)
+        new(UiText.Get("Трактор"), SnowplowVehicle.Tractor),
+        new(UiText.Get("Ретро-трактор"), SnowplowVehicle.RetroTractor),
+        new(UiText.Get("Снегоход"), SnowplowVehicle.Snowmobile),
+        new(UiText.Get("Пингвин с лопатой"), SnowplowVehicle.Penguin),
+        new(UiText.Get("Своя картинка (фото)"), SnowplowVehicle.CustomImage)
     ];
 
     public IReadOnlyList<ChoiceItem<WinterWallpaperScene>> WinterWallpaperChoices { get; } =
     [
-        new("Выключены (ваши обои)", WinterWallpaperScene.None),
-        new("Домик в зимнем лесу", WinterWallpaperScene.CabinInForest),
-        new("Зимнее крыльцо", WinterWallpaperScene.WinterPorch)
+        new(UiText.Get("Выключены (ваши обои)"), WinterWallpaperScene.None),
+        new(UiText.Get("Домик в зимнем лесу"), WinterWallpaperScene.CabinInForest),
+        new(UiText.Get("Зимнее крыльцо"), WinterWallpaperScene.WinterPorch)
     ];
 
     public IReadOnlyList<ChoiceItem<WinterWallpaperLayerMode>> WinterWallpaperLayerChoices { get; } =
     [
-        new("Авто (рекомендуется)", WinterWallpaperLayerMode.Auto),
-        new("Под всеми окнами (поверх Wallpaper Engine)", WinterWallpaperLayerMode.BehindAllWindows),
-        new("За иконками рабочего стола (Progman)", WinterWallpaperLayerMode.BehindDesktopIcons)
+        new(UiText.Get("Авто (рекомендуется)"), WinterWallpaperLayerMode.Auto),
+        new(UiText.Get("Под всеми окнами (поверх Wallpaper Engine)"), WinterWallpaperLayerMode.BehindAllWindows),
+        new(UiText.Get("За иконками рабочего стола (Progman)"), WinterWallpaperLayerMode.BehindDesktopIcons)
     ];
 
     public IReadOnlyList<ChoiceItem<WinterCursorTool>> WinterCursorToolChoices { get; } =
     [
-        new("🧤 Варежка (смахивать снег)", WinterCursorTool.Mitten),
-        new("⛄ Снежки (катать и лепить)", WinterCursorTool.Snowball),
-        new("🧹 Лопата (широкая уборка)", WinterCursorTool.Shovel)
+        new(UiText.Get("🧤 Варежка (смахивать снег)"), WinterCursorTool.Mitten),
+        new(UiText.Get("⛄ Снежки (катать и лепить)"), WinterCursorTool.Snowball),
+        new(UiText.Get("🧹 Лопата (широкая уборка)"), WinterCursorTool.Shovel)
     ];
 
     public DeviceControlViewModel? DeviceControl { get; set; }
@@ -438,14 +439,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public string CurrentSectionBreadcrumb =>
-        _isAudioView ? "Аудиоцентр" :
-        _isNotesView ? "Заметки и QR-код" :
-        _isControlView ? "Управление и профили" :
-        _isWinterView ? "Зима на рабочем столе" :
-        _isPcRgbView ? "RGB Подсветка ПК" :
-        _isCustomizationView ? "Кастомизация Windows 11" :
-        _isSettingsView ? "Настройки" :
-        "Устройства";
+        _isAudioView ? UiText.Get("Аудиоцентр") :
+        _isNotesView ? UiText.Get("Заметки и QR-код") :
+        _isControlView ? UiText.Get("Управление и профили") :
+        _isWinterView ? UiText.Get("Зима на рабочем столе") :
+        _isPcRgbView ? UiText.Get("RGB Подсветка ПК") :
+        _isCustomizationView ? UiText.Get("Кастомизация Windows 11") :
+        _isSettingsView ? UiText.Get("Настройки") :
+        UiText.Get("Устройства");
 
     private void RaiseNavigationChanged()
     {
@@ -509,14 +510,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool HasLowBatteryDevices => _lowBatteryCount > 0;
     public bool HasChargingDevices => _chargingCount > 0;
     public string BatteryHealthSummaryText =>
-        _connectedCount == 0 ? "Нет активных" :
-        _lowBatteryCount > 0 ? $"Низкий заряд: {_lowBatteryCount}" :
-        "Заряд в норме";
-    public string ChargingSummaryText => $"Заряжается: {_chargingCount}";
+        _connectedCount == 0 ? UiText.Get("Нет активных") :
+        _lowBatteryCount > 0 ? UiText.Format("Низкий заряд: {0}", _lowBatteryCount) :
+        UiText.Get("Заряд в норме");
+    public string ChargingSummaryText => UiText.Format("Заряжается: {0}", _chargingCount);
 
     // === Sidebar Quick Theme Toggle ===
     public string QuickThemeGlyph => _themeService.IsDarkTheme ? "\uE706" : "\uE708";
-    public string QuickThemeLabel => _themeService.IsDarkTheme ? "Светлая тема" : "Тёмная тема";
+    public string QuickThemeLabel => _themeService.IsDarkTheme ? UiText.Get("Светлая тема") : UiText.Get("Тёмная тема");
 
     public bool IsFlyoutDevicesTab
     {
@@ -638,7 +639,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsUpdateBannerVisible => _availableUpdate is not null && !_isUpdateBannerDismissed;
 
     public string AvailableUpdateTitle => _availableUpdate is not null
-        ? $"Доступно обновление v{_availableUpdate.Version.ToString(3)}"
+        ? UiText.Format("Доступно обновление v{0}", _availableUpdate.Version.ToString(3))
         : string.Empty;
 
     public string AvailableUpdateSummary
@@ -647,7 +648,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (_availableUpdate is null) return string.Empty;
             if (string.IsNullOrWhiteSpace(_availableUpdate.ReleaseNotes))
-                return "Нажмите «Обновить сейчас» для автоматической загрузки и установки.";
+                return UiText.Get("Нажмите «Обновить сейчас» для автоматической загрузки и установки.");
 
             var lines = _availableUpdate.ReleaseNotes
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
@@ -658,7 +659,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 .ToList();
 
             if (lines.Count > 0)
-                return "Что нового:\n" + string.Join("\n", lines);
+                return UiText.Get("Что нового:\n") + string.Join("\n", lines);
 
             var firstLine = _availableUpdate.ReleaseNotes
                 .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
@@ -675,12 +676,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _isWhatsNewBannerVisible, value);
     }
 
-    public string WhatsNewTitle => $"Что нового в {UpdateService.CurrentVersionDisplay}";
+    public string WhatsNewTitle => UiText.Format("Что нового в {0}", UpdateService.CurrentVersionDisplay);
 
     public string WhatsNewHighlights =>
-        "• Виджет на панели задач Windows получил компактные индикаторы заряда и обновлённое оформление для светлой и тёмной панели.\n" +
-        "• Всплывающее окно обновлено: список устройств с индикаторами батареи, вкладки «Устройства» и «Аудио» и более плавные переходы.\n" +
-        "• Из виджета по-прежнему можно открыть микшер, изменить громкость колёсиком и быстро переключить звук.";
+        UiText.Get("• Английский язык теперь доступен в главном окне, в трее, на панели задач, в подсказках и уведомлениях.\n") +
+        UiText.Get("• Выберите язык в «Настройки → Общие и тема». Выбор применяется при следующем запуске.\n") +
+        UiText.Get("• Улучшено распознавание приёмников AJAZZ AK820 Pro и чтение заряда после пробуждения клавиатуры.");
 
     public void CheckAndShowPostUpdateWhatsNew()
     {
@@ -692,7 +693,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsWhatsNewBannerVisible = true;
             _notificationService?.NotifyPostUpdateWhatsNew(
                 current,
-                "Обновлены виджет на панели задач и его всплывающее окно с зарядом устройств и звуком.");
+                UiText.Get("Английский интерфейс и обновлённый опрос заряда AJAZZ AK820 Pro."));
         }
     }
 
@@ -754,9 +755,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public void ApplyHotkeyRegistrationStatus(HotkeyRegistrationStatus status)
     {
-        QrCodeHotkeyError = status.QrOk ? string.Empty : "Сочетание занято системой или другой программой";
-        QuickNoteHotkeyError = status.QuickNoteOk ? string.Empty : "Сочетание занято системой или другой программой";
-        ToggleAllNotesHotkeyError = status.ToggleNotesOk ? string.Empty : "Сочетание занято системой или другой программой";
+        QrCodeHotkeyError = status.QrOk ? string.Empty : UiText.Get("Сочетание занято системой или другой программой");
+        QuickNoteHotkeyError = status.QuickNoteOk ? string.Empty : UiText.Get("Сочетание занято системой или другой программой");
+        ToggleAllNotesHotkeyError = status.ToggleNotesOk ? string.Empty : UiText.Get("Сочетание занято системой или другой программой");
     }
 
     private void RaiseHotkeyDisplayChanged()
@@ -810,10 +811,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public string HeaderSubtitle => ConnectedCount switch
     {
-        0 => "Нет активных беспроводных устройств",
-        1 => "Подключено 1 устройство",
-        >= 2 and <= 4 => $"Подключено {ConnectedCount} устройства",
-        _ => $"Подключено {ConnectedCount} устройств"
+        0 => UiText.Get("Нет активных беспроводных устройств"),
+        1 => UiText.Get("Подключено 1 устройство"),
+        >= 2 and <= 4 => UiText.Format("Подключено {0} устройства", ConnectedCount),
+        _ => UiText.Format("Подключено {0} устройств", ConnectedCount)
     };
 
     // === Settings bindings (auto-saved immediately) ===
@@ -1004,6 +1005,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(QuickThemeGlyph));
             OnPropertyChanged(nameof(QuickThemeLabel));
+        }
+    }
+
+    public IReadOnlyList<ChoiceItem<AppLanguage>> LanguageChoices { get; } =
+    [
+        new("Русский", AppLanguage.Russian),
+        new("English", AppLanguage.English)
+    ];
+
+    public AppLanguage Language
+    {
+        get => _settingsService.Current.Language;
+        set
+        {
+            if (_settingsService.Current.Language == value) return;
+            _settingsService.Update(s => s.Language = value);
+            OnPropertyChanged();
         }
     }
 
@@ -1235,7 +1253,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool IsWinterDisabled => !_settingsService.Current.Winter.Enabled;
-    public string WinterStatusBadgeText => _settingsService.Current.Winter.Enabled ? "Вкл" : "Выкл";
+    public string WinterStatusBadgeText => _settingsService.Current.Winter.Enabled ? UiText.Get("Вкл") : UiText.Get("Выкл");
 
     public SnowIntensity WinterIntensity
     {
@@ -1402,7 +1420,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public string WinterCustomPlowImageName =>
         string.IsNullOrWhiteSpace(_settingsService.Current.Winter.CustomPlowImagePath)
-            ? "Файл не выбран (по умолчанию трактор)"
+            ? UiText.Get("Файл не выбран (по умолчанию трактор)")
             : System.IO.Path.GetFileName(_settingsService.Current.Winter.CustomPlowImagePath);
 
     public bool WinterRemoveCustomBackground
@@ -1477,7 +1495,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _isBluetoothEnabled = monitorService.IsBluetoothEnabled;
         _isTaskbarDark = themeService.IsTaskbarDark;
-        _updateStatusText = $"Текущая версия: {UpdateService.CurrentVersionDisplay}";
+        _updateStatusText = UiText.Format("Текущая версия: {0}", UpdateService.CurrentVersionDisplay);
 
         RefreshCommand = new RelayCommand(async () => await ExecuteRefreshAsync());
         ShowDevicesViewCommand = new RelayCommand(() => IsDevicesView = true);
@@ -1536,8 +1554,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Выберите фото или картинку для снегоуборщика (кот, друг, логотип)",
-                Filter = "Изображения (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|Все файлы (*.*)|*.*"
+                Title = UiText.Get("Выберите фото или картинку для снегоуборщика (кот, друг, логотип)"),
+                Filter = UiText.Get("Изображения (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|Все файлы (*.*)|*.*")
             };
             if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.FileName))
             {
@@ -1815,7 +1833,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         IsCheckingForUpdates = true;
         if (!silent)
-            UpdateStatusText = "Проверка обновлений на GitHub...";
+            UpdateStatusText = UiText.Get("Проверка обновлений на GitHub...");
 
         try
         {
@@ -1848,7 +1866,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         IsDownloadingUpdate = true;
         UpdateDownloadProgress = 0;
-        UpdateStatusText = "Загрузка обновления...";
+        UpdateStatusText = UiText.Get("Загрузка обновления...");
 
         try
         {
@@ -1856,8 +1874,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 UpdateDownloadProgress = p.Percent;
                 UpdateStatusText = p.TotalMb > 0
-                    ? $"Загрузка обновления: {p.Percent:F0}% ({p.DownloadedMb:F1} / {p.TotalMb:F1} МБ)"
-                    : $"Загрузка обновления: {p.DownloadedMb:F1} МБ";
+                    ? UiText.Format("Загрузка обновления: {0:F0}% ({1:F1} / {2:F1} МБ)", p.Percent, p.DownloadedMb, p.TotalMb)
+                    : UiText.Format("Загрузка обновления: {0:F1} МБ", p.DownloadedMb);
             });
 
             var (launched, msg) = await _updateService.DownloadAndLaunchInstallerAsync(_availableUpdate, progress);

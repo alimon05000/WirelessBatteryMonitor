@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -156,12 +157,12 @@ public partial class StickyNoteWindow : Window
         PinBtn.Foreground = _note.IsPinned
             ? AccentStrip.Background
             : (System.Windows.Media.Brush)FindResource("TextTertiaryBrush");
-        PinBtn.ToolTip = _note.IsPinned ? "Закреплено поверх окон (нажмите, чтобы открепить)" : "Не закреплено (нажмите, чтобы закрепить поверх окон)";
+        PinBtn.ToolTip = _note.IsPinned ? UiText.Get("Закреплено поверх окон (нажмите, чтобы открепить)") : UiText.Get("Не закреплено (нажмите, чтобы закрепить поверх окон)");
     }
 
     private void ApplyTemporaryVisual()
     {
-        TempBadgeBtn.Content = _note.IsTemporary ? "Временная" : "Постоянная";
+        TempBadgeBtn.Content = _note.IsTemporary ? UiText.Get("Временная") : UiText.Get("Постоянная");
         TempBadgeBtn.Opacity = _note.IsTemporary ? 1.0 : 0.78;
     }
 
@@ -175,7 +176,7 @@ public partial class StickyNoteWindow : Window
             TimerSetupBar.Visibility = Visibility.Collapsed;
 
         CollapseBtn.Content = _note.IsCollapsed ? "\uE70D" : "\uE70E";
-        CollapseBtn.ToolTip = _note.IsCollapsed ? "Развернуть заметку" : "Свернуть в полоску";
+        CollapseBtn.ToolTip = _note.IsCollapsed ? UiText.Get("Развернуть заметку") : UiText.Get("Свернуть в полоску");
 
         if (_note.IsCollapsed)
         {
@@ -290,7 +291,7 @@ public partial class StickyNoteWindow : Window
                 Height = 22,
                 FontSize = 9.5,
                 Content = "\uE8BB",
-                ToolTip = "Удалить задачу"
+                ToolTip = UiText.Get("Удалить задачу")
             };
             delBtn.Click += (_, _) =>
             {
@@ -329,7 +330,7 @@ public partial class StickyNoteWindow : Window
     private void ScheduleSave()
     {
         if (_isLoading) return;
-        SaveStatusText.Text = "Сохранение...";
+        SaveStatusText.Text = UiText.Get("Сохранение...");
         _saveDebounceTimer.Stop();
         _saveDebounceTimer.Start();
     }
@@ -346,7 +347,7 @@ public partial class StickyNoteWindow : Window
             _note.WindowHeight = Height;
 
         _notesService.UpdateNote(_note);
-        SaveStatusText.Text = "Автосохранено";
+        SaveStatusText.Text = UiText.Get("Автосохранено");
     }
 
     private void OnTextEdited(object sender, TextChangedEventArgs e)

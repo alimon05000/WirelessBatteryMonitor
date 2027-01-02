@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.IO;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Native;
@@ -239,7 +240,7 @@ internal sealed class LogitechHidppControlBackend
     {
         using var conn = OpenFullDuplex(hidPath);
         if (conn is null)
-            return (false, "Устройство Logitech недоступно или спит (пошевелите мышью).");
+            return (false, UiText.Get("Устройство Logitech недоступно или спит (пошевелите мышью)."));
 
         var applied = new List<string>();
         bool switchedToHostMode = false;
@@ -288,7 +289,7 @@ internal sealed class LogitechHidppControlBackend
                 if (resp.Success)
                 {
                     caps.CurrentPollingRateHz = LogitechControlParser.IntervalMsToHz(ms);
-                    applied.Add($"{caps.CurrentPollingRateHz} Гц");
+                    applied.Add(UiText.Format("{0} Гц", caps.CurrentPollingRateHz));
                 }
             }
         }
@@ -344,8 +345,8 @@ internal sealed class LogitechHidppControlBackend
         }
 
         return applied.Count > 0
-            ? (true, $"Применено к оборудованию: {string.Join(", ", applied)}")
-            : (false, "Не удалось записать параметры в устройство (убедитесь, что устройство активно).");
+            ? (true, UiText.Format("Применено к оборудованию: {0}", string.Join(", ", applied)))
+            : (false, UiText.Get("Не удалось записать параметры в устройство (убедитесь, что устройство активно)."));
     }
 
     public static (byte R, byte G, byte B) ParseHexColor(string? hex, int brightnessPercent)

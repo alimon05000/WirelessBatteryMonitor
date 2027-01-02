@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
@@ -44,10 +45,10 @@ public partial class MouseDiagnosticsPanel : System.Windows.Controls.UserControl
         if (hz > _peakHz) _peakHz = hz;
 
         double avgMs = hz > 0 ? 1000.0 / hz : 0;
-        CurrentHzText.Text = $"{hz} Гц";
-        PeakHzText.Text = $"{_peakHz} Гц";
-        AvgMsText.Text = avgMs > 0 ? $"{avgMs:0.0} мс" : "— мс";
-        PadStatusText.Text = $"Активный замер: {hz} Гц (пик {_peakHz} Гц)";
+        CurrentHzText.Text = UiText.Format("{0} Гц", hz);
+        PeakHzText.Text = UiText.Format("{0} Гц", _peakHz);
+        AvgMsText.Text = avgMs > 0 ? UiText.Format("{0:0.0} мс", avgMs) : UiText.Get("— мс");
+        PadStatusText.Text = UiText.Format("Активный замер: {0} Гц (пик {1} Гц)", hz, _peakHz);
     }
 
     private void OnPadMouseDown(object sender, MouseButtonEventArgs e)
@@ -62,17 +63,17 @@ public partial class MouseDiagnosticsPanel : System.Windows.Controls.UserControl
             case MouseButton.Left:
                 prevMs = _lastLeftClickMs;
                 _lastLeftClickMs = nowMs;
-                btnName = "ЛКМ";
+                btnName = UiText.Get("ЛКМ");
                 break;
             case MouseButton.Right:
                 prevMs = _lastRightClickMs;
                 _lastRightClickMs = nowMs;
-                btnName = "ПКМ";
+                btnName = UiText.Get("ПКМ");
                 break;
             case MouseButton.Middle:
                 prevMs = _lastMiddleClickMs;
                 _lastMiddleClickMs = nowMs;
-                btnName = "СКМ";
+                btnName = UiText.Get("СКМ");
                 break;
             default:
                 btnName = e.ChangedButton.ToString();
@@ -83,16 +84,16 @@ public partial class MouseDiagnosticsPanel : System.Windows.Controls.UserControl
         if (prevMs > 0)
         {
             double delta = nowMs - prevMs;
-            deltaText = $"{delta:0} мс";
+            deltaText = UiText.Format("{0:0} мс", delta);
             if (delta < 80.0)
             {
                 _faultyDoubleClicks++;
-                DoubleClickFaultText.Text = $"{_faultyDoubleClicks} (дребезг!)";
+                DoubleClickFaultText.Text = UiText.Format("{0} (дребезг!)", _faultyDoubleClicks);
                 DoubleClickFaultText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "BatteryRedBrush");
             }
         }
 
-        ClickDetailText.Text = $"Кликов: {_totalClicks} ({btnName}) · Интервал: {deltaText}";
+        ClickDetailText.Text = UiText.Format("Кликов: {0} ({1}) · Интервал: {2}", _totalClicks, btnName, deltaText);
         e.Handled = true;
     }
 
@@ -106,12 +107,12 @@ public partial class MouseDiagnosticsPanel : System.Windows.Controls.UserControl
         _lastRightClickMs = -1;
         _lastMiddleClickMs = -1;
 
-        CurrentHzText.Text = "0 Гц";
-        PeakHzText.Text = "0 Гц";
-        AvgMsText.Text = "— мс";
-        DoubleClickFaultText.Text = "0 (норма)";
+        CurrentHzText.Text = UiText.Get("0 Гц");
+        PeakHzText.Text = UiText.Get("0 Гц");
+        AvgMsText.Text = UiText.Get("— мс");
+        DoubleClickFaultText.Text = UiText.Get("0 (норма)");
         DoubleClickFaultText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "BatteryGreenBrush");
-        PadStatusText.Text = "Двигайте мышью здесь для замера Гц · Кликайте ЛКМ / ПКМ / СКМ для проверки микриков";
-        ClickDetailText.Text = "Кликов: 0 · Последний интервал: —";
+        PadStatusText.Text = UiText.Get("Двигайте мышью здесь для замера Гц · Кликайте ЛКМ / ПКМ / СКМ для проверки микриков");
+        ClickDetailText.Text = UiText.Get("Кликов: 0 · Последний интервал: —");
     }
 }

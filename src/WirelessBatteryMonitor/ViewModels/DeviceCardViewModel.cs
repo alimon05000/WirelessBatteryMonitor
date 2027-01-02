@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Windows.Media;
 using WirelessBatteryMonitor.Models;
 using Color = System.Windows.Media.Color;
@@ -146,13 +147,13 @@ public sealed class DeviceCardViewModel : ObservableObject
         get
         {
             if (!_isConnected)
-                return "Отключено";
+                return UiText.Get("Отключено");
 
             if (_batteryStatus == BatteryStatus.WiredNoBattery)
-                return "От кабеля";
+                return UiText.Get("От кабеля");
 
             if (!_batteryPercent.HasValue)
-                return "Заряд неизвестен";
+                return UiText.Get("Заряд неизвестен");
 
             return $"{_batteryPercent.Value}%";
         }
@@ -172,16 +173,16 @@ public sealed class DeviceCardViewModel : ObservableObject
     {
         get
         {
-            if (!_isConnected) return "Не в сети";
-            if (_batteryStatus == BatteryStatus.Charging) return "Заряжается";
-            if (_batteryStatus == BatteryStatus.Full) return "Полностью заряжено";
-            if (_batteryStatus == BatteryStatus.WiredNoBattery) return "Питание по USB";
-            if (!_batteryPercent.HasValue) return "API не передаёт заряд";
+            if (!_isConnected) return UiText.Get("Не в сети");
+            if (_batteryStatus == BatteryStatus.Charging) return UiText.Get("Заряжается");
+            if (_batteryStatus == BatteryStatus.Full) return UiText.Get("Полностью заряжено");
+            if (_batteryStatus == BatteryStatus.WiredNoBattery) return UiText.Get("Питание по USB");
+            if (!_batteryPercent.HasValue) return UiText.Get("API не передаёт заряд");
             return _batteryPercent.Value switch
             {
-                >= 70 => "Отличный заряд",
-                >= 30 => "Средний заряд",
-                _ => "Требуется зарядка"
+                >= 70 => UiText.Get("Отличный заряд"),
+                >= 30 => UiText.Get("Средний заряд"),
+                _ => UiText.Get("Требуется зарядка")
             };
         }
     }
@@ -208,7 +209,7 @@ public sealed class DeviceCardViewModel : ObservableObject
         }
     }
 
-    public string ConnectionStatusText => _isConnected ? "Подключено" : "Отключено";
+    public string ConnectionStatusText => _isConnected ? UiText.Get("Подключено") : UiText.Get("Отключено");
     public SolidColorBrush StatusDotBrush => _isConnected ? ConnectedDotBrush : DisconnectedDotBrush;
 
     public string LastUpdatedText
@@ -218,12 +219,12 @@ public sealed class DeviceCardViewModel : ObservableObject
             var reference = _lastBatteryUpdated ?? _lastUpdated;
             var elapsed = DateTimeOffset.Now - reference;
             if (elapsed.TotalSeconds < 10)
-                return "Обновлено только что";
+                return UiText.Get("Обновлено только что");
             if (elapsed.TotalSeconds < 60)
-                return $"Обновлено {(int)elapsed.TotalSeconds} сек. назад";
+                return UiText.Format("Обновлено {0} сек. назад", (int)elapsed.TotalSeconds);
             if (elapsed.TotalMinutes < 60)
-                return $"Обновлено {(int)elapsed.TotalMinutes} мин. назад";
-            return $"Обновлено в {reference:HH:mm}";
+                return UiText.Format("Обновлено {0} мин. назад", (int)elapsed.TotalMinutes);
+            return UiText.Format("Обновлено в {0:HH:mm}", reference);
         }
     }
 

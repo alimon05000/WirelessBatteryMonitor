@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -328,13 +329,13 @@ public sealed class WindhawkCustomizationService
             return new WindhawkApplyResult
             {
                 Success = false,
-                Message = "Windhawk не установлен. Нажмите «Установить Windhawk» выше."
+                Message = UiText.Get("Windhawk не установлен. Нажмите «Установить Windhawk» выше.")
             };
         }
 
         if (operations.Count == 0)
         {
-            return new WindhawkApplyResult { Success = true, Message = "Изменений нет." };
+            return new WindhawkApplyResult { Success = true, Message = UiText.Get("Изменений нет.") };
         }
 
         var currentStates = ReadInstalledMods(info);
@@ -353,7 +354,7 @@ public sealed class WindhawkCustomizationService
             Dictionary<string, CatalogModMetadata>? catalog = null;
             if (needsDownload)
             {
-                progress?.Report("Получение актуальных версий из каталога Windhawk...");
+                progress?.Report(UiText.Get("Получение актуальных версий из каталога Windhawk..."));
                 catalog = await TryFetchCatalogAsync(cancellationToken);
             }
 
@@ -394,7 +395,7 @@ public sealed class WindhawkCustomizationService
                         if (!string.IsNullOrWhiteSpace(meta.Architecture)) op.Architecture = meta.Architecture;
                     }
 
-                    progress?.Report($"Загрузка {desc.Title} v{op.Version}...");
+                    progress?.Report(UiText.Format("Загрузка {0} v{1}...", desc.Title, op.Version));
                     string dllUrl = $"{ModsBaseUrl}{op.ModId}/{op.Version}_64.dll";
                     byte[] dllBytes = await DownloadBytesWithRetryAsync(dllUrl, cancellationToken);
                     if (!WindhawkStorageHelper.IsValidPeDllBytes(dllBytes))
@@ -402,7 +403,7 @@ public sealed class WindhawkCustomizationService
                         return new WindhawkApplyResult
                         {
                             Success = false,
-                            Message = $"Не удалось проверить DLL для {desc.Title} (повреждённый ответ сервера)."
+                            Message = UiText.Format("Не удалось проверить DLL для {0} (повреждённый ответ сервера).", desc.Title)
                         };
                     }
 
@@ -441,7 +442,7 @@ public sealed class WindhawkCustomizationService
                 {
                     Success = true,
                     AppliedCount = 0,
-                    Message = "Все выбранные модули уже отключены."
+                    Message = UiText.Get("Все выбранные модули уже отключены.")
                 };
             }
 
@@ -459,12 +460,12 @@ public sealed class WindhawkCustomizationService
             // Direct execution when Portable mode or already Administrator; otherwise 1 single clean UAC self-elevation!
             if (info.IsPortable || IsRunningAsAdministrator())
             {
-                progress?.Report("Применение настроек в движок Windhawk...");
+                progress?.Report(UiText.Get("Применение настроек в движок Windhawk..."));
                 return await Task.Run(() => ExecutePlan(plan), cancellationToken);
             }
 
             await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(plan, JsonOptions), Encoding.UTF8, cancellationToken);
-            progress?.Report("Подтвердите запрос администратора (UAC) для применения настроек Windhawk...");
+            progress?.Report(UiText.Get("Подтвердите запрос администратора (UAC) для применения настроек Windhawk..."));
 
             string? selfExe = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(selfExe) || !File.Exists(selfExe))
@@ -472,7 +473,7 @@ public sealed class WindhawkCustomizationService
                 return new WindhawkApplyResult
                 {
                     Success = false,
-                    Message = "Не удалось определить путь к исполняемому файлу приложения."
+                    Message = UiText.Get("Не удалось определить путь к исполняемому файлу приложения.")
                 };
             }
 
@@ -492,7 +493,7 @@ public sealed class WindhawkCustomizationService
                     return new WindhawkApplyResult
                     {
                         Success = false,
-                        Message = "Не удалось запустить процесс применения настроек."
+                        Message = UiText.Get("Не удалось запустить процесс применения настроек.")
                     };
                 }
 
@@ -507,21 +508,21 @@ public sealed class WindhawkCustomizationService
                 }
 
                 return proc.ExitCode == 0
-                    ? new WindhawkApplyResult { Success = true, AppliedCount = preparedOps.Count, Message = "Настройки применены." }
-                    : new WindhawkApplyResult { Success = false, Message = $"Ошибка применения (код {proc.ExitCode})." };
+                    ? new WindhawkApplyResult { Success = true, AppliedCount = preparedOps.Count, Message = UiText.Get("Настройки применены.") }
+                    : new WindhawkApplyResult { Success = false, Message = UiText.Format("Ошибка применения (код {0}).", proc.ExitCode) };
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
                 return new WindhawkApplyResult
                 {
                     Success = false,
-                    Message = "Отменено пользователем (запрос прав администратора UAC был отклонён)."
+                    Message = UiText.Get("Отменено пользователем (запрос прав администратора UAC был отклонён).")
                 };
             }
         }
         catch (OperationCanceledException)
         {
-            return new WindhawkApplyResult { Success = false, Message = "Операция отменена." };
+            return new WindhawkApplyResult { Success = false, Message = UiText.Get("Операция отменена.") };
         }
         catch (Exception ex)
         {
@@ -529,7 +530,7 @@ public sealed class WindhawkCustomizationService
             return new WindhawkApplyResult
             {
                 Success = false,
-                Message = $"Ошибка: {ex.Message}"
+                Message = UiText.Format("Ошибка: {0}", ex.Message)
             };
         }
         finally
@@ -555,7 +556,7 @@ public sealed class WindhawkCustomizationService
         {
             if (!File.Exists(planPath))
             {
-                result = new WindhawkApplyResult { Success = false, Message = "Файл плана не найден." };
+                result = new WindhawkApplyResult { Success = false, Message = UiText.Get("Файл плана не найден.") };
             }
             else
             {
@@ -563,12 +564,12 @@ public sealed class WindhawkCustomizationService
                 var plan = JsonSerializer.Deserialize<WindhawkApplyPlan>(json, JsonOptions);
                 result = plan is not null
                     ? ExecutePlan(plan)
-                    : new WindhawkApplyResult { Success = false, Message = "Некорректный формат плана." };
+                    : new WindhawkApplyResult { Success = false, Message = UiText.Get("Некорректный формат плана.") };
             }
         }
         catch (Exception ex)
         {
-            result = new WindhawkApplyResult { Success = false, Message = $"Ошибка применения: {ex.Message}" };
+            result = new WindhawkApplyResult { Success = false, Message = UiText.Format("Ошибка применения: {0}", ex.Message) };
         }
 
         try
@@ -655,13 +656,13 @@ public sealed class WindhawkCustomizationService
 
             result.Success = true;
             result.Message = result.AppliedCount == 1
-                ? "Настройки модуля успешно применены в Windhawk!"
-                : $"Успешно применено модулей: {result.AppliedCount}. Эффекты активны!";
+                ? UiText.Get("Настройки модуля успешно применены в Windhawk!")
+                : UiText.Format("Успешно применено модулей: {0}. Эффекты активны!", result.AppliedCount);
         }
         catch (Exception ex)
         {
             result.Success = false;
-            result.Message = $"Ошибка записи настроек Windhawk: {ex.Message}";
+            result.Message = UiText.Format("Ошибка записи настроек Windhawk: {0}", ex.Message);
         }
 
         return result;
@@ -674,7 +675,7 @@ public sealed class WindhawkCustomizationService
         string modKeyPath = $@"{baseSubKey}\Engine\Mods\{op.ModId}";
 
         using var modKey = rootHive.CreateSubKey(modKeyPath, writable: true)
-            ?? throw new InvalidOperationException($"Не удалось открыть ключ реестра {modKeyPath}.");
+            ?? throw new InvalidOperationException(UiText.Format("Не удалось открыть ключ реестра {0}.", modKeyPath));
 
         if (!string.IsNullOrWhiteSpace(op.TargetDllFileName))
         {
@@ -827,7 +828,7 @@ public sealed class WindhawkCustomizationService
     {
         try
         {
-            progress?.Report("Поиск последней официальной версии Windhawk на GitHub...");
+            progress?.Report(UiText.Get("Поиск последней официальной версии Windhawk на GitHub..."));
             string json = await SharedHttp.GetStringAsync(WindhawkLatestReleaseApi, cancellationToken);
             using var doc = JsonDocument.Parse(json);
 
@@ -848,17 +849,17 @@ public sealed class WindhawkCustomizationService
             }
 
             if (string.IsNullOrWhiteSpace(downloadUrl))
-                return (false, "Не удалось найти установщик windhawk_setup.exe в последнем релизе GitHub.");
+                return (false, UiText.Get("Не удалось найти установщик windhawk_setup.exe в последнем релизе GitHub."));
 
-            progress?.Report($"Загрузка официального установщика Windhawk {tag}...");
+            progress?.Report(UiText.Format("Загрузка официального установщика Windhawk {0}...", tag));
             byte[] setupBytes = await DownloadBytesWithRetryAsync(downloadUrl, cancellationToken);
             if (!WindhawkStorageHelper.IsValidPeDllBytes(setupBytes))
-                return (false, "Загруженный файл установщика повреждён.");
+                return (false, UiText.Get("Загруженный файл установщика повреждён."));
 
             string setupPath = Path.Combine(Path.GetTempPath(), $"windhawk_setup_{Guid.NewGuid():N}.exe");
             await File.WriteAllBytesAsync(setupPath, setupBytes, cancellationToken);
 
-            progress?.Report("Запуск мастера установки Windhawk... После завершения нажмите «Обновить».");
+            progress?.Report(UiText.Get("Запуск мастера установки Windhawk... После завершения нажмите «Обновить»."));
             using var proc = Process.Start(new ProcessStartInfo
             {
                 FileName = setupPath,
@@ -869,15 +870,15 @@ public sealed class WindhawkCustomizationService
                 await proc.WaitForExitAsync(cancellationToken);
 
             try { File.Delete(setupPath); } catch { }
-            return (true, "Установка Windhawk завершена! Теперь можно применить темы Liquid Glass.");
+            return (true, UiText.Get("Установка Windhawk завершена! Теперь можно применить темы Liquid Glass."));
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            return (false, "Установка Windhawk отменена пользователем.");
+            return (false, UiText.Get("Установка Windhawk отменена пользователем."));
         }
         catch (Exception ex)
         {
-            return (false, $"Не удалось загрузить Windhawk: {ex.Message}");
+            return (false, UiText.Format("Не удалось загрузить Windhawk: {0}", ex.Message));
         }
     }
 

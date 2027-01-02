@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -72,10 +73,10 @@ public sealed class OpenRgbEngineManager
     {
         try
         {
-            progress?.Report("Ищем актуальный официальный релиз OpenRGB (Windows x64)...");
+            progress?.Report(UiText.Get("Ищем актуальный официальный релиз OpenRGB (Windows x64)..."));
             (string zipUrl, string releaseLabel) = await ResolveLatestWindows64ZipUrlAsync(ct).ConfigureAwait(false);
 
-            progress?.Report($"Скачиваем {releaseLabel}...");
+            progress?.Report(UiText.Format("Скачиваем {0}...", releaseLabel));
             string tempZip = Path.Combine(Path.GetTempPath(), $"wbm_openrgb_{Guid.NewGuid():N}.zip");
             string stagingDir = Path.Combine(Path.GetTempPath(), $"wbm_openrgb_extract_{Guid.NewGuid():N}");
 
@@ -102,19 +103,19 @@ public sealed class OpenRgbEngineManager
                             if (pct != lastPercent && (pct % 5 == 0 || pct == 100))
                             {
                                 lastPercent = pct;
-                                progress?.Report($"Скачивание {releaseLabel}: {pct}% ({downloaded / 1024.0 / 1024.0:F1} МБ)...");
+                                progress?.Report(UiText.Format("Скачивание {0}: {1}% ({2:F1} МБ)...", releaseLabel, pct, downloaded / 1024.0 / 1024.0));
                             }
                         }
                     }
                 }
 
-                progress?.Report("Распаковываем универсальный движок OpenRGB...");
+                progress?.Report(UiText.Get("Распаковываем универсальный движок OpenRGB..."));
                 Directory.CreateDirectory(stagingDir);
                 ZipFile.ExtractToDirectory(tempZip, stagingDir, overwriteFiles: true);
 
                 string? extractedExe = Directory.GetFiles(stagingDir, "OpenRGB.exe", SearchOption.AllDirectories).FirstOrDefault();
                 if (string.IsNullOrWhiteSpace(extractedExe))
-                    return (false, "В скачанном архиве не найден OpenRGB.exe.", null);
+                    return (false, UiText.Get("В скачанном архиве не найден OpenRGB.exe."), null);
 
                 string sourceRoot = Path.GetDirectoryName(extractedExe)!;
                 Directory.CreateDirectory(ManagedInstallRoot);
@@ -122,10 +123,10 @@ public sealed class OpenRgbEngineManager
 
                 string targetExe = Path.Combine(ManagedInstallRoot, "OpenRGB.exe");
                 if (!File.Exists(targetExe))
-                    return (false, "Не удалось скопировать OpenRGB.exe в локальный каталог.", null);
+                    return (false, UiText.Get("Не удалось скопировать OpenRGB.exe в локальный каталог."), null);
 
-                progress?.Report($"Готово! {releaseLabel} установлен.");
-                return (true, $"{releaseLabel} успешно установлен.", targetExe);
+                progress?.Report(UiText.Format("Готово! {0} установлен.", releaseLabel));
+                return (true, UiText.Format("{0} успешно установлен.", releaseLabel), targetExe);
             }
             finally
             {
@@ -135,12 +136,12 @@ public sealed class OpenRgbEngineManager
         }
         catch (OperationCanceledException)
         {
-            return (false, "Установка OpenRGB отменена.", null);
+            return (false, UiText.Get("Установка OpenRGB отменена."), null);
         }
         catch (Exception ex)
         {
             LogService.Warn($"OpenRGB download/install error: {ex.Message}");
-            return (false, $"Не удалось скачать OpenRGB: {ex.Message}", null);
+            return (false, UiText.Format("Не удалось скачать OpenRGB: {0}", ex.Message), null);
         }
     }
 
@@ -148,7 +149,7 @@ public sealed class OpenRgbEngineManager
     {
         var info = DetectInstallation();
         if (!info.IsInstalled || string.IsNullOrWhiteSpace(info.ExePath))
-            return (false, "OpenRGB ещё не установлен.");
+            return (false, UiText.Get("OpenRGB ещё не установлен."));
 
         try
         {
@@ -169,8 +170,8 @@ public sealed class OpenRgbEngineManager
                 _launchedProcessId = proc.Id;
 
             return (true, runAsAdmin
-                ? "Движок OpenRGB запущен с правами администратора (полный доступ к плате, кулерам, ОЗУ и видеокарте)."
-                : "Движок OpenRGB запущен в фоне.");
+                ? UiText.Get("Движок OpenRGB запущен с правами администратора (полный доступ к плате, кулерам, ОЗУ и видеокарте).")
+                : UiText.Get("Движок OpenRGB запущен в фоне."));
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
@@ -178,12 +179,12 @@ public sealed class OpenRgbEngineManager
             if (runAsAdmin)
                 return LaunchSdkServer(port, runAsAdmin: false);
 
-            return (false, "Запуск OpenRGB отменён пользователем.");
+            return (false, UiText.Get("Запуск OpenRGB отменён пользователем."));
         }
         catch (Exception ex)
         {
             LogService.Warn($"Failed to start OpenRGB server: {ex.Message}");
-            return (false, $"Ошибка запуска OpenRGB: {ex.Message}");
+            return (false, UiText.Format("Ошибка запуска OpenRGB: {0}", ex.Message));
         }
     }
 

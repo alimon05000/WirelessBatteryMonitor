@@ -1,5 +1,11 @@
 namespace WirelessBatteryMonitor.Models;
 
+public enum AppLanguage
+{
+    Russian = 0,
+    English = 1
+}
+
 public enum AppTheme
 {
     System = 0,
@@ -69,6 +75,7 @@ public sealed class AppSettings
     public HotkeyBinding ToggleAllNotesHotkey { get; set; } = new() { Ctrl = true, Alt = true, VirtualKey = 0x48 }; // Ctrl + Alt + H
 
     // Appearance & macOS Tactile Motion
+    public AppLanguage Language { get; set; } = AppLanguage.Russian;
     public AppTheme Theme { get; set; } = AppTheme.System;
     public bool MacOsAnimationsEnabled { get; set; } = true;
     public bool TactileSoundFeedback { get; set; } = true;
@@ -110,6 +117,8 @@ public sealed class AppSettings
         QrCodeHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x51 };
         QuickNoteHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x4E };
         ToggleAllNotesHotkey ??= new HotkeyBinding { Ctrl = true, Alt = true, VirtualKey = 0x48 };
+        if (!Enum.IsDefined(Language))
+            Language = AppLanguage.Russian;
         if (!Enum.IsDefined(typeof(AppTheme), Theme))
             Theme = AppTheme.System;
         Winter ??= new WinterDesktopSettings();

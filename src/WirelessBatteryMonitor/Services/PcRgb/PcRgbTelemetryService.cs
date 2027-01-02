@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -107,7 +108,7 @@ public sealed class PcRgbTelemetryService : IDisposable
             }
         }
         catch { }
-        return "Не определена";
+        return UiText.Get("Не определена");
     }
 
     private static string ReadGpusFromRegistry()
@@ -139,7 +140,7 @@ public sealed class PcRgbTelemetryService : IDisposable
                 return string.Join(" · ", gpus.Distinct());
         }
         catch { }
-        return "Не определена";
+        return UiText.Get("Не определена");
     }
 
     private static string ReadMemorySummary()
@@ -157,11 +158,11 @@ public sealed class PcRgbTelemetryService : IDisposable
                     cpu = (cpuKey?.GetValue("ProcessorNameString") as string ?? string.Empty).Trim();
                 }
                 catch { }
-                return string.IsNullOrWhiteSpace(cpu) ? $"{gb} ГБ ОЗУ" : $"{gb} ГБ ОЗУ · {cpu}";
+                return string.IsNullOrWhiteSpace(cpu) ? UiText.Format("{0} ГБ ОЗУ", gb) : UiText.Format("{0} ГБ ОЗУ · {1}", gb, cpu);
             }
         }
         catch { }
-        return "Не определена";
+        return UiText.Get("Не определена");
     }
 
     private static string ShortenVendor(string mfg)

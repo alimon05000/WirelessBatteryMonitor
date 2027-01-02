@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using WirelessBatteryMonitor.Models;
 
 namespace WirelessBatteryMonitor.ViewModels;
@@ -44,7 +45,7 @@ public sealed class DevicePreferenceViewModel : ObservableObject
 
     public string IconGlyph => _deviceType.ToFluentGlyph();
     public string TypeLabel => _deviceType.ToRussianLabel();
-    public string StatusLabel => _isConnected ? "Подключено" : "Не в сети";
+    public string StatusLabel => _isConnected ? UiText.Get("Подключено") : UiText.Get("Не в сети");
 
     public bool ShowInMainWindow
     {

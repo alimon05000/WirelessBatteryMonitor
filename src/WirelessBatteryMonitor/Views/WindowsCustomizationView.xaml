@@ -1,5 +1,6 @@
 <UserControl x:Class="WirelessBatteryMonitor.Views.WindowsCustomizationView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:loc="clr-namespace:WirelessBatteryMonitor.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
              FontFamily="{StaticResource PrimaryFont}">
@@ -14,10 +15,10 @@
             <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}"/>
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
             <Style.Triggers>
-                <Trigger Property="Tag" Value="Активен">
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}"/>
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource BatteryGreenBrush}"/>
-                </Trigger>
+                </DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
@@ -40,7 +41,7 @@
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="LIQUID GLASS · WINDOWS 11" Style="{StaticResource SectionEyebrowStyle}" FontSize="10.5" Margin="0,0,0,4"/>
                             <WrapPanel Orientation="Horizontal">
-                                <TextBlock Text="Кастомизация Windows 11"
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.002}"
                                            Style="{StaticResource PageTitle}"
                                            VerticalAlignment="Center"/>
                                 <Border CornerRadius="8" Padding="9,3" Margin="12,0,0,0" VerticalAlignment="Center">
@@ -79,7 +80,7 @@
                         <Button Grid.Column="1"
                                 Style="{StaticResource IconButtonStyle}"
                                 Content="&#xE72C;"
-                                ToolTip="Обновить статус модулей Windhawk"
+                                ToolTip="{loc:Text WindowsCustomizationView.003}"
                                 VerticalAlignment="Center"
                                 IsEnabled="{Binding IsNotBusy}"
                                 Command="{Binding RefreshStatusCommand}"/>
@@ -91,11 +92,11 @@
                                 Padding="15,8" Margin="0,0,8,6"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
                                 IsEnabled="{Binding IsNotBusy}"
-                                ToolTip="Установить и включить все 5 модулей: LiquidGlass 2 (Панель задач и Пуск), WindowGlass (Уведомления), macOS Dock Animation и LiquidGlass + Blur (Проводник)"
+                                ToolTip="{loc:Text WindowsCustomizationView.004}"
                                 Command="{Binding ApplyLiquidGlassPackCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE734;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Применить набор Liquid Glass (все 5)" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.005}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
 
@@ -103,20 +104,20 @@
                                 Padding="13,8" Margin="0,0,8,6"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
                                 IsEnabled="{Binding IsNotBusy}"
-                                ToolTip="Применить текущие переключатели и выбранные темы со всех 5 карточек одним нажатием"
+                                ToolTip="{loc:Text WindowsCustomizationView.006}"
                                 Command="{Binding ApplyAllChangesCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE73E;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="Применить выбранное" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.007}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
 
-                        <Button Content="Отключить все 5"
+                        <Button Content="{loc:Text WindowsCustomizationView.008}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="12,8" Margin="0,0,8,6"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
                                 IsEnabled="{Binding IsNotBusy}"
-                                ToolTip="Безопасно выключить все 5 стилей и вернуть стандартный вид Windows 11"
+                                ToolTip="{loc:Text WindowsCustomizationView.009}"
                                 Command="{Binding DisableAllModsCommand}"/>
 
                         <Button Style="{StaticResource AccentButtonStyle}"
@@ -126,7 +127,7 @@
                                 Command="{Binding InstallWindhawkCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE896;" FontFamily="{StaticResource FluentIconFont}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Установить Windhawk (официальный)" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.010}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
 
@@ -134,15 +135,15 @@
                                 Padding="11,8" Margin="0,0,8,6"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
                                 IsEnabled="{Binding IsNotBusy}"
-                                ToolTip="Перезапустить explorer.exe, чтобы Проводник и панель задач сразу перерисовали все стили"
+                                ToolTip="{loc:Text WindowsCustomizationView.011}"
                                 Command="{Binding RestartExplorerCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE777;" FontFamily="{StaticResource FluentIconFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="Перезапустить Проводник" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.012}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
 
-                        <Button Content="Открыть Windhawk"
+                        <Button Content="{loc:Text WindowsCustomizationView.013}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="11,8" Margin="0,0,0,6"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
@@ -165,11 +166,11 @@
                     <TextBlock Text="&#xE708;" FontFamily="{StaticResource FluentIconFont}" FontSize="15"
                                Foreground="{DynamicResource BatteryYellowBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Text="Рекомендуется тёмная тема Windows 11" FontSize="13" FontWeight="SemiBold"/>
-                        <TextBlock Text="Темы LiquidGlass 2 для панели задач и «Пуска» созданы для тёмного режима Windows — в светлом режиме стекло может выглядеть бледнее."
+                        <TextBlock Text="{loc:Text WindowsCustomizationView.014}" FontSize="13" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text WindowsCustomizationView.015}"
                                    FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <Button Grid.Column="2" Content="Включить тёмную тему"
+                    <Button Grid.Column="2" Content="{loc:Text WindowsCustomizationView.016}"
                             Style="{StaticResource FluentButtonStyle}"
                             Padding="11,6" FontSize="12" VerticalAlignment="Center"
                             Command="{Binding EnableWindowsDarkModeCommand}"/>
@@ -226,19 +227,19 @@
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <WrapPanel Orientation="Horizontal">
-                                <TextBlock Text="1. Панель задач — Windows 11 Taskbar Styler" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding TaskbarStatusBadge}">
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.017}" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding TaskbarEnabled}">
                                     <TextBlock Text="{Binding TaskbarStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="Стеклянный macOS-стиль LiquidGlass 2, прозрачные всплывающие окна и аккуратные островки панели задач."
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.018}"
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
 
-                        <Button Grid.Column="2" Content="Гайд"
+                        <Button Grid.Column="2" Content="{loc:Text WindowsCustomizationView.019}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
-                                ToolTip="Открыть официальную страницу LiquidGlass 2 на GitHub"
+                                ToolTip="{loc:Text WindowsCustomizationView.020}"
                                 Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding TaskbarGuideUrl}"/>
 
                         <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
@@ -255,7 +256,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Тема оформления панели задач" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.021}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding SelectedTaskbarTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
@@ -263,7 +264,7 @@
                                   ItemsSource="{Binding TaskbarThemes}"
                                   DisplayMemberPath="DisplayName"
                                   SelectedItem="{Binding SelectedTaskbarTheme, Mode=TwoWay}"/>
-                        <Button Grid.Column="2" Content="Применить"
+                        <Button Grid.Column="2" Content="{loc:Text DeviceControlView.018}"
                                 Style="{StaticResource FluentButtonStyle}" Padding="12,6" VerticalAlignment="Center"
                                 IsEnabled="{Binding IsNotBusy}"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
@@ -290,19 +291,19 @@
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <WrapPanel Orientation="Horizontal">
-                                <TextBlock Text="2. Меню «Пуск» — Windows 11 Start Menu Styler" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding StartMenuStatusBadge}">
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.022}" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding StartMenuEnabled}">
                                     <TextBlock Text="{Binding StartMenuStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="Стекло LiquidGlass 2 с плавным размытием для обновлённого меню «Пуск» и Поиска Windows 11 (24H2 / 25H2)."
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.023}"
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
 
-                        <Button Grid.Column="2" Content="Гайд"
+                        <Button Grid.Column="2" Content="{loc:Text WindowsCustomizationView.019}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
-                                ToolTip="Открыть официальную страницу LiquidGlass 2 для Пуска на GitHub"
+                                ToolTip="{loc:Text WindowsCustomizationView.024}"
                                 Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding StartMenuGuideUrl}"/>
 
                         <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
@@ -319,7 +320,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Тема меню «Пуск»" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.025}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding SelectedStartMenuTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
@@ -327,7 +328,7 @@
                                   ItemsSource="{Binding StartMenuThemes}"
                                   DisplayMemberPath="DisplayName"
                                   SelectedItem="{Binding SelectedStartMenuTheme, Mode=TwoWay}"/>
-                        <Button Grid.Column="2" Content="Применить"
+                        <Button Grid.Column="2" Content="{loc:Text DeviceControlView.018}"
                                 Style="{StaticResource FluentButtonStyle}" Padding="12,6" VerticalAlignment="Center"
                                 IsEnabled="{Binding IsNotBusy}"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
@@ -354,19 +355,19 @@
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <WrapPanel Orientation="Horizontal">
-                                <TextBlock Text="3. Центр уведомлений — Notification Center Styler" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding NotificationStatusBadge}">
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.026}" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding NotificationEnabled}">
                                     <TextBlock Text="{Binding NotificationStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="Стиль WindowGlass для центра уведомлений, календаря и панели быстрых настроек (Wi-Fi, звук, яркость)."
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.027}"
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
 
-                        <Button Grid.Column="2" Content="Гайд"
+                        <Button Grid.Column="2" Content="{loc:Text WindowsCustomizationView.019}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
-                                ToolTip="Открыть официальную страницу WindowGlass на GitHub"
+                                ToolTip="{loc:Text WindowsCustomizationView.028}"
                                 Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding NotificationGuideUrl}"/>
 
                         <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
@@ -383,7 +384,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Тема центра уведомлений" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.029}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding SelectedNotificationTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
@@ -391,7 +392,7 @@
                                   ItemsSource="{Binding NotificationThemes}"
                                   DisplayMemberPath="DisplayName"
                                   SelectedItem="{Binding SelectedNotificationTheme, Mode=TwoWay}"/>
-                        <Button Grid.Column="2" Content="Применить"
+                        <Button Grid.Column="2" Content="{loc:Text DeviceControlView.018}"
                                 Style="{StaticResource FluentButtonStyle}" Padding="12,6" VerticalAlignment="Center"
                                 IsEnabled="{Binding IsNotBusy}"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
@@ -405,8 +406,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Вариант стекла WindowGlass (Style constant)" FontSize="12.5" FontWeight="Medium"/>
-                            <TextBlock Text="Переключает фон между Glass, Translucent, Frosted и Acrylic без ручного редактирования кода" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.030}" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.031}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250"
                                   IsEnabled="{Binding IsNotBusy}"
@@ -435,19 +436,19 @@
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <WrapPanel Orientation="Horizontal">
-                                <TextBlock Text="4. Анимация дока — Taskbar Dock Animation" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding DockStatusBadge}">
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.032}" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding DockEnabled}">
                                     <TextBlock Text="{Binding DockStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="Плавное увеличение и мягкое раздвижение иконок на панели задач при наведении мыши, как в macOS Dock."
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.033}"
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
 
-                        <Button Grid.Column="2" Content="О моде"
+                        <Button Grid.Column="2" Content="{loc:Text WindowsCustomizationView.034}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
-                                ToolTip="Открыть страницу Taskbar Dock Animation"
+                                ToolTip="{loc:Text WindowsCustomizationView.035}"
                                 Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding DockGuideUrl}"/>
 
                         <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
@@ -465,7 +466,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="Кривая анимации" FontSize="12.5" FontWeight="Medium" Margin="0,0,0,5"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.036}" FontSize="12.5" FontWeight="Medium" Margin="0,0,0,5"/>
                             <ComboBox Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch"
                                       IsEnabled="{Binding IsNotBusy}"
                                       ItemsSource="{Binding DockCurves}"
@@ -473,7 +474,7 @@
                                       SelectedItem="{Binding SelectedDockCurve, Mode=TwoWay}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Какие кнопки анимировать" FontSize="12.5" FontWeight="Medium" Margin="0,0,0,5"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.037}" FontSize="12.5" FontWeight="Medium" Margin="0,0,0,5"/>
                             <ComboBox Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch"
                                       IsEnabled="{Binding IsNotBusy}"
                                       ItemsSource="{Binding DockExcludeModes}"
@@ -498,7 +499,7 @@
                         <!-- MaxScale -->
                         <StackPanel Grid.Row="0" Grid.Column="0">
                             <Grid Margin="0,0,0,3">
-                                <TextBlock Text="Максимальный масштаб" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.038}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <TextBlock Text="{Binding DockMaxScaleText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
                                            Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
                             </Grid>
@@ -509,7 +510,7 @@
                         <!-- EffectRadius -->
                         <StackPanel Grid.Row="0" Grid.Column="2">
                             <Grid Margin="0,0,0,3">
-                                <TextBlock Text="Радиус действия волны" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.039}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <TextBlock Text="{Binding DockEffectRadiusText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
                                            Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
                             </Grid>
@@ -520,7 +521,7 @@
                         <!-- SpacingFactor -->
                         <StackPanel Grid.Row="2" Grid.Column="0">
                             <Grid Margin="0,0,0,3">
-                                <TextBlock Text="Раздвижение соседних иконок" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.040}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <TextBlock Text="{Binding DockSpacingFactorText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
                                            Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
                             </Grid>
@@ -531,7 +532,7 @@
                         <!-- LerpSpeed -->
                         <StackPanel Grid.Row="2" Grid.Column="2">
                             <Grid Margin="0,0,0,3">
-                                <TextBlock Text="Плавность (скорость Lerp)" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.041}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <TextBlock Text="{Binding DockLerpSpeedText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
                                            Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
                             </Grid>
@@ -547,12 +548,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Отключить эффект «дыхания» (Bounce)" FontSize="12.5" FontWeight="Medium"/>
-                            <TextBlock Text="Убирает лёгкое покачивание иконки, когда курсор замер на ней" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.042}" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.043}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         </StackPanel>
                         <CheckBox Grid.Column="1" Style="{StaticResource FluentToggleSwitch}" Margin="0,0,12,0"
                                   IsEnabled="{Binding IsNotBusy}" IsChecked="{Binding DockDisableBounce, Mode=TwoWay}"/>
-                        <Button Grid.Column="2" Content="Применить"
+                        <Button Grid.Column="2" Content="{loc:Text DeviceControlView.018}"
                                 Style="{StaticResource FluentButtonStyle}" Padding="12,6" VerticalAlignment="Center"
                                 IsEnabled="{Binding IsNotBusy}"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
@@ -579,19 +580,19 @@
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <WrapPanel Orientation="Horizontal">
-                                <TextBlock Text="5. Проводник — Windows 11 File Explorer Styler" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding FileExplorerStatusBadge}">
+                                <TextBlock Text="{loc:Text WindowsCustomizationView.044}" TextWrapping="Wrap" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource ModStatusBadgeBorderStyle}" Tag="{Binding FileExplorerEnabled}">
                                     <TextBlock Text="{Binding FileExplorerStatusBadge}" FontSize="10.5" FontWeight="SemiBold"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="Стеклянный Проводник LiquidGlass с прозрачными вкладками, адресной строкой и фоновым размытием."
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.045}"
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
 
-                        <Button Grid.Column="2" Content="Гайд"
+                        <Button Grid.Column="2" Content="{loc:Text WindowsCustomizationView.019}"
                                 Style="{StaticResource FluentButtonStyle}"
                                 Padding="9,5" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center"
-                                ToolTip="Открыть официальную страницу LiquidGlass для Проводника на GitHub"
+                                ToolTip="{loc:Text WindowsCustomizationView.046}"
                                 Command="{Binding OpenGuideUrlCommand}" CommandParameter="{Binding FileExplorerGuideUrl}"/>
 
                         <CheckBox Grid.Column="3" Style="{StaticResource FluentToggleSwitch}"
@@ -608,7 +609,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Тема оформления Проводника" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.047}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding SelectedFileExplorerTheme.Hint}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250" Margin="0,0,8,0"
@@ -616,7 +617,7 @@
                                   ItemsSource="{Binding FileExplorerThemes}"
                                   DisplayMemberPath="DisplayName"
                                   SelectedItem="{Binding SelectedFileExplorerTheme, Mode=TwoWay}"/>
-                        <Button Grid.Column="2" Content="Применить"
+                        <Button Grid.Column="2" Content="{loc:Text DeviceControlView.018}"
                                 Style="{StaticResource FluentButtonStyle}" Padding="12,6" VerticalAlignment="Center"
                                 IsEnabled="{Binding IsNotBusy}"
                                 Visibility="{Binding IsWindhawkInstalled, Converter={StaticResource BoolToVis}}"
@@ -629,8 +630,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Эффект прозрачности фона (Translucent background effect)" FontSize="12.5" FontWeight="Medium"/>
-                            <TextBlock Text="Для LiquidGlass рекомендуется «Blur — AccentBlurBehind» (из официального гайда)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.048}" FontSize="12.5" FontWeight="Medium"/>
+                            <TextBlock Text="{loc:Text WindowsCustomizationView.049}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="250"
                                   IsEnabled="{Binding IsNotBusy}"
@@ -642,7 +643,7 @@
             </Border>
 
             <!-- Subtle Footer Note -->
-            <TextBlock Text="Совет: при включении новых модулей Windhawk автоматически загружает их официальные предкомпилированные x64-библиотеки (mods.windhawk.net). Стили для открытых окон Проводника применяются сразу к новым окнам или после кнопки «Перезапустить Проводник»."
+            <TextBlock Text="{loc:Text WindowsCustomizationView.050}"
                        FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="6,4,6,0"/>
         </StackPanel>
     </ScrollViewer>

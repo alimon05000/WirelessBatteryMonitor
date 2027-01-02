@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -211,21 +212,21 @@ public partial class CatCursorPlaygroundPanel : System.Windows.Controls.UserCont
 
     private static string GetStateRussianLabel(CatAnimationState s) => s switch
     {
-        CatAnimationState.Walk => "🐾 Идёт за курсором",
-        CatAnimationState.Run => "⚡ Бежит",
-        CatAnimationState.Sit => "🐱 Сидит и ждёт",
-        CatAnimationState.Sleep => "💤 Спит (Zzz)",
-        CatAnimationState.WakeUp => "🌅 Просыпается и потягивается",
-        CatAnimationState.LeftPaw => "👆 Удар левой лапкой (ЛКМ)",
-        CatAnimationState.RightPaw => "👉 Удар правой лапкой (ПКМ)",
-        CatAnimationState.BothPaws => "🙌 Прыжок обеими лапками (СКМ)",
-        CatAnimationState.DragStretch => "🧶 Перетаскивание",
-        CatAnimationState.Roll => "🎡 Кувырок при прокрутке",
-        CatAnimationState.Meow => "🔊 MEOW! (смена громкости)",
-        CatAnimationState.Purr => "💛 Мурчит от лёгкой тряски",
-        CatAnimationState.DizzyFlop => "💫 Головокружение от сильной тряски",
-        CatAnimationState.Loading => "⏳ Ожидание загрузки",
-        _ => "🐱 Песочница: поводите мышью, покликайте или покрутите колесо"
+        CatAnimationState.Walk => UiText.Get("🐾 Идёт за курсором"),
+        CatAnimationState.Run => UiText.Get("⚡ Бежит"),
+        CatAnimationState.Sit => UiText.Get("🐱 Сидит и ждёт"),
+        CatAnimationState.Sleep => UiText.Get("💤 Спит (Zzz)"),
+        CatAnimationState.WakeUp => UiText.Get("🌅 Просыпается и потягивается"),
+        CatAnimationState.LeftPaw => UiText.Get("👆 Удар левой лапкой (ЛКМ)"),
+        CatAnimationState.RightPaw => UiText.Get("👉 Удар правой лапкой (ПКМ)"),
+        CatAnimationState.BothPaws => UiText.Get("🙌 Прыжок обеими лапками (СКМ)"),
+        CatAnimationState.DragStretch => UiText.Get("🧶 Перетаскивание"),
+        CatAnimationState.Roll => UiText.Get("🎡 Кувырок при прокрутке"),
+        CatAnimationState.Meow => UiText.Get("🔊 MEOW! (смена громкости)"),
+        CatAnimationState.Purr => UiText.Get("💛 Мурчит от лёгкой тряски"),
+        CatAnimationState.DizzyFlop => UiText.Get("💫 Головокружение от сильной тряски"),
+        CatAnimationState.Loading => UiText.Get("⏳ Ожидание загрузки"),
+        _ => UiText.Get("🐱 Песочница: поводите мышью, покликайте или покрутите колесо")
     };
 
     private sealed class PreviewStageCanvas(CatCursorPlaygroundPanel owner) : FrameworkElement

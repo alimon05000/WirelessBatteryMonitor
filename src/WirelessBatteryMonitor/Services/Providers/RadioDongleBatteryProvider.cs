@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.IO;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Native;
@@ -109,7 +110,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             string displayName = BuildFriendlyName(primary.VendorId, primary.ProductId, bestProduct, bestMfg, devType, knownSemicoCablePid);
 
             ParsedBattery battery = default;
-            string providerLabel = "Радиоканал 2.4 ГГц";
+            string providerLabel = UiText.Get("Радиоканал 2.4 ГГц");
 
             // Rate-limit active RF feature/output queries to 25s per dongle (prevents 1K-8K gaming mouse micro-stutter
             // and stops sleeping docks/keyboards from being woken every few seconds!)
@@ -199,7 +200,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                         }
                         else if (reportedZeroOnly && primary.VendorId == RadioDongleParsers.SonixVid && primary.ProductId == 0xFDFD)
                         {
-                            providerLabel = "2.4 ГГц (прошивка донгла шлёт 0% — заряд есть по Bluetooth / USB)";
+                            providerLabel = UiText.Get("2.4 ГГц: приёмник не сообщил заряд. Разбудите клавиатуру или попробуйте Bluetooth.");
                         }
                     }
                     skipGenericOem = true;
@@ -264,7 +265,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                     // over 2.4 GHz USB without a vendor HID battery endpoint; battery % is natively available via Bluetooth.
                     if (!list.Any(x => x.UsagePage >= 0xFF00))
                     {
-                        providerLabel = "2.4 ГГц (датчик % только по Bluetooth)";
+                        providerLabel = UiText.Get("2.4 ГГц (датчик % только по Bluetooth)");
                         skipGenericOem = true;
                     }
                 }
@@ -302,10 +303,15 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                     _idleCache[fallbackId] = new CachedRadioReading(battery, providerLabel, DateTimeOffset.UtcNow);
                 }
                 else if (_idleCache.TryGetValue(fallbackId, out var cached) &&
-                         cached.LastSeenUtc > DateTimeOffset.UtcNow.AddMinutes(-10))
+                         cached.Battery.IsValid && cached.LastSeenUtc > DateTimeOffset.UtcNow.AddMinutes(-10))
                 {
                     battery = cached.Battery;
                     providerLabel = cached.ProviderLabel;
+                }
+                else if (primary.VendorId == RadioDongleParsers.SonixVid && primary.ProductId == 0xFDFD)
+                {
+                    // Preserve the probe result and its diagnostic during the polling cooldown.
+                    _idleCache[fallbackId] = new CachedRadioReading(battery, providerLabel, DateTimeOffset.UtcNow);
                 }
             }
 
@@ -657,7 +663,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                     return (hs, "MCHOSE Headset 2.4 GHz HID");
 
                 // Do NOT fall through to mouse/keyboard probes on a C-Media headset endpoint!
-                return (default(ParsedBattery), "Радиоканал 2.4 ГГц");
+                return (default(ParsedBattery), UiText.Get("Радиоканал 2.4 ГГц"));
             }
 
             // 2. MCHOSE G7 2.4G Mouse (0xA8A5:0x2255): 65-byte Interrupt 0x55 0x30
@@ -683,7 +689,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             if (realtek.IsValid)
                 return (realtek, "MCHOSE 2.4 GHz HID");
 
-            return (default(ParsedBattery), "Радиоканал 2.4 ГГц");
+            return (default(ParsedBattery), UiText.Get("Радиоканал 2.4 ГГц"));
         }, ct);
     }
 
@@ -945,7 +951,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                 return (hs, "2.4 GHz Headset HID");
 
             // Never send mouse/keyboard probes (Aurora/CompX) to a C-Media audio headset dongle!
-            return (default, "Радиоканал 2.4 ГГц");
+            return (default, UiText.Get("Радиоканал 2.4 ГГц"));
         }
 
         // For keyboards, try exact descriptor-matched keyboard protocols FIRST!
@@ -1074,7 +1080,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             }
         }
 
-        return (default, "Радиоканал 2.4 ГГц");
+        return (default, UiText.Get("Радиоканал 2.4 ГГц"));
     }
 
     private static async Task<ParsedBattery> TryReadCompxKeyboardProtocolAsync(List<HidNative.HidDeviceInfo> vendorIfaces, CancellationToken ct)
@@ -1182,6 +1188,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             }
 
             bool allow65 = vid == RadioDongleParsers.SonixVid;
+            bool ak820ProReceiver = vid == RadioDongleParsers.SonixVid && pid == 0xFDFD;
             bool preferIface3 = (vid == RadioDongleParsers.AppleSharedDongleVid && pid == 0x024F) ||
                                 (vid == RadioDongleParsers.SonixVid && pid is 0xFDFD or 0xFEFE or 0xFEFD or 0xFEF9 or 0xFEFA);
 
@@ -1282,7 +1289,13 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
                                         gotZeroHere = true;
                                         sawZero2001 = true;
                                         diagNotes.Add($"MI_{ifaceNum:D2} {iface.UsagePage:X4}:33B 20-01->0%");
-                                        break;
+                                        if (!ak820ProReceiver)
+                                            break;
+
+                                        // The receiver can answer before the keyboard radio has woken.
+                                        // Give the keyboard time to respond before the second read.
+                                        if (attempt == 0 && ct.WaitHandle.WaitOne(120))
+                                            break;
                                     }
                                 }
                             }
@@ -1983,7 +1996,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             string kbName = BuildRongyuanSlotName(primary.VendorId, primary.ProductId, bestProduct, DeviceType.Keyboard);
             results.Add(new DeviceReading
             {
-                ProviderName = kbBatt.IsValid ? label : "Радиоканал 2.4 ГГц",
+                ProviderName = kbBatt.IsValid ? label : UiText.Get("Радиоканал 2.4 ГГц"),
                 FallbackId = kbKey,
                 ContainerId = primary.ContainerId,
                 VendorId = primary.VendorId,
@@ -2006,7 +2019,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             string msName = BuildRongyuanSlotName(primary.VendorId, primary.ProductId, bestProduct, DeviceType.Mouse);
             results.Add(new DeviceReading
             {
-                ProviderName = msBatt.IsValid ? label : "Радиоканал 2.4 ГГц",
+                ProviderName = msBatt.IsValid ? label : UiText.Get("Радиоканал 2.4 ГГц"),
                 FallbackId = msKey,
                 ContainerId = primary.ContainerId,
                 VendorId = primary.VendorId,
@@ -2031,7 +2044,7 @@ internal sealed class RadioDongleBatteryProvider : IDeviceProvider
             string fallbackName = BuildFriendlyName(primary.VendorId, primary.ProductId, bestProduct, bestMfg, devType);
             results.Add(new DeviceReading
             {
-                ProviderName = "Радиоканал 2.4 ГГц",
+                ProviderName = UiText.Get("Радиоканал 2.4 ГГц"),
                 FallbackId = fallbackId,
                 ContainerId = primary.ContainerId,
                 VendorId = primary.VendorId,

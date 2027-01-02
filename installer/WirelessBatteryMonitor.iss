@@ -1,6 +1,6 @@
 ﻿#define MyAppName "Wireless Device Battery Monitor"
 #define MyAppShortName "WirelessBatteryMonitor"
-#define MyAppVersion "1.12.5"
+#define MyAppVersion "1.13.0"
 #define MyAppPublisher "WirelessBatteryMonitor"
 #define MyAppExeName "WirelessBatteryMonitor.exe"
 
@@ -34,9 +34,15 @@ MinVersion=10.0.19041
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+russian.Autostart=Запускать вместе с Windows (в системном трее)
+russian.StartupOptions=Параметры запуска
+english.Autostart=Start with Windows in the notification area
+english.StartupOptions=Startup options
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "autostart"; Description: "Запускать вместе с Windows (в системном трее)"; GroupDescription: "Параметры запуска:"
+Name: "autostart"; Description: "{cm:Autostart}"; GroupDescription: "{cm:StartupOptions}"
 
 [Files]
 Source: "..\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion

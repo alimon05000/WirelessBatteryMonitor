@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.ObjectModel;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -21,7 +22,7 @@ public sealed class NoteCardItemViewModel : ObservableObject
     public bool IsTemporary => _note.IsTemporary;
     public bool IsPinned => _note.IsPinned;
     public bool IsOpenOnDesktop => _note.IsOpenOnDesktop;
-    public string TypeBadgeText => _note.IsTemporary ? "Временная" : "Постоянная";
+    public string TypeBadgeText => _note.IsTemporary ? UiText.Get("Временная") : UiText.Get("Постоянная");
     public string UpdatedText { get; }
     public System.Windows.Media.Brush AccentBrush { get; }
 
@@ -49,13 +50,13 @@ public sealed class NoteCardItemViewModel : ObservableObject
 
         string content = (note.Content ?? string.Empty).Trim();
         PreviewBody = string.IsNullOrWhiteSpace(content)
-            ? (note.ChecklistItems.Count > 0 ? "Список дел" : "Пустая заметка")
+            ? (note.ChecklistItems.Count > 0 ? UiText.Get("Список дел") : UiText.Get("Пустая заметка"))
             : (content.Length > 140 ? content[..139] + "…" : content);
 
         if (note.ChecklistItems.Count > 0)
         {
             int done = note.ChecklistItems.Count(i => i.IsCompleted);
-            ChecklistSummary = $"Задачи: {done} из {note.ChecklistItems.Count}";
+            ChecklistSummary = UiText.Format("Задачи: {0} из {1}", done, note.ChecklistItems.Count);
         }
         else
         {
@@ -92,7 +93,7 @@ public sealed class NoteCardItemViewModel : ObservableObject
         }
         else if (_note.ReminderTargetUtc.HasValue && _note.ReminderFired)
         {
-            TimerText = "Время вышло!";
+            TimerText = UiText.Get("Время вышло!");
             HasActiveTimer = false;
             IsTimerFired = true;
         }
@@ -149,10 +150,10 @@ public sealed class NotesManagerViewModel : ObservableObject, IDisposable
 
     public string SubtitleText => TotalNotesCount switch
     {
-        0 => "Заметки поверх игр, браузера и любых окон с таймерами-напоминаниями",
-        1 => ActiveTimersCount > 0 ? $"1 заметка • активных таймеров: {ActiveTimersCount}" : "1 сохранённая заметка",
-        >= 2 and <= 4 => ActiveTimersCount > 0 ? $"{TotalNotesCount} заметки • активных таймеров: {ActiveTimersCount}" : $"{TotalNotesCount} сохранённые заметки",
-        _ => ActiveTimersCount > 0 ? $"{TotalNotesCount} заметок • активных таймеров: {ActiveTimersCount}" : $"{TotalNotesCount} сохранённых заметок"
+        0 => UiText.Get("Заметки поверх игр, браузера и любых окон с таймерами-напоминаниями"),
+        1 => ActiveTimersCount > 0 ? UiText.Format("1 заметка • активных таймеров: {0}", ActiveTimersCount) : UiText.Get("1 сохранённая заметка"),
+        >= 2 and <= 4 => ActiveTimersCount > 0 ? UiText.Format("{0} заметки • активных таймеров: {1}", TotalNotesCount, ActiveTimersCount) : UiText.Format("{0} сохранённые заметки", TotalNotesCount),
+        _ => ActiveTimersCount > 0 ? UiText.Format("{0} заметок • активных таймеров: {1}", TotalNotesCount, ActiveTimersCount) : UiText.Format("{0} сохранённых заметок", TotalNotesCount)
     };
 
     public NotesManagerViewModel(NotesService notesService, FloatingNotesManager notesManager, Dispatcher dispatcher)

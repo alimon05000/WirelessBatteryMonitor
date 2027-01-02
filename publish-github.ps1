@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$RepoName = "WirelessBatteryMonitor",
     [string]$ReleaseNotes = "",
     [switch]$SkipBuild
@@ -186,19 +186,23 @@ try {
 Write-Host "`n[6/6] Публикация GitHub Release $tag и загрузка установщика..." -ForegroundColor Green
 if ([string]::IsNullOrWhiteSpace($ReleaseNotes)) {
     $ReleaseNotes = @"
+<!-- language:ru -->
 ### Что нового в $tag
 
-- Виджет на панели задач Windows получил компактные индикаторы заряда и обновлённое оформление для светлой и тёмной панели.
-- Всплывающее окно обновлено: список устройств с индикаторами батареи, вкладки «Устройства» и «Аудио» и более плавные переходы.
-- Из виджета по-прежнему можно открыть микшер, изменить громкость колёсиком и быстро переключить звук.
+- Английский язык теперь доступен в главном окне, в трее, на панели задач, в подсказках и уведомлениях.
+- Выберите язык в «Настройки → Общие и тема». Выбор применяется при следующем запуске.
+- Улучшено распознавание приёмников AJAZZ AK820 Pro и чтение заряда после пробуждения клавиатуры.
 
-### Установка
+Приёмники, которые не сообщают уровень заряда, отображаются со статусом «Заряд неизвестен».
 
-Для обновления в приложении нажмите «Обновить сейчас». Ваши настройки, профили и заметки сохранятся.
+<!-- language:en -->
+### What's new in $tag
 
-WirelessBatteryMonitor-Setup-$version.exe — установщик для Windows x64.
+- English is available throughout the app, including the taskbar widget, notification area, tooltips and notifications.
+- Choose your language in Settings → General & appearance. The change takes effect the next time you start the app.
+- Improved AJAZZ AK820 Pro receiver detection and battery polling as the keyboard wakes.
 
-WirelessBatteryMonitor.exe — автономная версия для Windows x64.
+Receivers that supply no battery reading show “Battery level unknown”.
 "@
 }
 

@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.ObjectModel;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -255,10 +256,10 @@ public sealed class RgbDeviceCardViewModel : ObservableObject
     {
         get
         {
-            if (!_override.IsEnabled) return "Выкл";
-            if (_override.SyncWithMaster) return "Синхр. с ПК";
+            if (!_override.IsEnabled) return UiText.Get("Выкл");
+            if (_override.SyncWithMaster) return UiText.Get("Синхр. с ПК");
             if (_override.CustomConfig.UseHardwareMode)
-                return $"Аппаратный: {_override.CustomConfig.HardwareModeName}";
+                return UiText.Format("Аппаратный: {0}", _override.CustomConfig.HardwareModeName);
             return PcRgbCatalog.GetEffectDescriptor(_override.CustomConfig.Effect).DisplayName;
         }
     }
@@ -337,11 +338,11 @@ public sealed class RgbDeviceCardViewModel : ObservableObject
 
     private async Task ResizeZoneAsync(int zoneIndex, int newSize)
     {
-        _onStatus($"Применяем размер ARGB-зоны ({newSize} LED) для «{Name}»...");
+        _onStatus(UiText.Format("Применяем размер ARGB-зоны ({0} LED) для «{1}»...", newSize, Name));
         bool ok = await _studio.ResizeZoneAsync(Id, zoneIndex, newSize);
         _onStatus(ok
-            ? $"Размер ARGB-зоны обновлён ({newSize} LED). Кулеры и ленты готовы к управлению!"
-            : $"Не удалось изменить размер зоны для «{Name}».");
+            ? UiText.Format("Размер ARGB-зоны обновлён ({0} LED). Кулеры и ленты готовы к управлению!", newSize)
+            : UiText.Format("Не удалось изменить размер зоны для «{0}».", Name));
     }
 
     private async Task ApplyHardwareModeAsync(bool saveToFlash)
@@ -365,12 +366,12 @@ public sealed class RgbDeviceCardViewModel : ObservableObject
             OnPropertyChanged(nameof(IsIndependent));
             OnPropertyChanged(nameof(ModeSummaryPill));
 
-            string modeName = Descriptor.HardwareModes.ElementAtOrDefault(_selectedHardwareModeIndex)?.Name ?? "Режим";
+            string modeName = Descriptor.HardwareModes.ElementAtOrDefault(_selectedHardwareModeIndex)?.Name ?? UiText.Get("Режим");
             _onStatus(ok
                 ? (saveToFlash
-                    ? $"Аппаратный режим «{modeName}» сохранён в память устройства «{Name}»."
-                    : $"Аппаратный режим «{modeName}» применён к «{Name}».")
-                : $"Контроллер «{Name}» не подтвердил переключение аппаратного режима.");
+                    ? UiText.Format("Аппаратный режим «{0}» сохранён в память устройства «{1}».", modeName, Name)
+                    : UiText.Format("Аппаратный режим «{0}» применён к «{1}».", modeName, Name))
+                : UiText.Format("Контроллер «{0}» не подтвердил переключение аппаратного режима.", Name));
         }
         finally
         {
@@ -409,10 +410,10 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<ChoiceItem<int>> FpsChoices { get; } =
     [
-        new("20 FPS (экономный)", 20),
-        new("30 FPS (рекомендуется)", 30),
-        new("45 FPS (плавный)", 45),
-        new("60 FPS (макс. плавность)", 60)
+        new(UiText.Get("20 FPS (экономный)"), 20),
+        new(UiText.Get("30 FPS (рекомендуется)"), 30),
+        new(UiText.Get("45 FPS (плавный)"), 45),
+        new(UiText.Get("60 FPS (макс. плавность)"), 60)
     ];
 
     public RelayCommand RefreshDevicesCommand { get; }
@@ -455,7 +456,7 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
         OpenOpenRgbWindowCommand = new RelayCommand(() =>
         {
             if (!_studio.OpenOpenRgbWindow())
-                SetStatus("Не удалось открыть окно OpenRGB.", isError: true);
+                SetStatus(UiText.Get("Не удалось открыть окно OpenRGB."), isError: true);
         });
         OpenDynamicLightingSettingsCommand = new RelayCommand(() => _studio.OpenWindowsDynamicLightingSettings());
 
@@ -548,24 +549,24 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
 
     public string OpenRgbBadgeText =>
         _audit.OpenRgbServerConnected
-            ? (string.IsNullOrWhiteSpace(_audit.OpenRgbVersion) ? "OpenRGB подключён" : $"OpenRGB подключён ({_audit.OpenRgbVersion})")
+            ? (string.IsNullOrWhiteSpace(_audit.OpenRgbVersion) ? UiText.Get("OpenRGB подключён") : UiText.Format("OpenRGB подключён ({0})", _audit.OpenRgbVersion))
             : _audit.OpenRgbInstalled
-                ? (string.IsNullOrWhiteSpace(_audit.OpenRgbVersion) ? "OpenRGB установлен" : $"OpenRGB установлен ({_audit.OpenRgbVersion})")
-                : "OpenRGB не установлен";
+                ? (string.IsNullOrWhiteSpace(_audit.OpenRgbVersion) ? UiText.Get("OpenRGB установлен") : UiText.Format("OpenRGB установлен ({0})", _audit.OpenRgbVersion))
+                : UiText.Get("OpenRGB не установлен");
 
     public string DynamicLightingBadgeText =>
         _audit.WindowsDynamicLightingCount > 0
-            ? $"Win11 Lighting: {_audit.WindowsDynamicLightingCount} устр."
-            : (_audit.WindowsDynamicLightingEnabled ? "Win11 Lighting: вкл" : "Win11 Lighting: 0 устр.");
+            ? UiText.Format("Win11 Lighting: {0} устр.", _audit.WindowsDynamicLightingCount)
+            : (_audit.WindowsDynamicLightingEnabled ? UiText.Get("Win11 Lighting: вкл") : UiText.Get("Win11 Lighting: 0 устр."));
 
     public bool HasDetectedDevices => Devices.Count > 0;
     public bool HasNoDetectedDevices => Devices.Count == 0;
     public bool HasSidebarBadge => Devices.Count > 0 || (IsRgbEnabled && SelectedEffect != PcRgbEffectType.Off);
-    public string SidebarBadgeText => Devices.Count > 0 ? $"{Devices.Count} RGB" : "ВКЛ";
+    public string SidebarBadgeText => Devices.Count > 0 ? $"{Devices.Count} RGB" : UiText.Get("ВКЛ");
 
     public string DevicesCountSummary => Devices.Count == 0
-        ? "Управляемые RGB-контроллеры пока не подключены"
-        : $"Активных контроллеров: {Devices.Count} · Всего светодиодов: {Devices.Sum(d => d.Descriptor.LedCount)}";
+        ? UiText.Get("Управляемые RGB-контроллеры пока не подключены")
+        : UiText.Format("Активных контроллеров: {0} · Всего светодиодов: {1}", Devices.Count, Devices.Sum(d => d.Descriptor.LedCount));
 
     // Hardware diagnostic summary
     public string MotherboardSummary => _audit.MotherboardSummary;
@@ -573,7 +574,7 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
     public string RamSummary => _audit.RamSummary;
     public string UsbControllersSummary => _audit.DetectedUsbRgbControllers.Count > 0
         ? string.Join(", ", _audit.DetectedUsbRgbControllers)
-        : "Внешние USB ARGB-контроллеры не обнаружены";
+        : UiText.Get("Внешние USB ARGB-контроллеры не обнаружены");
 
     // ==================== MASTER LIGHTING CONTROLS ====================
 
@@ -630,8 +631,8 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
     public bool ShowDirectionToggle => SelectedEffectInfo.UsesDirection;
     public bool ShowThermalLiveHint => SelectedEffect == PcRgbEffectType.ThermalCpu;
     public string LiveThermalHintText => _liveThermalCelsius > 5
-        ? $"Текущий нагрев / нагрузка ПК: ~{_liveThermalCelsius:F0} °C"
-        : "Автоматически отслеживает температуру / нагрузку процессора";
+        ? UiText.Format("Текущий нагрев / нагрузка ПК: ~{0:F0} °C", _liveThermalCelsius)
+        : UiText.Get("Автоматически отслеживает температуру / нагрузку процессора");
 
     public string PrimaryColorHex
     {
@@ -828,21 +829,21 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
         try
         {
             if (!silent)
-                SetStatus("Сканируем OpenRGB, Windows 11 Dynamic Lighting и USB ARGB-контроллеры...", isError: false);
+                SetStatus(UiText.Get("Сканируем OpenRGB, Windows 11 Dynamic Lighting и USB ARGB-контроллеры..."), isError: false);
 
             var devs = await _studio.RefreshDevicesAsync(autoConnectOpenRgb: true);
             if (!silent)
             {
                 SetStatus(devs.Count > 0
-                    ? $"Сканирование завершено: найдено RGB-контроллеров: {devs.Count}."
-                    : "Сканирование завершено. Если у ПК есть подсветка платы, кулеров ARGB, ОЗУ или видеокарты — установите/запустите движок OpenRGB кнопкой выше.",
+                    ? UiText.Format("Сканирование завершено: найдено RGB-контроллеров: {0}.", devs.Count)
+                    : UiText.Get("Сканирование завершено. Если у ПК есть подсветка платы, кулеров ARGB, ОЗУ или видеокарты — установите/запустите движок OpenRGB кнопкой выше."),
                     isError: false);
             }
         }
         catch (Exception ex)
         {
             if (!silent)
-                SetStatus($"Ошибка сканирования RGB: {ex.Message}", isError: true);
+                SetStatus(UiText.Format("Ошибка сканирования RGB: {0}", ex.Message), isError: true);
         }
         finally
         {
@@ -892,7 +893,7 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasSidebarBadge));
         OnPropertyChanged(nameof(SidebarBadgeText));
         RenderImmediatePreviewSnapshot();
-        SetStatus("Ночной режим включён: вся подсветка ПК погашена.", isError: false);
+        SetStatus(UiText.Get("Ночной режим включён: вся подсветка ПК погашена."), isError: false);
     }
 
     private void ApplyPreset(PcRgbPreset preset)
@@ -918,13 +919,13 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
 
         _studio.NotifyConfigChanged();
         RenderImmediatePreviewSnapshot();
-        SetStatus($"Применена сцена «{preset.Name}».", isError: false);
+        SetStatus(UiText.Format("Применена сцена «{0}».", preset.Name), isError: false);
     }
 
     private void SaveCustomPreset()
     {
         string name = string.IsNullOrWhiteSpace(_newPresetName)
-            ? $"Сцена {Settings.CustomPresets.Count + 1}"
+            ? UiText.Format("Сцена {0}", Settings.CustomPresets.Count + 1)
             : _newPresetName.Trim();
 
         var preset = new PcRgbPreset
@@ -940,7 +941,7 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
         _settingsService.Save();
         NewPresetName = string.Empty;
         RebuildPresets();
-        SetStatus($"Сцена «{name}» сохранена!", isError: false);
+        SetStatus(UiText.Format("Сцена «{0}» сохранена!", name), isError: false);
     }
 
     private void DeleteCustomPreset(string presetId)
@@ -950,7 +951,7 @@ public sealed class PcRgbViewModel : ObservableObject, IDisposable
         {
             _settingsService.Save();
             RebuildPresets();
-            SetStatus("Пользовательский пресет удалён.", isError: false);
+            SetStatus(UiText.Get("Пользовательский пресет удалён."), isError: false);
         }
     }
 

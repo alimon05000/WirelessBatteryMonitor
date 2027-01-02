@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.ObjectModel;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -16,19 +17,19 @@ public sealed class ConfigurableDeviceItemViewModel : ObservableObject
     public string IconGlyph => Model.DeviceType.ToFluentGlyph();
     public string Subtitle => $"{Model.DeviceType.ToRussianLabel()} • {Model.ConnectionType.ToRussianLabel()}";
     public bool IsConnected => Model.IsConnected;
-    public string StatusText => Model.IsConnected ? "Подключено" : "Не в сети";
+    public string StatusText => Model.IsConnected ? UiText.Get("Подключено") : UiText.Get("Не в сети");
     public string CapabilityBadge
     {
         get
         {
             var tags = new List<string>();
             if (Model.Capabilities.SupportsHardwareDpi) tags.Add("DPI");
-            if (Model.Capabilities.SupportsHardwarePollingRate) tags.Add("Гц");
-            if (Model.Capabilities.SupportsGamepadCalibration) tags.Add("Стики");
+            if (Model.Capabilities.SupportsHardwarePollingRate) tags.Add(UiText.Get("Гц"));
+            if (Model.Capabilities.SupportsGamepadCalibration) tags.Add(UiText.Get("Стики"));
             if (Model.Capabilities.SupportsHardwareRgb) tags.Add("RGB");
-            if (Model.Capabilities.SupportsGamepadRumble && tags.Count < 3) tags.Add("Вибро");
-            if (Model.Capabilities.SupportsKeyRemap) tags.Add("Клавиши");
-            if (Model.Capabilities.SupportsMouseButtonRemap && tags.Count < 2) tags.Add("Кнопки");
+            if (Model.Capabilities.SupportsGamepadRumble && tags.Count < 3) tags.Add(UiText.Get("Вибро"));
+            if (Model.Capabilities.SupportsKeyRemap) tags.Add(UiText.Get("Клавиши"));
+            if (Model.Capabilities.SupportsMouseButtonRemap && tags.Count < 2) tags.Add(UiText.Get("Кнопки"));
             return string.Join(" · ", tags);
         }
     }
@@ -205,28 +206,28 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<ChoiceItem<RgbEffectMode>> RgbModeChoices { get; } =
     [
-        new("Статичный цвет", RgbEffectMode.Static),
-        new("Дыхание", RgbEffectMode.Breathing),
-        new("Переливание RGB", RgbEffectMode.ColorCycle),
-        new("Выключена", RgbEffectMode.Off)
+        new(UiText.Get("Статичный цвет"), RgbEffectMode.Static),
+        new(UiText.Get("Дыхание"), RgbEffectMode.Breathing),
+        new(UiText.Get("Переливание RGB"), RgbEffectMode.ColorCycle),
+        new(UiText.Get("Выключена"), RgbEffectMode.Off)
     ];
 
     public IReadOnlyList<ChoiceItem<RgbEffectMode>> LightbarModeChoices { get; } =
     [
-        new("Статичный цвет", RgbEffectMode.Static),
-        new("Выключена", RgbEffectMode.Off)
+        new(UiText.Get("Статичный цвет"), RgbEffectMode.Static),
+        new(UiText.Get("Выключена"), RgbEffectMode.Off)
     ];
 
     public IReadOnlyList<ColorSwatchOption> ColorSwatches { get; } =
     [
-        new("Голубой", "#00A8FF"),
-        new("Изумрудный", "#10B981"),
-        new("Фиолетовый", "#8B5CF6"),
-        new("Красный", "#EF4444"),
-        new("Янтарный", "#F59E0B"),
-        new("Розовый", "#EC4899"),
-        new("Бирюзовый", "#06B6D4"),
-        new("Белый", "#FFFFFF")
+        new(UiText.Get("Голубой"), "#00A8FF"),
+        new(UiText.Get("Изумрудный"), "#10B981"),
+        new(UiText.Get("Фиолетовый"), "#8B5CF6"),
+        new(UiText.Get("Красный"), "#EF4444"),
+        new(UiText.Get("Янтарный"), "#F59E0B"),
+        new(UiText.Get("Розовый"), "#EC4899"),
+        new(UiText.Get("Бирюзовый"), "#06B6D4"),
+        new(UiText.Get("Белый"), "#FFFFFF")
     ];
 
     public RelayCommand CreateProfileCommand { get; }
@@ -320,8 +321,8 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     public bool SupportsGamepadRumble => Caps?.SupportsGamepadRumble ?? false;
     public bool SupportsGamepadCalibration => Caps?.SupportsGamepadCalibration ?? false;
     public string GamepadRumbleSubtitle => Caps?.SupportsPlayStationHardwareCalibration == true
-        ? "Проверка моторов вибрации DualShock 4 / DualSense"
-        : "Проверка моторов вибрации Xbox / XInput (беспроводной и USB)";
+        ? UiText.Get("Проверка моторов вибрации DualShock 4 / DualSense")
+        : UiText.Get("Проверка моторов вибрации Xbox / XInput (беспроводной и USB)");
     public bool ShowRgbNotSupportedHint => _selectedDevice is not null && !SupportsHardwareRgb &&
                                            _selectedDevice.Model.DeviceType is DeviceType.Keyboard or DeviceType.Mouse;
     public string RgbBackendLabel => Caps?.RgbBackendLabel ?? string.Empty;
@@ -435,7 +436,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string DoubleClickTimeDisplay => $"{_doubleClickTimeMs} мс";
+    public string DoubleClickTimeDisplay => UiText.Format("{0} мс", _doubleClickTimeMs);
 
     public int MouseHoverTimeMs
     {
@@ -451,7 +452,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string MouseHoverTimeDisplay => $"{_mouseHoverTimeMs} мс";
+    public string MouseHoverTimeDisplay => UiText.Format("{0} мс", _mouseHoverTimeMs);
 
     public bool SnapToDefaultButton
     {
@@ -507,7 +508,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string MouseTrailsDisplay => _mouseTrails == 0 ? "Выкл" : $"{_mouseTrails}";
+    public string MouseTrailsDisplay => _mouseTrails == 0 ? UiText.Get("Выкл") : $"{_mouseTrails}";
 
     // Keyboard properties
     public int KeyRepeatSpeed
@@ -673,7 +674,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             SnapToDefaultButton = false;
             ScrollInactiveWindows = true;
             await ApplyCurrentDeviceAsync();
-            ShowStatus("Применён пресет «Киберспорт / FPS» (1:1 без ускорения)");
+            ShowStatus(UiText.Get("Применён пресет «Киберспорт / FPS» (1:1 без ускорения)"));
         });
         ApplyMouseComfortPresetCommand = new RelayCommand(async () =>
         {
@@ -686,7 +687,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             MouseVanish = true;
             MouseTrails = 0;
             await ApplyCurrentDeviceAsync();
-            ShowStatus("Применён пресет «Работа и комфорт»");
+            ShowStatus(UiText.Get("Применён пресет «Работа и комфорт»"));
         });
         SelectColorSwatchCommand = new RelayCommand(async p =>
         {
@@ -703,7 +704,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         {
             if (_selectedDevice is null) return;
             bool ok = await _controlService.TestGamepadRumbleAsync(_selectedDevice.Model);
-            ShowStatus(ok ? "Тест вибрации выполнен" : "Подключите контроллер для теста вибрации");
+            ShowStatus(ok ? UiText.Get("Тест вибрации выполнен") : UiText.Get("Подключите контроллер для теста вибрации"));
         });
 
         _controlService.ConfigurableDevicesChanged += OnConfigurableDevicesChanged;
@@ -754,35 +755,35 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
     private void ExecuteCreateProfile()
     {
         var name = string.IsNullOrWhiteSpace(NewProfileName)
-            ? $"Профиль {Profiles.Count + 1}"
+            ? UiText.Format("Профиль {0}", Profiles.Count + 1)
             : NewProfileName.Trim();
 
         var created = _controlService.CreateProfile(name);
         NewProfileName = string.Empty;
         ReloadProfilesList();
         LoadSelectedDeviceConfig();
-        ShowStatus($"Создан профиль «{created.Name}»");
+        ShowStatus(UiText.Format("Создан профиль «{0}»", created.Name));
     }
 
     private void ExecuteDuplicateProfile()
     {
         if (SelectedProfile is null) return;
         var name = string.IsNullOrWhiteSpace(NewProfileName)
-            ? $"{SelectedProfile.Name} (копия)"
+            ? UiText.Format("{0} (копия)", SelectedProfile.Name)
             : NewProfileName.Trim();
 
         var created = _controlService.CreateProfile(name, cloneFrom: SelectedProfile);
         NewProfileName = string.Empty;
         ReloadProfilesList();
         LoadSelectedDeviceConfig();
-        ShowStatus($"Профиль скопирован как «{created.Name}»");
+        ShowStatus(UiText.Format("Профиль скопирован как «{0}»", created.Name));
     }
 
     private void ExecuteRenameProfile()
     {
         if (SelectedProfile is null || string.IsNullOrWhiteSpace(NewProfileName))
         {
-            ShowStatus("Введите новое имя профиля в поле слева");
+            ShowStatus(UiText.Get("Введите новое имя профиля в поле слева"));
             return;
         }
 
@@ -790,7 +791,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         _controlService.RenameProfile(SelectedProfile.Id, newName);
         NewProfileName = string.Empty;
         ReloadProfilesList();
-        ShowStatus($"Профиль переименован в «{newName}»");
+        ShowStatus(UiText.Format("Профиль переименован в «{0}»", newName));
     }
 
     private void ExecuteDeleteProfile()
@@ -801,7 +802,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         {
             ReloadProfilesList();
             LoadSelectedDeviceConfig();
-            ShowStatus($"Профиль «{oldName}» удалён");
+            ShowStatus(UiText.Format("Профиль «{0}» удалён", oldName));
         }
     }
 
@@ -825,7 +826,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         KeyRemaps.Add(new KeyRemapRuleViewModel(rule, OnRemapRuleChanged));
         OnPropertyChanged(nameof(HasKeyRemaps));
         SaveAndApplyRemaps();
-        ShowStatus($"Назначено: {VirtualKeyCatalog.GetKeyName(rule.SourceVirtualKey)} → {VirtualKeyCatalog.GetActionDescription(rule.ActionKind, rule.TargetVirtualKey)}");
+        ShowStatus(UiText.Format("Назначено: {0} → {1}", VirtualKeyCatalog.GetKeyName(rule.SourceVirtualKey), VirtualKeyCatalog.GetActionDescription(rule.ActionKind, rule.TargetVirtualKey)));
     }
 
     private void ExecuteRemoveKeyRemap(object? param)
@@ -835,7 +836,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
             KeyRemaps.Remove(vm);
             OnPropertyChanged(nameof(HasKeyRemaps));
             SaveAndApplyRemaps();
-            ShowStatus("Переназначение удалено");
+            ShowStatus(UiText.Get("Переназначение удалено"));
         }
     }
 
@@ -857,7 +858,7 @@ public sealed class DeviceControlViewModel : ObservableObject, IDisposable
         if (_selectedDevice is null) return;
         var cfg = BuildConfigFromFields();
         var (ok, msg) = await _controlService.ApplySingleDeviceConfigAsync(_selectedDevice.Model, cfg);
-        ShowStatus(ok ? msg : $"Внимание: {msg}");
+        ShowStatus(ok ? msg : UiText.Format("Внимание: {0}", msg));
     }
 
     private void SaveCurrentDeviceConfigToActiveProfile()

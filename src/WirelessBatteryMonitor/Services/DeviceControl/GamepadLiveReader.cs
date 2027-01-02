@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using Microsoft.Win32.SafeHandles;
 using WirelessBatteryMonitor.Models;
 using WirelessBatteryMonitor.Native;
@@ -265,20 +266,20 @@ public sealed class GamepadLiveReader : IDisposable
             }
         }
 
-        ReaderStateChanged?.Invoke(this, "Ожидание подключения геймпада (включите или нажмите кнопку на контроллере)...");
+        ReaderStateChanged?.Invoke(this, UiText.Get("Ожидание подключения геймпада (включите или нажмите кнопку на контроллере)..."));
     }
 
     private void RunXInputLoop(uint slot, bool isWireless, ConnectionType connType, CancellationToken ct)
     {
         string modeText = connType switch
         {
-            ConnectionType.BluetoothClassic or ConnectionType.BluetoothLE => "XInput • Bluetooth (беспроводной)",
-            ConnectionType.XboxWireless or ConnectionType.UsbDongle => "XInput • Беспроводной (2.4 ГГц / Xbox)",
-            ConnectionType.WiredUsb => "XInput • USB-кабель",
-            _ => isWireless ? "XInput • Беспроводной" : "XInput • Проводной"
+            ConnectionType.BluetoothClassic or ConnectionType.BluetoothLE => UiText.Get("XInput • Bluetooth (беспроводной)"),
+            ConnectionType.XboxWireless or ConnectionType.UsbDongle => UiText.Get("XInput • Беспроводной (2.4 ГГц / Xbox)"),
+            ConnectionType.WiredUsb => UiText.Get("XInput • USB-кабель"),
+            _ => isWireless ? UiText.Get("XInput • Беспроводной") : UiText.Get("XInput • Проводной")
         };
 
-        ReaderStateChanged?.Invoke(this, $"Активен: {modeText} (слот {slot + 1})");
+        ReaderStateChanged?.Invoke(this, UiText.Format("Активен: {0} (слот {1})", modeText, slot + 1));
 
         while (!ct.IsCancellationRequested)
         {
@@ -289,7 +290,7 @@ public sealed class GamepadLiveReader : IDisposable
             }
             else
             {
-                ReaderStateChanged?.Invoke(this, "Контроллер временно не отвечает — нажмите любую кнопку или проверьте питание");
+                ReaderStateChanged?.Invoke(this, UiText.Get("Контроллер временно не отвечает — нажмите любую кнопку или проверьте питание"));
                 if (WaitCancel(ct, 250)) break;
                 continue;
             }
@@ -305,13 +306,13 @@ public sealed class GamepadLiveReader : IDisposable
                     device.HidPath!.Contains("00001124-", StringComparison.OrdinalIgnoreCase);
 
         string modeText = isDualSense
-            ? (isBt ? "DualSense HID • Bluetooth (беспроводной)" : "DualSense HID • USB-кабель")
-            : (isBt ? "DualShock 4 HID • Bluetooth (беспроводной)" : "DualShock 4 HID • USB-кабель");
+            ? (isBt ? UiText.Get("DualSense HID • Bluetooth (беспроводной)") : UiText.Get("DualSense HID • USB-кабель"))
+            : (isBt ? UiText.Get("DualShock 4 HID • Bluetooth (беспроводной)") : UiText.Get("DualShock 4 HID • USB-кабель"));
 
         using var handle = HidNative.OpenHidOverlapped(device.HidPath!, writeAccess: false);
         if (handle.IsInvalid)
         {
-            ReaderStateChanged?.Invoke(this, "Не удалось открыть HID-поток контроллера (проверьте подключение)");
+            ReaderStateChanged?.Invoke(this, UiText.Get("Не удалось открыть HID-поток контроллера (проверьте подключение)"));
             return;
         }
 
@@ -331,7 +332,7 @@ public sealed class GamepadLiveReader : IDisposable
             }
         }
 
-        ReaderStateChanged?.Invoke(this, $"Активен: {modeText}");
+        ReaderStateChanged?.Invoke(this, UiText.Format("Активен: {0}", modeText));
         var buf = new byte[Math.Max(inputLen, 78)];
         long lastEmitMs = 0;
 
@@ -377,13 +378,13 @@ public sealed class GamepadLiveReader : IDisposable
         using var handle = HidNative.OpenHidOverlapped(device.HidPath!, writeAccess: false);
         if (handle.IsInvalid)
         {
-            ReaderStateChanged?.Invoke(this, "Не удалось открыть HID-интерфейс геймпада");
+            ReaderStateChanged?.Invoke(this, UiText.Get("Не удалось открыть HID-интерфейс геймпада"));
             return;
         }
 
         if (!HidNative.HidD_GetPreparsedData(handle, out IntPtr preparsed) || preparsed == IntPtr.Zero)
         {
-            ReaderStateChanged?.Invoke(this, "Не удалось прочитать дескриптор осей геймпада");
+            ReaderStateChanged?.Invoke(this, UiText.Get("Не удалось прочитать дескриптор осей геймпада"));
             return;
         }
 
@@ -391,7 +392,7 @@ public sealed class GamepadLiveReader : IDisposable
         {
             if (HidNative.HidP_GetCaps(preparsed, out var caps) != HidNative.HIDP_STATUS_SUCCESS || caps.InputReportByteLength == 0)
             {
-                ReaderStateChanged?.Invoke(this, "Геймпад не предоставляет входные отчёты HID");
+                ReaderStateChanged?.Invoke(this, UiText.Get("Геймпад не предоставляет входные отчёты HID"));
                 return;
             }
 
@@ -400,7 +401,7 @@ public sealed class GamepadLiveReader : IDisposable
 
             if (lxAxis is null || lyAxis is null)
             {
-                ReaderStateChanged?.Invoke(this, "На этом HID-интерфейсе не найдены аналоговые оси X/Y");
+                ReaderStateChanged?.Invoke(this, UiText.Get("На этом HID-интерфейсе не найдены аналоговые оси X/Y"));
                 return;
             }
 
@@ -412,8 +413,8 @@ public sealed class GamepadLiveReader : IDisposable
                 RightX: rxAxis is not null ? Math.Clamp(rxAxis.Usage - 0x30, 0, 5) : 2,
                 RightY: ryAxis is not null ? Math.Clamp(ryAxis.Usage - 0x30, 0, 5) : 5);
 
-            string modeText = isWireless ? "Generic HID • Беспроводной" : "Generic HID • USB-кабель";
-            ReaderStateChanged?.Invoke(this, $"Активен: {modeText} ({globalMin}..{globalMax})");
+            string modeText = isWireless ? UiText.Get("Generic HID • Беспроводной") : UiText.Get("Generic HID • USB-кабель");
+            ReaderStateChanged?.Invoke(this, UiText.Format("Активен: {0} ({1}..{2})", modeText, globalMin, globalMax));
 
             var buf = new byte[caps.InputReportByteLength];
             long lastEmitMs = 0;

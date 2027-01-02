@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 namespace WirelessBatteryMonitor.Models;
 
 public enum RgbEffectMode
@@ -188,6 +189,8 @@ public sealed class UserProfile
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "Основной";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayName => Name == "Основной" ? UiText.Get("Основной") : Name;
     public Dictionary<string, DeviceConfigSettings> DeviceConfigs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public override string ToString() => Name;

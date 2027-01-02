@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
@@ -61,73 +62,73 @@ public sealed class TrayIconService : IDisposable
             ShowImageMargin = false
         };
 
-        var openItem = new ToolStripMenuItem("Открыть Wireless Battery Monitor");
+        var openItem = new ToolStripMenuItem(UiText.Get("Открыть Wireless Battery Monitor"));
         openItem.Font = new Font(openItem.Font, FontStyle.Bold);
         openItem.Click += (_, _) => OpenMainWindowRequested?.Invoke(this, EventArgs.Empty);
 
-        var openAudioItem = new ToolStripMenuItem("Открыть аудиоцентр");
+        var openAudioItem = new ToolStripMenuItem(UiText.Get("Открыть аудиоцентр"));
         openAudioItem.Click += (_, _) => OpenAudioCenterRequested?.Invoke(this, EventArgs.Empty);
 
-        var newNoteItem = new ToolStripMenuItem("Новая заметка поверх окон");
+        var newNoteItem = new ToolStripMenuItem(UiText.Get("Новая заметка поверх окон"));
         newNoteItem.Click += (_, _) => NewQuickNoteRequested?.Invoke(this, EventArgs.Empty);
 
-        var qrItem = new ToolStripMenuItem("Сделать QR-код (ссылка / буфер)");
+        var qrItem = new ToolStripMenuItem(UiText.Get("Сделать QR-код (ссылка / буфер)"));
         qrItem.Click += (_, _) => QrFromClipboardRequested?.Invoke(this, EventArgs.Empty);
 
-        _taskbarStripItem = new ToolStripMenuItem("Панель заряда в Taskbar")
+        _taskbarStripItem = new ToolStripMenuItem(UiText.Get("Панель заряда в Taskbar"))
         {
             CheckOnClick = true,
             Checked = taskbarWidgetEnabled
         };
         _taskbarStripItem.Click += (_, _) => ToggleTaskbarWidgetRequested?.Invoke(this, _taskbarStripItem.Checked);
 
-        _audioWidgetItem = new ToolStripMenuItem("Кнопка аудиоцентра в Taskbar")
+        _audioWidgetItem = new ToolStripMenuItem(UiText.Get("Кнопка аудиоцентра в Taskbar"))
         {
             CheckOnClick = true,
             Checked = audioWidgetEnabled
         };
         _audioWidgetItem.Click += (_, _) => ToggleAudioWidgetRequested?.Invoke(this, _audioWidgetItem.Checked);
 
-        _networkSpeedItem = new ToolStripMenuItem("Скорость интернета в Taskbar")
+        _networkSpeedItem = new ToolStripMenuItem(UiText.Get("Скорость интернета в Taskbar"))
         {
             CheckOnClick = true,
             Checked = networkSpeedEnabled
         };
         _networkSpeedItem.Click += (_, _) => ToggleNetworkSpeedRequested?.Invoke(this, _networkSpeedItem.Checked);
 
-        _winterModeItem = new ToolStripMenuItem("Снег на рабочем столе ❄️")
+        _winterModeItem = new ToolStripMenuItem(UiText.Get("Снег на рабочем столе ❄️"))
         {
             CheckOnClick = true,
             Checked = winterModeEnabled
         };
         _winterModeItem.Click += (_, _) => ToggleWinterModeRequested?.Invoke(this, _winterModeItem.Checked);
 
-        _catCursorItem = new ToolStripMenuItem("Кот-курсор 🐱")
+        _catCursorItem = new ToolStripMenuItem(UiText.Get("Кот-курсор 🐱"))
         {
             CheckOnClick = true
         };
         _catCursorItem.Click += (_, _) => ToggleCatCursorRequested?.Invoke(this, _catCursorItem.Checked);
 
-        _winterToolsMenu = new ToolStripMenuItem("Зимние инструменты 🧤")
+        _winterToolsMenu = new ToolStripMenuItem(UiText.Get("Зимние инструменты 🧤"))
         {
             Visible = winterModeEnabled
         };
-        _winterMittenItem = new ToolStripMenuItem("🧤 Варежка (смахивать снег)") { Checked = true };
+        _winterMittenItem = new ToolStripMenuItem(UiText.Get("🧤 Варежка (смахивать снег)")) { Checked = true };
         _winterMittenItem.Click += (_, _) => WinterToolSelected?.Invoke(this, WinterCursorTool.Mitten);
 
-        _winterSnowballItem = new ToolStripMenuItem("⛄ Снежки (катать и лепить снеговика)");
+        _winterSnowballItem = new ToolStripMenuItem(UiText.Get("⛄ Снежки (катать и лепить снеговика)"));
         _winterSnowballItem.Click += (_, _) => WinterToolSelected?.Invoke(this, WinterCursorTool.Snowball);
 
-        _winterShovelItem = new ToolStripMenuItem("🧹 Лопата (быстрая уборка сугробов)");
+        _winterShovelItem = new ToolStripMenuItem(UiText.Get("🧹 Лопата (быстрая уборка сугробов)"));
         _winterShovelItem.Click += (_, _) => WinterToolSelected?.Invoke(this, WinterCursorTool.Shovel);
 
-        var clearSnowItem = new ToolStripMenuItem("✨ Убрать весь снег сразу");
+        var clearSnowItem = new ToolStripMenuItem(UiText.Get("✨ Убрать весь снег сразу"));
         clearSnowItem.Click += (_, _) => ClearAllSnowRequested?.Invoke(this, EventArgs.Empty);
 
-        var plowItem = new ToolStripMenuItem("🚜 Вызвать снегоуборщик");
+        var plowItem = new ToolStripMenuItem(UiText.Get("🚜 Вызвать снегоуборщик"));
         plowItem.Click += (_, _) => TriggerSnowplowRequested?.Invoke(this, EventArgs.Empty);
 
-        _winterRedCursorItem = new ToolStripMenuItem("Красный зимний курсор ❄️")
+        _winterRedCursorItem = new ToolStripMenuItem(UiText.Get("Красный зимний курсор ❄️"))
         {
             CheckOnClick = true
         };
@@ -141,15 +142,15 @@ public sealed class TrayIconService : IDisposable
         _winterToolsMenu.DropDownItems.Add(clearSnowItem);
         _winterToolsMenu.DropDownItems.Add(plowItem);
 
-        _profilesMenuItem = new ToolStripMenuItem("Профиль");
+        _profilesMenuItem = new ToolStripMenuItem(UiText.Get("Профиль"));
 
-        var refreshItem = new ToolStripMenuItem("Обновить устройства");
+        var refreshItem = new ToolStripMenuItem(UiText.Get("Обновить устройства"));
         refreshItem.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
 
-        var settingsItem = new ToolStripMenuItem("Настройки...");
+        var settingsItem = new ToolStripMenuItem(UiText.Get("Настройки..."));
         settingsItem.Click += (_, _) => OpenSettingsRequested?.Invoke(this, EventArgs.Empty);
 
-        var exitItem = new ToolStripMenuItem("Выход");
+        var exitItem = new ToolStripMenuItem(UiText.Get("Выход"));
         exitItem.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
 
         menu.Items.Add(openItem);
@@ -277,7 +278,7 @@ public sealed class TrayIconService : IDisposable
     public static string BuildTooltipText(IReadOnlyList<WirelessDevice> connectedDevices)
     {
         if (connectedDevices.Count == 0)
-            return "Wireless Battery Monitor\nНет подключённых устройств";
+            return UiText.Get("Wireless Battery Monitor\nНет подключённых устройств");
 
         var sb = new StringBuilder();
         int shown = 0;
@@ -286,7 +287,7 @@ public sealed class TrayIconService : IDisposable
         {
             string batt = d.BatteryPercent.HasValue
                 ? (d.IsCharging ? $"{d.BatteryPercent.Value}% ⚡" : $"{d.BatteryPercent.Value}%")
-                : "неизвестно";
+                : UiText.Get("неизвестно");
 
             string shortName = d.Name.Length > 18 ? d.Name[..17] + "…" : d.Name;
             string line = $"{shortName}: {batt}";
@@ -295,7 +296,7 @@ public sealed class TrayIconService : IDisposable
             if (sb.Length + needed > 110)
             {
                 int remaining = connectedDevices.Count - shown;
-                string more = $"\n+ ещё {remaining}";
+                string more = UiText.Format("\n+ ещё {0}", remaining);
                 if (sb.Length + more.Length <= 126)
                     sb.Append(more);
                 break;

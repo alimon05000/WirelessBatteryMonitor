@@ -1,4 +1,5 @@
 using System.IO;
+using WirelessBatteryMonitor.Localization;
 using System.Text.Json;
 using System.Windows;
 using WirelessBatteryMonitor.Services;
@@ -121,6 +122,7 @@ public partial class App : System.Windows.Application
         LogService.Info($"Starting Wireless Device Battery Monitor {UpdateService.CurrentVersionDisplay}...");
 
         _settingsService = new SettingsService();
+        UiText.Language = _settingsService.Current.Language;
         Themes.MacOsMotion.AnimationsEnabled = _settingsService.Current.MacOsAnimationsEnabled;
         TactileFeedbackPlayer.Enabled = _settingsService.Current.TactileSoundFeedback;
         _startupService = new StartupService();

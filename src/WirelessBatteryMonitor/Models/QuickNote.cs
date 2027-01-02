@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 namespace WirelessBatteryMonitor.Models;
 
 public enum NoteColor
@@ -62,6 +63,6 @@ public sealed class QuickNote
         if (!string.IsNullOrWhiteSpace(firstTodo))
             return firstTodo.Length > 42 ? firstTodo[..41] + "…" : firstTodo;
 
-        return IsTemporary ? "Временная заметка" : "Заметка";
+        return IsTemporary ? UiText.Get("Временная заметка") : UiText.Get("Заметка");
     }
 }

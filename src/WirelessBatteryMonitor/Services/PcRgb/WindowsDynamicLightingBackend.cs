@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Win32;
@@ -102,7 +103,7 @@ public sealed class WindowsDynamicLightingBackend : IDisposable
                         LedCount = count,
                         Zones =
                         [
-                            new PcRgbZoneInfo(0, "Все светодиоды (LampArray)", 0, count, count, count, 1)
+                            new PcRgbZoneInfo(0, UiText.Get("Все светодиоды (LampArray)"), 0, count, count, count, 1)
                         ],
                         HardwareModes = Array.Empty<PcRgbHardwareModeInfo>(),
                         ActiveHardwareModeIndex = 0,

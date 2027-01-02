@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using Microsoft.Toolkit.Uwp.Notifications;
 using WirelessBatteryMonitor.Models;
 
@@ -35,15 +36,15 @@ public sealed class NotificationService : IDisposable
             if (alert == BatteryAlertKind.Critical && device.BatteryPercent.HasValue)
             {
                 ShowToast(
-                    $"Критический заряд: {device.Name}",
-                    $"{device.DeviceType.ToEmoji()} Осталось {device.BatteryPercent.Value}%. Подключите устройство к зарядке.",
+                    UiText.Format("Критический заряд: {0}", device.Name),
+                    UiText.Format("{0} Осталось {1}%. Подключите устройство к зарядке.", device.DeviceType.ToEmoji(), device.BatteryPercent.Value),
                     isWarning: true);
             }
             else if (alert == BatteryAlertKind.Low && device.BatteryPercent.HasValue)
             {
                 ShowToast(
-                    $"Низкий заряд: {device.Name}",
-                    $"{device.DeviceType.ToEmoji()} Заряд снизился до {device.BatteryPercent.Value}%.",
+                    UiText.Format("Низкий заряд: {0}", device.Name),
+                    UiText.Format("{0} Заряд снизился до {1}%.", device.DeviceType.ToEmoji(), device.BatteryPercent.Value),
                     isWarning: true);
             }
         }
@@ -57,11 +58,11 @@ public sealed class NotificationService : IDisposable
             return;
 
         string detail = device.BatteryPercent.HasValue
-            ? $"Заряд батареи: {device.BatteryPercent.Value}%"
-            : "Уровень заряда определяется или не поддерживается устройством";
+            ? UiText.Format("Заряд батареи: {0}%", device.BatteryPercent.Value)
+            : UiText.Get("Уровень заряда определяется или не поддерживается устройством");
 
         ShowToast(
-            $"Подключено: {device.Name}",
+            UiText.Format("Подключено: {0}", device.Name),
             $"{device.DeviceType.ToEmoji()} {device.DeviceType.ToRussianLabel()} • {detail}",
             isWarning: false);
     }
@@ -74,8 +75,8 @@ public sealed class NotificationService : IDisposable
             return;
 
         ShowToast(
-            $"Отключено: {device.Name}",
-            $"{device.DeviceType.ToEmoji()} Устройство отключилось от компьютера.",
+            UiText.Format("Отключено: {0}", device.Name),
+            UiText.Format("{0} Устройство отключилось от компьютера.", device.DeviceType.ToEmoji()),
             isWarning: false);
     }
 
@@ -91,11 +92,11 @@ public sealed class NotificationService : IDisposable
         _lastNotifiedUpdateTag = release.TagName;
         string summary = ExtractShortWhatsNew(release.ReleaseNotes);
         string body = string.IsNullOrWhiteSpace(summary)
-            ? "Откройте Wireless Battery Monitor, чтобы обновить приложение в один клик."
-            : $"Что нового: {summary}";
+            ? UiText.Get("Откройте Wireless Battery Monitor, чтобы обновить приложение в один клик.")
+            : UiText.Format("Что нового: {0}", summary);
 
         ShowToast(
-            $"Доступно обновление v{release.Version.ToString(3)}",
+            UiText.Format("Доступно обновление v{0}", release.Version.ToString(3)),
             body,
             isWarning: false);
     }
@@ -104,7 +105,7 @@ public sealed class NotificationService : IDisposable
     {
         if (_disposed) return;
         ShowToast(
-            $"Обновлено до {versionDisplay} — Что нового",
+            UiText.Format("Обновлено до {0} — Что нового", versionDisplay),
             whatsNewSummary,
             isWarning: false);
     }
@@ -115,10 +116,10 @@ public sealed class NotificationService : IDisposable
         string title = note.GetPreviewTitle();
         string body = !string.IsNullOrWhiteSpace(note.Content)
             ? (note.Content.Trim().Length > 140 ? note.Content.Trim()[..139] + "…" : note.Content.Trim())
-            : "Сработал таймер заметки. Нажмите, чтобы посмотреть.";
+            : UiText.Get("Сработал таймер заметки. Нажмите, чтобы посмотреть.");
 
         ShowToast(
-            $"⏰ Напоминание: {title}",
+            UiText.Format("⏰ Напоминание: {0}", title),
             body,
             isWarning: true);
     }

@@ -1,3 +1,4 @@
+using WirelessBatteryMonitor.Localization;
 using System.Diagnostics;
 using System.Net.NetworkInformation;
 using WirelessBatteryMonitor.Models;
@@ -21,22 +22,22 @@ public static class NetworkSpeedFormatter
         {
             double bits = bytesPerSecond * 8.0;
             if (bits < 1000.0)
-                return "0 Кбит/с";
+                return UiText.Get("0 Кбит/с");
             if (bits < 1_000_000.0)
-                return $"{bits / 1000.0:F0} Кбит/с";
+                return UiText.Format("{0:F0} Кбит/с", bits / 1000.0);
             if (bits < 1_000_000_000.0)
-                return $"{bits / 1_000_000.0:F1} Мбит/с";
-            return $"{bits / 1_000_000_000.0:F2} Гбит/с";
+                return UiText.Format("{0:F1} Мбит/с", bits / 1_000_000.0);
+            return UiText.Format("{0:F2} Гбит/с", bits / 1_000_000_000.0);
         }
         else
         {
             if (bytesPerSecond < 1024.0)
-                return $"{Math.Round(bytesPerSecond / 1024.0):F0} КБ/с";
+                return UiText.Format("{0:F0} КБ/с", Math.Round(bytesPerSecond / 1024.0));
             if (bytesPerSecond < 1024.0 * 1024.0)
-                return $"{bytesPerSecond / 1024.0:F0} КБ/с";
+                return UiText.Format("{0:F0} КБ/с", bytesPerSecond / 1024.0);
             if (bytesPerSecond < 1024.0 * 1024.0 * 1024.0)
-                return $"{bytesPerSecond / (1024.0 * 1024.0):F1} МБ/с";
-            return $"{bytesPerSecond / (1024.0 * 1024.0 * 1024.0):F2} ГБ/с";
+                return UiText.Format("{0:F1} МБ/с", bytesPerSecond / (1024.0 * 1024.0));
+            return UiText.Format("{0:F2} ГБ/с", bytesPerSecond / (1024.0 * 1024.0 * 1024.0));
         }
     }
 }
